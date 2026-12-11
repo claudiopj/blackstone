@@ -15,6 +15,10 @@ for everything.
 
 **[Blackstone 1.9.1 (Windows, portable)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone.1.9.1.exe)** — ready to run, no install. Keep the exe in your Blackstone folder next to your emulators, ROMS and themes. Windows may show a SmartScreen warning because the exe isn't code-signed: choose **More info → Run anyway**.
 
+**[Blackstone 1.9.1 (Linux x64)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone-1.9.1-linux-x64.tar.gz)** — extract, then run `./Blackstone-linux/blackstone` from the extracted folder.
+
+Android builds are not published on Releases yet (this machine has no JDK/Android SDK to build one); see `android-app\README.md` to build your own.
+
 All releases: [github.com/claudiopj/blackstone/releases](https://github.com/claudiopj/blackstone/releases)
 
 ## First run

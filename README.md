@@ -11,6 +11,12 @@ for everything.
 > **This is Blackstone's source code** (Windows: Electron; Android: Capacitor, in `android-app\`), released under the
 > [GNU GPL v3.0](LICENSE). This repository is a personal fork/customization of Boxshelf (snapshot starting at 1.82.0-beta.4); the 3D PC model the museum can show isn't included here.
 
+## Download
+
+**[Blackstone 1.9.1 (Windows, portable)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone.1.9.1.exe)** — ready to run, no install. Keep the exe in your Blackstone folder next to your emulators, ROMS and themes. Windows may show a SmartScreen warning because the exe isn't code-signed: choose **More info → Run anyway**.
+
+All releases: [github.com/claudiopj/blackstone/releases](https://github.com/claudiopj/blackstone/releases)
+
 ## First run
 
 1. Install **Node.js LTS** from nodejs.org (one time).

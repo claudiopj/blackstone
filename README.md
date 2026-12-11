@@ -17,7 +17,7 @@ for everything.
 
 **[Blackstone 1.9.1 (Linux x64)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone-1.9.1-linux-x64.tar.gz)** — extract, then run `./Blackstone-linux/blackstone` from the extracted folder.
 
-Android builds are not published on Releases yet (this machine has no JDK/Android SDK to build one); see `android-app\README.md` to build your own.
+**[Blackstone 1.9.1 (Android, debug APK)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone-1.9.1-android.apk)** — sideload APK built by CI (debug-signed; uninstall any previous build first). See `android-app\README.md` for local builds; pushes touching `renderer/`, `shared/` or `android-app/` rebuild it automatically (Actions → **Android build**).
 
 All releases: [github.com/claudiopj/blackstone/releases](https://github.com/claudiopj/blackstone/releases)
 

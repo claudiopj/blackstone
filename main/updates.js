@@ -4,7 +4,7 @@
 // quiet and the next start tries again.
 const https = require('https');
 
-const REPO = 'claudiopj/blackstone-source';
+const REPO = 'claudiopj/blackstone';
 const REPOS = [REPO];
 const PAGE = `https://github.com/${REPO}`;
 const LINKS = { page: PAGE, releases: `${PAGE}/releases`, issues: `${PAGE}/issues/new/choose` };

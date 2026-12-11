@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/blackstone-gem.png" alt="Blackstone" width="300"></p>
+
 # Blackstone
 
 A TV-style launcher for your emulators, Steam games and streaming apps: real box art on a 3D shelf,

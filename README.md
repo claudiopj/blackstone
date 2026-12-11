@@ -6,7 +6,7 @@ A TV-style launcher for your emulators, Steam games and streaming apps: real box
 cases you can open and inspect, disc-loading animations, manuals, RetroAchievements, and one controller
 for everything.
 
-> **This project is a fork of [Boxshelf](https://github.com/claudiopj/boxshelf-source).** Congratulations to the original Boxshelf creator — the creation is his. I merely made changes for my own pleasure.
+> **This project is a fork of the original Boxshelf.** Congratulations to the original Boxshelf creator — the creation is his. I merely made changes for my own pleasure.
 
 > **This is Blackstone's source code** (Windows: Electron; Android: Capacitor, in `android-app\`), released under the
 > [GNU GPL v3.0](LICENSE). This repository is a personal fork/customization of Boxshelf (snapshot starting at 1.82.0-beta.4); the 3D PC model the museum can show isn't included here.
@@ -274,7 +274,7 @@ warning the first time; choose **More info → Run anyway**.
 
 ## Credits
 
-- **Boxshelf (original project):** created by the original [Boxshelf](https://github.com/claudiopj/boxshelf-source) author. Congratulations on the creation — all credit for the base project is his. Blackstone is just a fork/customization made by me for my own use and pleasure.
+- **Boxshelf (original project):** created by the original Boxshelf author. Congratulations on the creation — all credit for the base project is his. Blackstone is just a fork/customization made by me for my own use and pleasure.
 - Box art and metadata: [libretro thumbnails](https://thumbnails.libretro.com), [LaunchBox Games Database](https://gamesdb.launchbox-app.com),
 [GameTDB](https://www.gametdb.com). Manuals: [Internet Archive](https://archive.org) collections and
 [GamesDatabase.org](https://www.gamesdatabase.org). Box art and manuals are © their publishers. Fonts are under the

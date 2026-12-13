@@ -143,6 +143,7 @@ function create(deps = {}) {
     const now = d.now();
     if (w.state === 'waiting') {
       if (now - w.t0 >= T.giveUpMs) { d.log('game watch: no game process after', Math.round((now - w.t0) / 1000), 's: no longer watching'); return finish(w, 'stopped', 'timeout'); }
+      try { w.emit('waiting'); } catch (e) { d.log('game watch: waiting handler failed:', e && e.message); }
       const id = w.kind === 'steam' ? await d.readRunningAppId(w.appid) : null;
       if (w !== cur) return;
       if (w.dir) { const found = gameProcs(await d.listProcesses(), w); if (w !== cur) return; if (found.length) return started(w, found); }

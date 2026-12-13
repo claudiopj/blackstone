@@ -110,6 +110,7 @@ async function launchWatched(g) {
   c.log('PC launch (watched):', g.kind, g.title, g.dir ? '' : '(its install folder is unknown: Steam\'s word only)');
   c.homeBegin({ systemId: 'pc', exe: g.exe || '', systemName: g.systemName || 'PC', title: g.title, hotkeys: {} });
   c.watchPad({ home: true }); // (Guide and the quit combo work while it starts)
+  w.on('waiting', () => { if (!run.isCurrent()) return; c.coverHold(lnx ? 8 : COVER_MAX); });
   w.on('started', (pid, info) => {
     if (!run.isCurrent()) return;
     run.setPid(pid); mark('process started');

@@ -676,6 +676,11 @@ function coverDeadline(seconds) {
   clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
   Object.assign(n, { keep: t.keep, lift: t.lift, at: t.at, minMs: t.minMs }); coverTimer = n;
 }
+function coverHold(seconds) {
+  const t = coverTimer; if (!t || !t.lift || !(seconds > 0)) return;
+  clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
+  Object.assign(n, { keep: t.keep, lift: t.lift, at: Date.now(), minMs: t.minMs }); coverTimer = n;
+}
 // a watched game's playtime (its launch was already counted by history:touch: only the time is added, at onExit)
 function historyTrack(id) { histOpen = { id: String(id).slice(0, 1024), at: Date.now(), prev: null }; }
 // a Steam / store game that never showed up within 90 s: today's behaviour, the shelf with "Running through Steam"
@@ -805,7 +810,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   busyCheck: () => busyCheck(), setLaunching: v => { launching = !!v; }, taskbarHide: () => taskbarHide(), taskbarShow: why => taskbarShow(why),
   beginRun: () => { runKind = 'watch'; pendingPower = null; }, onExit: info => onExit(info), launcher,
   homeBegin: meta => { if (cfg.ui.homeMenu !== false) homemenu.begin(meta); }, homeMeta: m => homemenu.setMeta(m),
-  watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s),
+  watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s), coverHold: s => coverHold(s),
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)
 // Sleep / Restart / Shut down the PC from the couch

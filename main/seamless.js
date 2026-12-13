@@ -96,7 +96,7 @@ function mark(what) {
 // taskbarShow, beginRun, onExit, homeBegin, homeMeta, watchPad, coverAgain, coverWhileStarting, coverDeadline,
 // historyTrack, gaveUp, launcher
 const COVER_MAX = 25; // s: the longest the loading cover waits for the game (a launcher's own question shows after it)
-const COVER_AFTER_PROCESS = 12; // s: once the game's process is up, the latest its window has to show
+const COVER_AFTER_PROCESS = 25; // s: once the game's process is up, the latest its window has to show (a store launcher's splash sits this long before the real fullscreen)
 async function launchWatched(g) {
   const c = ctx, lnx = (c.platform || process.platform) === 'linux'; // (beta.12, Linux: Steam games; no window to watch there, so a short cover)
   c.busyCheck();
@@ -118,6 +118,7 @@ async function launchWatched(g) {
     if (pid) { c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } // (its window: the cover lifts when it's up fullscreen; gone: the black cover at once. A new helper starts with the cover down: told again)
     c.historyTrack(g.id);
     c.coverDeadline(lnx ? 2 : COVER_AFTER_PROCESS);
+    if (g.trainerId) Promise.resolve(c.launchTrainer(g.trainerId)).catch(() => {});
   });
   w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } });
   w.on('ended', info => { if (run.isCurrent()) run.finish({ watched: true, cancelled: !!(info && info.cancelled) }); });

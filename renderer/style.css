@@ -196,7 +196,8 @@ body.shine-off .sheen{display:none}
 .btn.primary{background:var(--ink);color:#10121a;border-color:transparent}
 
 /* launch */
-.launch{position:absolute;inset:0;z-index:20;background:#000;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .6s}
+.launch{position:absolute;inset:0;z-index:20;background:#000;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .6s;cursor:none!important}
+.launch *{cursor:none!important}
 #app.launching .launch{opacity:1;pointer-events:auto}
 /* coming back from a game: the shelf snaps into place under a black cover, then the cover alone fades (see prepReturn) */
 #app.returning #scene,#app.returning .sel-halo,#app.returning .bg-layer{transition:none!important}
@@ -217,6 +218,9 @@ body.aside *,body.aside *::before,body.aside *::after{animation-play-state:pause
 .l-note.on{opacity:1}
 .l-hint{margin-top:8px;font-size:12px;color:var(--ink-dim);opacity:0;transition:opacity .5s;min-height:1.3em}
 .l-hint.on{opacity:.85}
+.l-fact{margin-top:16px;font-size:13.5px;line-height:1.45;color:var(--ink-dim);opacity:0;transition:opacity .6s;min-height:1.45em;max-width:min(760px,86vw);text-wrap:balance}
+.l-fact.on{opacity:.92}
+.l-fact .lf-k{color:var(--ink);font-weight:600}
 
 .toast{position:absolute;left:50%;top:max(22px,env(safe-area-inset-top,0px));transform:translate(-50%,calc(-100% - 60px));z-index:30;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.95);color:#10121a;font-size:13px;font-weight:600;transition:transform .45s cubic-bezier(.22,.9,.25,1)}
 .toast.on{transform:translate(-50%,0)}

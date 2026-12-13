@@ -2320,6 +2320,54 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 // The loading screen: the game's own art, softly blurred and washed in its console's colour, its cover floating in the
 // middle, the console's wordmark, the title and a slim glowing progress line (the command line only shows on an error)
 let launchCtx=null;
+var launchFact={t:0,d:0,list:[],i:0,shown:false};
+function launchFactStop(){clearInterval(launchFact.t);clearTimeout(launchFact.d);launchFact={t:0,d:0,list:[],i:0,shown:false};const f=$("lNote");if(f){f.textContent="";f.classList.remove("on");f.classList.remove("l-fact")}}
+function launchFactsOf(g,s){
+  if(!g||(g.kind!=="rom"&&g.kind!=="steam"))return[];
+  const i=g.info||{},out=[],seen=new Set(),add=(k,t)=>{t=String(t||"").replace(/\s+/g," ").trim();if(!t||t.length<8||seen.has(k+"|"+t))return;seen.add(k+"|"+t);out.push([k,t])},ov=String(i.overview||"").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
+  const rel=i.release?fmtRelease(i.release,i.year):(i.year?String(i.year):"");
+  if(i.dev&&i.pub&&String(i.dev)!==String(i.pub))add("Publisher",`${i.pub} · developed by ${i.dev}`);
+  else if(i.dev)add("Developer",`Developed by ${i.dev}`);
+  else if(i.pub)add("Publisher",`Published by ${i.pub}`);
+  if(rel){const yy=(String(rel).match(/\d{4}/)||[rel])[0];add("Released",`Released in ${yy}`)}
+  if(i.series)add("Series",`Part of the ${i.series} series`);
+  const gs=String(i.genres||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean)[0];if(gs)add("Genre",`${gs} — ${g.title}`);
+  if(i.esrb)add("Rating",`Rated ${String(i.esrb).replace(/ - .*$/,"")}`);
+  if(i.players)add("Players",`${i.players} player${String(i.players).match(/2|\+|-/)||String(i.coop)==="true"?"s — co-op available":""}`);
+  if(i.metacritic)add("Metacritic",`Metacritic ${i.metacritic} / 100`);
+  if(ov){const ss=ov.match(/[^.!?]+[.!?]+/g)||[ov];for(const x of ss){const t=x.trim();if(t.length>=30&&t.length<=220)add("About",t);if(out.length>=8)break}}
+  if(out.length<2&&ov&&!out.some(x=>x[0]==="About"))add("About",ov.length>220?ov.slice(0,217).replace(/\s+\S*$/,"")+"…":ov);
+  return out.slice(0,8);
+}
+function launchFactRun(g,s){
+  launchFactStop();
+  const list=launchFactsOf(g,s);if(!list.length||mode!=="launch")return;
+  const el=$("lNote");if(!el)return;
+  launchFact.list=list;
+  launchFactTouch();
+}
+function launchFactShow(step){
+  if(mode!=="launch"||!launchFact.list.length)return;
+  const el=$("lNote");if(!el)return;
+  const n=launchFact.list.length;
+  launchFact.i=((launchFact.i+(step||0))%n+n)%n;
+  const cur=launchFact.list[launchFact.i%n];launchFact.i++;
+  el.textContent="";const k=document.createElement("span");k.className="lf-k";k.textContent=cur[0]+" · ";el.append(k,document.createTextNode(cur[1]));el.classList.add("on");el.classList.add("l-fact");launchFact.shown=true;
+  clearInterval(launchFact.t);launchFact.t=setInterval(()=>launchFactShow(1),5000);
+}
+function launchFactStep(d){
+  if(mode!=="launch"||!launchFact.list.length)return false;
+  clearTimeout(launchFact.d);
+  if(launchFact.shown)launchFactShow(d);
+  else{launchFact.i=-1;launchFactShow(d)}
+  return true;
+}
+function launchFactTouch(){
+  if(mode!=="launch"||!launchFact.list.length)return;
+  clearTimeout(launchFact.d);clearInterval(launchFact.t);launchFact.t=0;
+  if(launchFact.shown){const f=$("lNote");if(f){f.classList.remove("on");f.classList.remove("l-fact")}}
+  launchFact.d=setTimeout(()=>{if(mode==="launch"&&launchFact.list.length)launchFactShow(launchFact.shown?0:1)},4000);
+}
 var launchBg={t:0,key:"",list:[],i:0};
 function launchBgStop(){clearInterval(launchBg.t);launchBg={t:0,key:"",list:[],i:0};const a=$("lBg"),b=$("lBg2");if(a){a.classList.remove("lbg-on");a.removeAttribute("src")}if(b){b.classList.remove("lbg-on");b.hidden=true;b.removeAttribute("src")}}
 function launchBgRun(key,list){
@@ -2362,16 +2410,17 @@ function showLaunch(label,title,cmd){
   const bar=el.querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
   el.style.background="";app.classList.remove("returning");returnPrep=false;
   launchStatusSeen="";
-  const n=$("lNote");n.textContent="";n.classList.remove("on");const lh=$("lHint");if(lh){lh.textContent="";lh.classList.remove("on")}app.classList.add("launching");if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
+  const n=$("lNote");n.textContent="";n.classList.remove("on");const lh=$("lHint");if(lh){lh.textContent="";lh.classList.remove("on")}launchFactStop();app.classList.add("launching");if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
+  launchFactRun(g,s);
   launchStatus(label||"");
 }
 let lastGoAt=-1e9,soundOffT=0;
 // fade the cues out smoothly (no click, no half-note cut) and then let the audio device go while the game runs
 function soundOff(){clearTimeout(soundOffT);if(mode!=="launch"||!window.Sound)return;if(Sound.fadeOut)Sound.fadeOut(900);else if(Sound.suspend)Sound.suspend()}
 // parts: plain strings (inserted as text, never HTML: they carry error messages from the emulator / OS), {b:"…"} for a bold key, {br:1}
-function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err")}
+function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err");if(mode==="launch"&&!err)launchFactTouch()}
 // the game's window is up: the loading screen fades to black just before Blackstone steps aside
-api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");launchBgStop();hideInsert()}});
+api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");launchBgStop();launchFactStop();hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
 async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
   if(smoothTest.on)return; // nothing starts while the smoothness test runs
@@ -2426,7 +2475,7 @@ function launchStatus(t){
   else if(k==="window"){if(launchStatusSeen==="window")return;launchStatusSeen="window";note("Game window is up…");setHint("")}
 }
 function setHint(t){const h=$("lHint");if(!h)return;h.textContent=t||"";h.classList.toggle("on",!!t)}
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();launchBgStop();app.classList.remove("launching");mode="browse";runningKind=null;launchStatusSeen="";ambient(true);loadHistory();musLaunchBack()}
+function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();launchBgStop();launchFactStop();app.classList.remove("launching");mode="browse";runningKind=null;launchStatusSeen="";ambient(true);loadHistory();musLaunchBack()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}
@@ -4199,6 +4248,7 @@ addEventListener("keyup",e=>{if(mode==="homemenu"&&api.shelfMenuKey)api.shelfMen
 addEventListener("keydown",e=>{
   if(mode==="homemenu"){if(!e.repeat||/Arrow/.test(e.key))api.shelfMenuKey(e.key,true);e.preventDefault();return}
   if(mode==="setup"){Setup.key(e);return}
+  if(mode==="launch"&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){setInput("kbd");if(!e.repeat&&launchFactStep(e.key==="ArrowRight"?1:-1)){e.preventDefault();e.stopImmediatePropagation()}return}
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
@@ -4568,6 +4618,7 @@ function pollBody(t){
       if(h&&!prevBtn.h){setInput("pad");sortStep(h)}if(v&&!prevBtn.v){setInput("pad");spRow=1-spRow;play_("tick",{dir:v});renderSort()}prevBtn.v=!!v;prevBtn.h=!!h;
       edge(gp,0,()=>closeSort());edge(gp,1,()=>closeSort());edge(gp,9,()=>closeSort());edge(gp,4,()=>{closeSort();letter(-1)});edge(gp,5,()=>{closeSort();letter(1)});return;
     }
+    if(mode==="launch"){if(h&&!prevBtn.h){setInput("pad");launchFactStep(h>0?1:-1)}prevBtn.h=!!h;prevBtn.v=!!v;edge(gp,1,()=>back());return}
     if(mode==="achv"){
       if(v&&!prevBtn.v){setInput("pad");achMove(v)}if(h&&!prevBtn.h){setInput("pad");achSide(h)}prevBtn.v=!!v;prevBtn.h=!!h;
       const ry2=ax[3]||0;if(Math.abs(ry2)>.5&&t-(prevBtn.achT||0)>140){prevBtn.achT=t;achMove(ry2>0?1:-1)}

@@ -13,11 +13,11 @@ for everything.
 
 ## Download
 
-**[Blackstone 1.9.1 (Windows, portable)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone.1.9.1.exe)** — ready to run, no install. Keep the exe in your Blackstone folder next to your emulators, ROMS and themes. Windows may show a SmartScreen warning because the exe isn't code-signed: choose **More info → Run anyway**.
+**[Blackstone 1.9.2 (Windows, portable)](https://github.com/claudiopj/blackstone/releases/download/v1.9.2/Blackstone.1.9.2.exe)** — ready to run, no install. Keep the exe in your Blackstone folder next to your emulators, ROMS and themes. Windows may show a SmartScreen warning because the exe isn't code-signed: choose **More info → Run anyway**.
 
-**[Blackstone 1.9.1 (Linux x64)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone-1.9.1-linux-x64.tar.gz)** — extract, then run `./Blackstone-linux/blackstone` from the extracted folder.
+**[Blackstone 1.9.2 (Linux x64)](https://github.com/claudiopj/blackstone/releases/download/v1.9.2/Blackstone-1.9.2-linux-x64.tar.gz)** — extract, then run `./Blackstone-linux/blackstone` from the extracted folder.
 
-**[Blackstone 1.9.1 (Android, debug APK)](https://github.com/claudiopj/blackstone/releases/download/v1.9.1/Blackstone-1.9.1-android.apk)** — sideload APK built by CI (debug-signed; uninstall any previous build first). See `android-app\README.md` for local builds; pushes touching `renderer/`, `shared/` or `android-app/` rebuild it automatically (Actions → **Android build**).
+**[Blackstone 1.9.2 (Android, debug APK)](https://github.com/claudiopj/blackstone/releases/download/v1.9.2/Blackstone-1.9.2-android.apk)** — sideload APK built by CI (debug-signed; uninstall any previous build first). See `android-app\README.md` for local builds; pushes touching `renderer/`, `shared/` or `android-app/` rebuild it automatically (Actions → **Android build**).
 
 All releases: [github.com/claudiopj/blackstone/releases](https://github.com/claudiopj/blackstone/releases)
 

@@ -1704,11 +1704,12 @@ function confirmLaunch(g,run){
   row.append(okB,noB);
   const foot=document.createElement("div");foot.className="bp-foot";foot.textContent=`${btnWord("a")} open · ${btnWord("back")} cancel`;
   card.append(kick,sub,row,foot);el.append(card);document.body.append(el);
+  okB.classList.add("pad-focus");try{okB.focus({preventScroll:true})}catch{}
   requestAnimationFrame(()=>el.classList.add("on"));
   const close=()=>{gameConfirm=null;confirmClosedAt=performance.now();removeEventListener("keydown",onKey,true);el.classList.remove("on");setTimeout(()=>el.remove(),260)};
   const ok=()=>{close();try{run()}catch{}};
   const no=()=>{close();try{sfx.back()}catch{}};
-  const onKey=e=>{const k=e.key;if(k==="Enter"||k===" "){e.preventDefault();e.stopImmediatePropagation();ok()}else if(k==="Escape"||k==="Backspace"){e.preventDefault();e.stopImmediatePropagation();no()}};
+  const onKey=e=>{if(e.repeat)return;const k=e.key;if(k==="Enter"||k===" "){e.preventDefault();e.stopImmediatePropagation();const f=document.activeElement;if(f&&el.contains(f))f.click();else ok()}else if(k==="Escape"||k==="Backspace"){e.preventDefault();e.stopImmediatePropagation();no()}};
   addEventListener("keydown",onKey,true);
   okB.addEventListener("click",ok);noB.addEventListener("click",no);el.addEventListener("click",e=>{if(e.target===el)no()});
   gameConfirm={el,ok,no,at:performance.now()+260};
@@ -2439,6 +2440,7 @@ api.onExited(async info=>{uiCrumb("Back from the game");if(info&&info.watched)st
 });
 function back(){
   if(gameConfirm){gameConfirm.no();return}
+  if(uninstallCard){uninstallCard.no();return}
   if(performance.now()<(confirmClosedAt||0)+500)return;
   if(mode==="sort"){closeSort();return}
   if(mode==="build"){bpDone("");return}
@@ -4206,7 +4208,8 @@ addEventListener("keydown",e=>{
   else if(k==="t"||k==="T"){if(!e.repeat)toggleCustomize()}
   else if(k==="F11"){bsF11()}
   else if(k==="Enter"){
-    if(!e.repeat&&gameConfirm){gameConfirm.ok();return}
+    if(!e.repeat&&gameConfirm){const f=document.activeElement;if(f&&gameConfirm.el.contains(f))f.click();else gameConfirm.ok();return}
+    if(!e.repeat&&uninstallCard){const f=document.activeElement;if(f&&uninstallCard.el.contains(f))f.click();else uninstallCard.ok();return}
     if(mode==="details"&&!e.repeat){const a=document.activeElement;if(a&&a.tagName==="BUTTON"&&a.closest&&a.closest("#details")){e.preventDefault();a.click();return}e.preventDefault();const p=$("dPlay");if(p)p.click();return}
     const inPanel=e.target&&e.target.closest&&e.target.closest(".details button,.settings button,.settings input");
     if(e.repeat){}else if(inPanel&&mode!=="browse")handled=false;else{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();primary()}
@@ -4528,6 +4531,7 @@ function pollBody(t){
       edge(gp,4,()=>achTab(-1));edge(gp,5,()=>achTab(1));edge(gp,3,()=>{setInput("pad");achSortStep()});edge(gp,1,()=>closeAchievements());edge(gp,0,()=>closeAchievements());return;
     }
     const padActive=gp.buttons.some(b=>b&&b.pressed)||ax.some(a=>Math.abs(a)>.2);
+    if(gameConfirm||uninstallCard){if(padActive)setInput("pad");const C=gameConfirm||uninstallCard,els=[...C.el.querySelectorAll("button")].filter(b=>!b.disabled),hd=h||v,a=document.activeElement,cf=a&&C.el.contains(a)?a:C.el.querySelector(".pad-focus");if(hd&&!prevBtn.hd&&els.length){const i=els.indexOf(cf),j=i<0?0:(i+hd+els.length)%els.length;els.forEach(b=>b.classList.remove("pad-focus"));els[j].classList.add("pad-focus");try{els[j].focus({preventScroll:true})}catch{}play_("tick",{dir:hd})}prevBtn.hd=!!hd;prevBtn.h=!!h;prevBtn.v=!!v;if(performance.now()>=C.at){edge(gp,0,()=>{const f=C.el.querySelector(".pad-focus");if(f)f.click();else C.ok()});edge(gp,1,()=>C.no())}else{prevBtn[0]=B(0);prevBtn[1]=B(1)}return}
     if(mode==="museum"){if(padActive)setInput("pad");museumPad(gp,t,B,ax);return}
     if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());edge(gp,4,()=>qsThemeStep(-1));edge(gp,5,()=>qsThemeStep(1)); /* (beta.14) LB / RB: the theme */return}
     if(mode==="inspect"){
@@ -4571,7 +4575,7 @@ function pollBody(t){
           if(!padNav(panel,d)&&(d==="up"||d==="down"))panelScroll(panel,d==="down"?1:-1)};
         if(pd){setInput("pad");if(pd!==prevBtn.pd){prevBtn.pd=pd;prevBtn.pdT=t+380;step(pd)}else if(t>prevBtn.pdT){prevBtn.pdT=t+130;step(pd)}}else prevBtn.pd=null;
         // right stick: scroll the panel freely, faster the further it's pushed
-        {const ry=ax[3]||0;if(Math.abs(ry)>.22){setInput("pad");panel.scrollTop+=ry*Math.abs(ry)*26*padF}}if(mode==="customize"){edge(gp,4,()=>custStep(-1));edge(gp,5,()=>custStep(1))}}
+        {const ry=Math.abs(ax[3]||0)>.22?(ax[3]||0):Math.abs(ax[5]||0)>.22?(ax[5]||0):(ax[1]||0);if(Math.abs(ry)>.22){setInput("pad");panel.scrollTop+=ry*Math.abs(ry)*26*padF}}if(mode==="customize"){edge(gp,4,()=>custStep(-1));edge(gp,5,()=>custStep(1))}}
       else{
       if(h){setInput("pad");if(h!==held.dir){held={dir:h,t0:t,tl:t};move(h)}else{const f=scrollCfg.f,since=t-held.t0,gap=(since>1400*f?45:since>700*f?75:110)*f;if(since>320*f&&t-held.tl>gap){held.tl=t;move(h)}}}else held.dir=0; // Settings → Controller → Scroll speed
       if(v&&!prevBtn.v){setInput("pad");sysStep(v)}
@@ -5071,6 +5075,7 @@ function uninstallGame(g){
   row.append(okB,noB);
   const foot=document.createElement("div");foot.className="bp-foot";foot.textContent=`${btnWord("a")} ${k==="trash"?"remove":"continue"} · ${btnWord("back")} cancel`;
   card.append(kick,sub,row,foot);el.append(card);document.body.append(el);
+  okB.classList.add("pad-focus");try{okB.focus({preventScroll:true})}catch{}
   requestAnimationFrame(()=>el.classList.add("on"));
   const close=()=>{uninstallCard=null;removeEventListener("keydown",onKey,true);el.classList.remove("on");setTimeout(()=>el.remove(),260)};
   const ok=async()=>{close();try{
@@ -5081,7 +5086,7 @@ function uninstallGame(g){
     else toast(`${g.title}'s folder opened`);
   }catch(e){toast(String(e&&e.message||e))}};
   const no=()=>{close();try{sfx.back()}catch{}};
-  const onKey=e=>{const key=e.key;if(key==="Enter"||key===" "){e.preventDefault();e.stopImmediatePropagation();ok()}else if(key==="Escape"||key==="Backspace"){e.preventDefault();e.stopImmediatePropagation();no()}};
+  const onKey=e=>{if(e.repeat)return;const key=e.key;if(key==="Enter"||key===" "){e.preventDefault();e.stopImmediatePropagation();const f=document.activeElement;if(f&&el.contains(f))f.click();else ok()}else if(key==="Escape"||key==="Backspace"){e.preventDefault();e.stopImmediatePropagation();no()}};
   addEventListener("keydown",onKey,true);
   okB.addEventListener("click",ok);noB.addEventListener("click",no);el.addEventListener("click",e=>{if(e.target===el)no()});
   uninstallCard={el,ok,no,at:performance.now()+260};

@@ -1937,7 +1937,10 @@ const STORE_NAME = { epic: 'Epic Games', ubisoft: 'Ubisoft', ea: 'EA', xbox: 'Xb
 // added by hand start their own program in its own folder (recomps read their files from there), with the Home menu and
 // the quit buttons like any app
 handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
-  const g = pcgames.byId(id); if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");
+  let g = pcgames.byId(id);
+  if (!g && scanning) { try { await scanning; } catch {} g = pcgames.byId(id); }
+  if (!g) { scanCfg = null; try { await scanOnce(); } catch {} g = pcgames.byId(id); }
+  if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");
   // (beta.12) Seamless play on: a store game (Epic, Ubisoft, EA, Xbox) is still started through its store, and watched
   if (seamless.on() && ((g.uri && /^(com\.epicgames\.launcher|uplay|origin2):\/\//i.test(g.uri)) || (g.shellApp && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp))))
     return seamless.launchWatched({ kind: g.source, id: g.id, trainerId: id, dir: g.dir || '', exe: g.exe || '', title: g.title, systemName: STORE_NAME[g.source] || 'PC',

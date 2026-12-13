@@ -29,6 +29,11 @@
       "renderer/**",
       "package.json"
     ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "scripts/installer.nsh"
+    },
     "win": {
       "target": "portable",
       "icon": "renderer/app-icon.png"

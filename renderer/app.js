@@ -2321,7 +2321,7 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 // middle, the console's wordmark, the title and a slim glowing progress line (the command line only shows on an error)
 let launchCtx=null;
 var launchBg={t:0,key:"",list:[],i:0};
-function launchBgStop(){clearInterval(launchBg.t);launchBg={t:0,key:"",list:[],i:0};const a=$("lBg"),b=$("lBg2");if(a)a.classList.remove("lbg-on");if(b){b.classList.remove("lbg-on");b.hidden=true;b.removeAttribute("src")}}
+function launchBgStop(){clearInterval(launchBg.t);launchBg={t:0,key:"",list:[],i:0};const a=$("lBg"),b=$("lBg2");if(a){a.classList.remove("lbg-on");a.removeAttribute("src")}if(b){b.classList.remove("lbg-on");b.hidden=true;b.removeAttribute("src")}}
 function launchBgRun(key,list){
   const a=$("lBg"),b=$("lBg2");if(!a||!b)return;
   clearInterval(launchBg.t);
@@ -2332,13 +2332,11 @@ function launchBgRun(key,list){
   const show=()=>{
     if(!launchBg.t||launchBg.key!==key||mode!=="launch")return;
     const u=list[n%list.length];n++;launchBg.i=n;
-    const el=imgs[n%2],old=imgs[(n+1)%2],im=new Image();im.decoding="async";im.src=u;
-    (im.decode?im.decode():Promise.resolve()).then(()=>{
-      if(!launchBg.t||launchBg.key!==key||mode!=="launch")return;
-      if(el.getAttribute("src")!==u)el.src=u;
-      el.hidden=false;el.classList.add("lbg-on");old.classList.remove("lbg-on");
-      if(old===a&&list.length>1){old.hidden=true;old.removeAttribute("src")}
-    },()=>{});
+    const el=imgs[n%2],old=imgs[(n+1)%2];
+    el.hidden=false;
+    if(el.getAttribute("src")!==u)el.src=u;
+    el.classList.add("lbg-on");old.classList.remove("lbg-on");
+    if(old===a&&list.length>1){old.hidden=true;old.removeAttribute("src")}
   };
   show();if(list.length>1)launchBg.t=setInterval(show,7000);
 }

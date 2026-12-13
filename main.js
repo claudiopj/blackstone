@@ -819,7 +819,8 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   beginRun: () => { runKind = 'watch'; pendingPower = null; }, onExit: info => onExit(info), launcher,
   homeBegin: meta => { if (cfg.ui.homeMenu !== false) homemenu.begin(meta); }, homeMeta: m => homemenu.setMeta(m),
   watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s), coverHold: s => coverHold(s), coverWaitOnly: () => coverWaitOnly(),
-  launchTrainer: id => launchTrainerForId(id),
+  launchTrainer: id => launchTrainerForId(id), trainerExeFor: id => trainerExeForId(id),
+  logApps: apps => { try { for (const a of apps || []) log('Launch app detected:', a.pid, a.name || a.exe, a.why || ''); } catch {} },
   progress: (phase, title) => { try { if (alive()) win.webContents.send('run:progress', { phase: String(phase || ''), title: String(title || '') }); } catch {} },
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)
@@ -2103,6 +2104,11 @@ handle('game:port', ({ id, port }) => {
   if (Object.keys(cur).length) games[key] = cur; else delete games[key];
   applyCfg({ ...cfg, games }); log('Game marked as port:', key, !!port); return { ok: true, games: cfg.games };
 });
+function trainerExeForId(id) {
+  const key = String(id || '').slice(0, 2048), v = cfg.games && cfg.games[key], exe = v && v.trainer ? String(v.trainer).trim() : '';
+  if (!exe) return '';
+  try { const f = paths.expand(exe.replace(/^"(.*)"$/, '$1')); return paths.isFile(f) ? f : ''; } catch { return ''; }
+}
 async function launchTrainerForId(id) {
   const key = String(id || '').slice(0, 2048);
   const v = cfg.games && cfg.games[key];
@@ -2115,9 +2121,10 @@ async function launchTrainerForId(id) {
     return;
   }
   try {
-    const err = await shell.openPath(file);
-    if (err) throw new Error(err);
-    log('Trainer launched', key, file);
+    const cmd = `Start-Process -FilePath '${file.replace(/'/g, "''")}'; Start-Sleep -Milliseconds 300; Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${file.replace(/'/g, "''")}' } | Select-Object -First 1 -ExpandProperty ProcessId`;
+    const pid = await new Promise(res => { try { const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', cmd], { windowsHide: true }); let out = ''; p.stdout && p.stdout.on('data', d => out += d); p.on('error', () => res(0)); p.on('close', () => res(parseInt(String(out).trim().split(/\s+/).pop(), 10) || 0)); } catch { res(0); } });
+    if (pid && gamewatch.active()) { try { gamewatch.active().launchPids.set(pid, { pid, name: path.basename(file), exe: file, ppid: 0, why: 'trainer' }); log('Trainer launched', key, file, '(pid ' + pid + ')'); } catch { log('Trainer launched', key, file); } }
+    else { const err = await shell.openPath(file); if (err) throw new Error(err); log('Trainer launched', key, file); }
   } catch (e) {
     const msg = String(e.message || e);
     if (/elevation/i.test(msg)) {

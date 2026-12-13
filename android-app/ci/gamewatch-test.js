@@ -49,7 +49,7 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       await W.advance(2000);
       check('Steam: waits while only Steam runs, then "started" with the game\'s own process (not its crash handler, not Steam)', waiting && ev.length === 1 && ev[0][0] === 'started' && ev[0][1] === 500 && /Cobalt\.exe$/.test(ev[0][2]), JSON.stringify(ev));
       const lists = W.calls.list; await W.advance(5000);
-      check('Steam: while it runs only cheap alive checks (no process listing every poll)', W.calls.list === lists && W.calls.alive > 0, JSON.stringify(W.calls));
+      check('Steam: while it runs only cheap alive checks between the launch-app scans (no listing every poll)', W.calls.list - lists <= 6 && W.calls.alive > 0, JSON.stringify(W.calls));
       W.dead.add(500); W.dead.add(501); W.appid = 0; await W.advance(600);
       check('Steam: the game\'s processes gone and Steam says nothing runs: "ended", with its play time', ev.length === 2 && ev[1][0] === 'ended' && ev[1][1] >= 5000, JSON.stringify(ev));
       const c0 = JSON.stringify(W.calls); await W.advance(30000);
@@ -100,7 +100,22 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       const w = g.watch({ kind: 'steam', appid: '400001' }); const ev = []; w.on('started', p => ev.push('started ' + p)); w.on('ended', () => ev.push('ended'));
       await W.advance(2100); const list0 = W.calls.list; W.appid = 400001; await W.advance(2000); const s = ev.slice();
       W.appid = 0; await W.advance(2000); const one = ev.slice(); await W.advance(2000);
-      check('Steam without an install folder: started when Steam says so, ended after Steam says nothing runs twice, no process listings', s.join() === 'started 0' && one.join() === 'started 0' && ev.join() === 'started 0,ended' && W.calls.list === list0 && list0 === 0, JSON.stringify({ ev, calls: W.calls })); }
+      check('Steam without an install folder: started when Steam says so, ended after Steam says nothing runs twice, listings only for the launch-app scan', s.join() === 'started 0' && one.join() === 'started 0' && ev.join() === 'started 0,ended' && W.calls.list > list0, JSON.stringify({ ev, calls: W.calls })); }
+
+    // ---------- launch apps: detected during opening, closed when the game ends (never store launchers / pre-existing apps) ----------
+    { const W = fakeWorld(), g = gw.create(W.deps);
+      const dir = 'C:\\Games\\Assassins Creed Shadows';
+      W.list = LAUNCHER_PROCS.concat([{ pid: 700, name: 'PreExisting.exe', exe: 'C:\\Apps\\PreExisting.exe', ppid: 4 }]);
+      const w = g.watch({ kind: 'ubisoft', dir, title: "Assassin's Creed Shadows", trainerExe: 'F:\\Downloads\\Trainer Plus 23.exe' }); const ev = [];
+      w.on('ended', () => ev.push('ended'));
+      await W.advance(2100);
+      W.list.push({ pid: 800, name: 'ACShadows.exe', exe: dir + '\\ACShadows.exe', ppid: 50 }, { pid: 801, name: 'Trainer Plus 23.exe', exe: 'F:\\Downloads\\Trainer Plus 23.exe', ppid: 800 }, { pid: 802, name: 'UbisoftConnect.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\UbisoftConnect.exe', ppid: 800 }, { pid: 803, name: 'Steam.exe', exe: STEAM + '\\steam.exe', ppid: 800 }, { pid: 804, name: 'RPCS3.exe', exe: 'C:\\Emulators\\RPCS3.exe', ppid: 800 }, { pid: 805, name: 'OverlayHelper.exe', exe: 'C:\\Apps\\OverlayHelper.exe', ppid: 801 });
+      await W.advance(5200);
+      const detected = [...w.launchPids.keys()].sort((a, b) => a - b).join(',');
+      W.dead.add(800); await W.advance(17000); await flush();
+      const killed = [...new Set(W.kills.map(k => k[0]))].sort((a, b) => a - b).join(',');
+      check('launch apps: any app newly opened during launch (trainer, store, emulator, helper) is detected and closed when the game ends; pre-existing apps are not',
+        detected === '801,802,803,804,805' && ev.join() === 'ended' && killed === '801,802,803,804,805' && !W.kills.some(k => k[0] === 700), JSON.stringify({ detected, ev, kills: W.kills })); }
 
     // ---------- a second watch replaces the first; stop() ends it quietly ----------
     { const W = fakeWorld(), g = gw.create(W.deps); const a = g.watch({ kind: 'epic', dir: 'D:\\A' }), ev = []; a.on('ended', () => ev.push('a')); a.on('timeout', () => ev.push('a timeout'));

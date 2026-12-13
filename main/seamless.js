@@ -102,7 +102,7 @@ async function launchWatched(g) {
   c.busyCheck();
   c.setLaunching(true); try { await c.taskbarHide(); } finally { c.setLaunching(false); }
   tlBegin(g.title);
-  const w = gamewatch.watch({ kind: g.kind, appid: g.appid, dir: g.dir, exe: g.exe, title: g.title });
+  const w = gamewatch.watch({ kind: g.kind, appid: g.appid, dir: g.dir, exe: g.exe, title: g.title, trainerExe: (c.trainerExeFor && g.trainerId ? c.trainerExeFor(g.trainerId) : '') || '' });
   let run;
   try { run = c.launcher.adopt(g.title, gamewatch, c.onExit); } catch (e) { gamewatch.stop(); throw e; }
   c.beginRun();
@@ -122,6 +122,7 @@ async function launchWatched(g) {
   });
   w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } });
   w.on('ended', info => { if (run.isCurrent()) run.finish({ watched: true, cancelled: !!(info && info.cancelled) }); });
+  w.on('launch-apps', apps => { try { if (c.logApps && apps && apps.length) c.logApps(apps); } catch {} });
   w.on('timeout', () => { if (!run.isCurrent()) return; run.release(); mark('gave up'); c.gaveUp(g); });
   const cover = lnx ? c.coverWhileStarting(8) : (() => { const v = c.coverWhileStarting(1); c.coverWaitOnly(); return v; })();
   return { watching: true, cover };

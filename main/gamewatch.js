@@ -27,6 +27,8 @@ const norm = p => W.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase(
 // is this program inside that folder (the folder itself excluded)?
 function under(dir, exe) { if (!dir || !exe) return false; const d = norm(dir), e = norm(exe); return e.length > d.length + 1 && e.startsWith(d + '\\'); }
 const isLauncher = name => LAUNCHERS.test(String(name || ''));
+const NEVER_CLOSE = /^(blackstone|electron|explorer|dwm|winlogon|wininit|services|lsass|csrss|smss|fontdrvhost|mmss|registry|memcompression|system|idle|secure system|dxgkrnl|wmiprvse|ctfmon|rundll32|conhost|cmd|powershell|pwsh|taskkill|svchost|sihost|shellexperiencehost|startmenuexperiencehost|textinputhost|searchhost|searchindexer|searchprotocolhost|searchfilterhost|runtimebroker|applicationframehost|audiodg|wudfhost|spoolsv|dllhost|trustedinstaller|tiworker|msmpeng|nissrv|securityhealthservice|senary|wlanext|dashost)(\.exe)?$/i;
+const isNeverClose = name => NEVER_CLOSE.test(String(name || ''));
 
 // ---------- the real readers (Windows) ----------
 const run = (cmd, args, ms) => new Promise(res => { try { execFile(cmd, args, { windowsHide: true, timeout: ms, maxBuffer: 16 << 20 }, (err, out) => res(err && !out ? '' : String(out || ''))); } catch { res(''); } });
@@ -63,10 +65,10 @@ async function readRunningAppId(want) {
   const m = /RunningAppID\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(out); return m ? parseInt(m[1], 16) : null;
 }
 // every process with its program: [{ pid, exe, name }] (a process whose program can't be read has exe '')
-const LIST_PS = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,Name,ExecutablePath | ForEach-Object { [string]$_.ProcessId + '|' + $_.Name + '|' + $_.ExecutablePath }";
+const LIST_PS = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,Name,ExecutablePath,ParentProcessId | ForEach-Object { [string]$_.ProcessId + '|' + $_.Name + '|' + $_.ExecutablePath + '|' + [string]$_.ParentProcessId }";
 function parseList(out) {
   const list = [];
-  for (const line of String(out || '').split(/\r?\n/)) { const m = /^(\d+)\|([^|]*)\|(.*)$/.exec(line.trim()); if (m && +m[1] > 0) list.push({ pid: +m[1], name: m[2].trim(), exe: m[3].trim() }); }
+  for (const line of String(out || '').split('\n')) { const m = /^(\d+)\|([^|]*)\|(.*)$/.exec(line.replace(/\r$/,'').trim()); if (!m) continue; const rest = m[3], k = rest.lastIndexOf('|'), pp = k >= 0 ? +rest.slice(k + 1) : 0, exe = k >= 0 && /^\d+$/.test(rest.slice(k + 1)) ? rest.slice(0, k) : rest; if (+m[1] > 0) list.push({ pid: +m[1], name: m[2].trim(), exe: exe.trim(), ppid: Number.isFinite(pp) ? pp : 0 }); }
   return list;
 }
 async function listProcesses() {
@@ -107,7 +109,7 @@ function steamInstallDir(roots, appid) {
 // ---------- the watcher ----------
 function create(deps = {}) {
   const d = Object.assign({ readRunningAppId, listProcesses, alive, kill, now: () => Date.now(), setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: t => clearTimeout(t), log: () => {}, selfPid: process.pid }, deps);
-  const T = Object.assign({ waitPollMs: 2000, alivePollMs: 500, verifyMs: 15000, giveUpMs: 90000, appidOnlyMs: 15000, steamGraceMs: 10000 }, deps.times || {});
+  const T = Object.assign({ waitPollMs: 2000, alivePollMs: 500, verifyMs: 15000, giveUpMs: 90000, appidOnlyMs: 15000, steamGraceMs: 10000, launchPollMs: 1500, launchWindowMs: 120000, launchMax: 40 }, deps.times || {});
   let cur = null;
 
   // the game's processes in a listing: inside its folder, not a launcher, not Blackstone
@@ -119,8 +121,63 @@ function create(deps = {}) {
   }
 
   function schedule(w, ms) { if (w.timer) d.clearTimeout(w.timer); w.timer = d.setTimeout(() => { w.timer = null; tick(w); }, ms); }
+  function launchSeen(w, list) {
+    if (!w || w.closing) return;
+    const byPid = new Map((list || []).map(p => [p.pid, p]));
+    const kids = new Map();
+    for (const p of list || []) { if (p.ppid > 0) { if (!kids.has(p.ppid)) kids.set(p.ppid, []); kids.get(p.ppid).push(p.pid); } }
+    const add = (pid, why) => {
+      if (!pid || pid <= 4 || pid === d.selfPid || w.basePids.has(pid) || w.pids.has(pid) || w.launchPids.has(pid)) return;
+      const p = byPid.get(pid); if (!p) return;
+      const name = p.name || W.basename(p.exe || '');
+      if (isNeverClose(name) || isNeverClose(W.basename(p.exe || ''))) return;
+      if (!p.exe && !p.ppid) return;
+      w.launchPids.set(pid, { pid, name, exe: p.exe || '', ppid: p.ppid || 0, why: why || '' });
+      d.log('game watch: launch app detected', pid, name || p.exe);
+    };
+    if (w.trainerExe) {
+      const want = W.basename(w.trainerExe).toLowerCase();
+      for (const p of list || []) if (p.exe && W.basename(p.exe).toLowerCase() === want) add(p.pid, 'trainer');
+    }
+    for (const p of list || []) if (!w.basePids.has(p.pid)) add(p.pid, 'new');
+    const roots = new Set([...w.pids, w.pid].filter(Boolean));
+    if (roots.size) {
+      const q = [...roots], seen = new Set(roots);
+      while (q.length) { const r = q.shift(); for (const c of kids.get(r) || []) { if (!seen.has(c)) { seen.add(c); q.push(c); add(c, 'child'); } } }
+    }
+    if (w.launchPids.size) {
+      const q = [...w.launchPids.keys()], seen = new Set(q);
+      while (q.length) { const r = q.shift(); for (const c of kids.get(r) || []) { if (!seen.has(c)) { seen.add(c); q.push(c); add(c, 'launch-child'); } } }
+    }
+    if (w.launchPids.size > T.launchMax) {
+      const keep = new Map([...w.launchPids.entries()].slice(-T.launchMax));
+      d.log('game watch: launch apps capped at', T.launchMax, '(oldest dropped)');
+      w.launchPids = keep;
+    }
+    try { w.emit('launch-apps', [...w.launchPids.values()]); } catch {}
+  }
+  function launchCleanup(w) {
+    if (!w || !w.launchPids || !w.launchPids.size) return [];
+    const list = [...w.launchPids.values()];
+    w.launchPids.clear();
+    for (const p of list) {
+      if (!p.pid || p.pid === d.selfPid || w.pids.has(p.pid)) continue;
+      if (isNeverClose(p.name) || isNeverClose(W.basename(p.exe || ''))) continue;
+      if (!d.alive(p.pid)) continue;
+      d.log('game watch: closing the launch app', p.pid, p.name || p.exe);
+      d.kill(p.pid, false);
+    }
+    if (w.launchForceT) d.clearTimeout(w.launchForceT);
+    w.launchForceT = d.setTimeout(() => {
+      w.launchForceT = null;
+      for (const p of list) { if (p.pid && p.pid !== d.selfPid && d.alive(p.pid) && !isNeverClose(p.name) && !isNeverClose(W.basename(p.exe || ''))) { d.log('game watch: forcing the launch app closed', p.pid, p.name || p.exe); d.kill(p.pid, true); } }
+    }, 3000);
+    if (w.launchForceT && w.launchForceT.unref) try { w.launchForceT.unref(); } catch {}
+    return list;
+  }
   function finish(w, state, ev, info) {
     if (w.state === 'ended' || w.state === 'stopped') return;
+    launchCleanup(w);
     w.state = state; if (w.timer) { d.clearTimeout(w.timer); w.timer = null; } if (w.forceT) { d.clearTimeout(w.forceT); w.forceT = null; }
     if (cur === w) cur = null;
     if (ev) { try { w.emit(ev, info || {}); } catch (e) { d.log('game watch:', ev, 'handler failed:', e && e.message); } }
@@ -137,7 +194,7 @@ function create(deps = {}) {
     w.busy = true;
     try { await step(w); } catch (e) { d.log('game watch: poll failed:', e && e.message); }
     finally { w.busy = false; }
-    if (w === cur && w.state !== 'ended' && w.state !== 'stopped' && !w.timer) schedule(w, w.state === 'running' && w.pids.size ? T.alivePollMs : T.waitPollMs);
+    if (cur === w && w.state !== 'ended' && w.state !== 'stopped' && !w.timer) schedule(w, w.state === 'running' && w.pids.size ? T.alivePollMs : (w.state === 'running' ? T.launchPollMs : T.waitPollMs));
   }
   async function step(w) {
     const now = d.now();
@@ -146,12 +203,18 @@ function create(deps = {}) {
       try { w.emit('waiting'); } catch (e) { d.log('game watch: waiting handler failed:', e && e.message); }
       const id = w.kind === 'steam' ? await d.readRunningAppId(w.appid) : null;
       if (w !== cur) return;
+      if (!w.baseReady) { try { const base = await d.listProcesses(); if (w !== cur) return; if (base.length) { w.basePids = new Set(base.map(p => p.pid)); w.baseReady = true; } } catch {} }
       if (w.dir) { const found = gameProcs(await d.listProcesses(), w); if (w !== cur) return; if (found.length) return started(w, found); }
       // Steam says the game runs but nothing runs from its folder (a game that runs from elsewhere): followed by Steam's word alone
       if (w.kind === 'steam' && id === +w.appid) { if (!w.appidAt) w.appidAt = now; if (!w.dir || now - w.appidAt >= T.appidOnlyMs) return started(w, []); }
       return;
     }
     if (w.state !== 'running') return;
+    if (now - w.t0 < T.launchWindowMs && (!w.lastLaunchScan || now - w.lastLaunchScan >= T.launchPollMs)) {
+      w.lastLaunchScan = now;
+      const list2 = await d.listProcesses(); if (w !== cur) return;
+      if (list2.length) launchSeen(w, list2);
+    }
     if (!w.pids.size) { // followed by Steam's word alone: it ends when Steam says no game runs (twice in a row)
       const id = await d.readRunningAppId(w.appid); if (w !== cur) return;
       w.misses = id === +w.appid || id == null ? 0 : (w.misses || 0) + 1;
@@ -169,7 +232,7 @@ function create(deps = {}) {
     const found = gameProcs(list, w);
     // (a process whose program can't be read, e.g. one running as administrator, that's still alive stays the game)
     if (!found.length && living.length) { const still = living.filter(pid => list.some(p => p.pid === pid && !p.exe)); if (still.length) { w.pids = new Set(still); return; } }
-    if (found.length) { w.pids = new Set(found.map(p => p.pid)); if (!w.pids.has(w.pid)) { const p = pick(found, w); d.log('game watch: the game goes on in', W.basename(p.exe), '(process', p.pid + ')'); w.pid = p.pid; try { w.emit('handover', w.pid, { exe: p.exe }); } catch {} } w.goneAt = 0; return; }
+    if (found.length) { w.pids = new Set(found.map(p => p.pid)); for (const pid of found.map(p => p.pid)) w.launchPids.delete(pid); if (!w.pids.has(w.pid)) { const p = pick(found, w); d.log('game watch: the game goes on in', W.basename(p.exe), '(process', p.pid + ')'); w.pid = p.pid; try { w.emit('handover', w.pid, { exe: p.exe }); } catch {} } w.goneAt = 0; return; }
     // Steam still says it runs: a game restarting itself; a few more seconds
     // (beta.12) still Steam's after the grace: an outside launcher's hand-off (Rockstar, EA, Ubisoft sign-in or update can
     // take longer): back to waiting for the real game (the give-up clock from now) instead of ending over it
@@ -184,15 +247,15 @@ function create(deps = {}) {
   function watch(spec) {
     stop();
     const s = spec || {};
-    const w = Object.assign(new EventEmitter(), { kind: String(s.kind || ''), appid: s.appid ? String(s.appid) : '', dir: s.dir ? String(s.dir) : '', exe: s.exe ? String(s.exe) : '', title: String(s.title || ''),
-      state: 'waiting', t0: d.now(), pids: new Set(), pid: 0, timer: null, busy: false });
+    const w = Object.assign(new EventEmitter(), { kind: String(s.kind || ''), appid: s.appid ? String(s.appid) : '', dir: s.dir ? String(s.dir) : '', exe: s.exe ? String(s.exe) : '', title: String(s.title || ''), trainerExe: String(s.trainerExe || s.trainer || ''),
+      state: 'waiting', t0: d.now(), pids: new Set(), pid: 0, timer: null, busy: false, basePids: new Set(), baseReady: false, launchPids: new Map(), launchForceT: null });
     cur = w;
     d.log('game watch: waiting for', w.title || w.kind, w.dir ? '(its folder known)' : '(no install folder known)');
     schedule(w, T.waitPollMs);
     return w;
   }
   // stop watching (no events)
-  function stop() { const w = cur; if (!w) return; finish(w, 'stopped'); }
+  function stop() { const w = cur; if (!w) return; launchCleanup(w); finish(w, 'stopped'); }
   // Close the game: its processes asked to close, forced forceAfterMs later if still there (onForce(pids) then). Launchers
   // are never touched. Still waiting for it to show up: nothing is running yet, the watch just ends ('ended', cancelled).
   async function close(forceAfterMs = 8000, onForce) {
@@ -227,4 +290,4 @@ function create(deps = {}) {
   return { watch, stop, close, poke, active: () => cur, polling: () => !!(cur && (cur.timer || cur.busy)) };
 }
 
-module.exports = Object.assign(create(), { create, steamInstallDir, under, isLauncher, parseList, linuxProcs, readers: { readRunningAppId, listProcesses }, LAUNCHERS, HELPERS });
+module.exports = Object.assign(create(), { create, steamInstallDir, under, isLauncher, isNeverClose, parseList, linuxProcs, readers: { readRunningAppId, listProcesses }, LAUNCHERS, HELPERS, NEVER_CLOSE });

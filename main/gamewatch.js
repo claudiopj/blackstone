@@ -175,6 +175,7 @@ function create(deps = {}) {
     // take longer): back to waiting for the real game (the give-up clock from now) instead of ending over it
     if (w.kind === 'steam' && w.appid) { const id = await d.readRunningAppId(w.appid); if (w !== cur) return; if (id === +w.appid) { if (!w.goneAt) w.goneAt = now; if (now - w.goneAt < T.steamGraceMs) return;
       if (!w.closing) { d.log('game watch: its processes are gone but Steam says it still runs: waiting for the game again'); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; } } }
+    if (!w.closing && !w.fsSeen && w.startedAt && now - w.startedAt < 2000) { d.log('game watch: its first process went before any fullscreen: waiting for the real game again'); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; }
     finish(w, 'ended', 'ended', { ms: now - w.startedAt });
   }
 

@@ -2215,7 +2215,7 @@ function runSlide(s,g,done,hideAfter){
   $("bsCover").src=front?thumb(front,900):"";
   $("bsBoot").textContent=`Booting ${(WORDMARKS[s.id]||[s.name])[0]}`;
   const t=themes[s.id]||{};renderWordmark($("bsWord"),s.id,s.name,"bs-word ");$("bsWord").hidden=!!t.logo;$("bsLogo").hidden=!t.logo;if(t.logo)cleanLogo(t.logo).then(r=>{$("bsLogo").src=r.url});
-  $("bsTitle").textContent=g.title;$("bsEmu").textContent=s.emulatorName?`Starting in ${s.emulatorName}`:"";
+  $("bsTitle").textContent=g.title;{const w=$("bsGlogoWrap"),im=$("bsGlogo"),tg=$("bsTitle"),u=!ANDROID&&((g.art&&g.art.logo)||(g.info&&g.info.logo))||"";w.hidden=true;im.onerror=null;im.onload=null;im.removeAttribute("src");tg.hidden=!u;if(u){const t0=w;const done=show=>{if(show){w.hidden=false;tg.hidden=true}else{w.hidden=true;im.removeAttribute("src");tg.hidden=false}};const put=x=>{if(im.getAttribute("src")!==x)im.src=x;else if(im.complete&&im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,t0)}};im.alt=g.title;im.onload=()=>{if(im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,t0)}else done(false)};im.onerror=()=>done(false);if(typeof cleanLogo==="function")cleanLogo(u).then(r=>{if(r&&r.url){im.classList.toggle("dark-logo",!!r.dark);put(r.url)}else put(u)}).catch(()=>put(u));else put(u)}}$("bsEmu").textContent=s.emulatorName?`Starting in ${s.emulatorName}`:"";
   const bar=$("bsBar").querySelector("i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
   el.classList.add("on");el.setAttribute("aria-hidden","false");void el.offsetWidth;el.classList.add("go");
   lastGoAt=performance.now();play_("go");setTimeout(()=>play_("boot"),700);rumble(.4,.25,90);
@@ -2320,7 +2320,9 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 // middle, the console's wordmark, the title and a slim glowing progress line (the command line only shows on an error)
 let launchCtx=null;
 function showLaunch(label,title,cmd){
+  const el0=$("launch"),ctx0=launchCtx||{},g0=ctx0.g;
   $("lEmu").textContent=label;$("lTitle").textContent=title;$("lCmd").textContent=cmd||"";
+  {const w=$("lGlogoWrap"),im=$("lGlogo"),tg=$("lTitle"),u=!ANDROID&&g0&&((g0.art&&g0.art.logo)||(g0.info&&g0.info.logo))||"";w.hidden=true;im.onerror=null;im.onload=null;im.removeAttribute("src");tg.hidden=!u;if(u){const done=show=>{if(show){w.hidden=false;tg.hidden=true}else{w.hidden=true;im.removeAttribute("src");tg.hidden=false}};const put=x=>{if(im.getAttribute("src")!==x)im.src=x;else if(im.complete&&im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,w)}};im.alt=title;im.onload=()=>{if(im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,w)}else done(false)};im.onerror=()=>done(false);if(typeof cleanLogo==="function")cleanLogo(u).then(r=>{if(r&&r.url){im.classList.toggle("dark-logo",!!r.dark);put(r.url)}else put(u)}).catch(()=>put(u));else put(u)}}
   const el=$("launch"),ctx=launchCtx||{},g=ctx.g,s=ctx.s,st=(s&&STYLE[s.id])||STYLE.media,[t0,t1]=st.tint||["#2a2f6e","#0b0d1f"];
   el.classList.remove("ready","err","no-card");el.style.setProperty("--l-t0",t0);el.style.setProperty("--l-t1",t1);el.style.setProperty("--l-glow",st.glow||"#9d8cff");el.style.setProperty("--l-case",st.caseColor||"#16161b");
   const front=g?(g.kind==="rom"||g.kind==="steam"?frontUrl(g):(g.art&&(g.art.front||g.art.icon))):null;

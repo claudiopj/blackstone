@@ -497,6 +497,11 @@ body.pad-input,body.pad-input *{cursor:none!important}
 .l-word .wm-main{font-size:clamp(20px,2vw,28px)}
 .l-word .wm-tag{display:none}
 .l-title{font-size:clamp(20px,2.3vw,30px);font-weight:600;margin-top:6px;opacity:.95;animation:lUp .6s .28s cubic-bezier(.2,.8,.2,1) both}
+.l-glogo-wrap{position:relative;display:none}
+.l-glogo-wrap:not([hidden]){display:block;margin-top:6px;animation:lUp .6s .28s cubic-bezier(.2,.8,.2,1) both}
+.l-glogo-wrap::before{content:"";position:absolute;inset:-150% -60%;border-radius:999px;background:radial-gradient(ellipse at center,var(--glow-soft,rgba(255,255,255,.28)) 0%,var(--glow-faint,rgba(255,255,255,.10)) 45%,transparent 78%);filter:blur(46px);z-index:0;pointer-events:none;opacity:.95}
+.l-glogo{position:relative;z-index:1;display:block;max-width:min(100%,720px);max-height:clamp(56px,12vh,150px);object-fit:contain;object-position:center center;margin:0 auto;filter:drop-shadow(0 4px 16px rgba(0,0,0,.55))}
+.l-glogo.dark-logo{filter:drop-shadow(0 4px 16px rgba(0,0,0,.55))}
 .l-bar{margin:20px auto 0;width:180px;height:2px;background:rgba(255,255,255,.12);overflow:visible}
 .l-bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--l-glow) 20%,transparent),var(--l-glow));box-shadow:0 0 10px var(--l-glow),0 0 2px #fff;border-radius:2px}
 .l-emu{margin-top:12px;font-size:10.5px;letter-spacing:.28em;opacity:.7;animation:lUp .6s .36s cubic-bezier(.2,.8,.2,1) both}

@@ -95,8 +95,7 @@ function mark(what) {
 // systemName, start: async () => (opens the store's link) }. ctx (from main.js): busyCheck, setLaunching, taskbarHide,
 // taskbarShow, beginRun, onExit, homeBegin, homeMeta, watchPad, coverAgain, coverWhileStarting, coverDeadline,
 // historyTrack, gaveUp, launcher
-const COVER_MAX = 90; // s: safety only (the cover lifts on the game's real fullscreen via GAMEFS; this just unsticks a launch whose window never goes fullscreen)
-const COVER_AFTER_PROCESS = 90; // s: safety only, same reason (no fixed deadline lifts the cover)
+const COVER_MAX = 90; // (kept for the module surface; watched launches on Windows no longer lift the cover on a deadline)
 async function launchWatched(g) {
   const c = ctx, lnx = (c.platform || process.platform) === 'linux'; // (beta.12, Linux: Steam games; no window to watch there, so a short cover)
   c.busyCheck();
@@ -110,20 +109,20 @@ async function launchWatched(g) {
   c.log('PC launch (watched):', g.kind, g.title, g.dir ? '' : '(its install folder is unknown: Steam\'s word only)');
   c.homeBegin({ systemId: 'pc', exe: g.exe || '', systemName: g.systemName || 'PC', title: g.title, hotkeys: {} });
   c.watchPad({ home: true }); // (Guide and the quit combo work while it starts)
-  w.on('waiting', () => { if (!run.isCurrent()) return; c.coverHold(lnx ? 8 : COVER_MAX); });
+  w.on('waiting', () => { if (!run.isCurrent()) return; if (!lnx) c.coverWaitOnly(); });
   w.on('started', (pid, info) => {
     if (!run.isCurrent()) return;
     run.setPid(pid); mark('process started');
     if (info && info.exe) c.homeMeta({ exe: info.exe });
     if (pid) { c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } // (its window: the cover lifts when it's up fullscreen; gone: the black cover at once. A new helper starts with the cover down: told again)
     c.historyTrack(g.id);
-    c.coverDeadline(lnx ? 2 : COVER_AFTER_PROCESS);
+    if (!lnx) c.coverWaitOnly();
     if (g.trainerId) Promise.resolve(c.launchTrainer(g.trainerId)).catch(() => {});
   });
   w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } });
   w.on('ended', info => { if (run.isCurrent()) run.finish({ watched: true, cancelled: !!(info && info.cancelled) }); });
   w.on('timeout', () => { if (!run.isCurrent()) return; run.release(); mark('gave up'); c.gaveUp(g); });
-  const cover = c.coverWhileStarting(lnx ? 8 : COVER_MAX);
+  const cover = lnx ? c.coverWhileStarting(8) : (() => { const v = c.coverWhileStarting(1); c.coverWaitOnly(); return v; })();
   return { watching: true, cover };
 }
 // the game's window went (padwatch): look for its end now, not at the next poll

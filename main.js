@@ -676,6 +676,11 @@ function coverDeadline(seconds) {
   clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
   Object.assign(n, { keep: t.keep, lift: t.lift, at: t.at, minMs: t.minMs }); coverTimer = n;
 }
+function coverWaitOnly() {
+  const t = coverTimer; if (!t || !t.lift) return;
+  clearTimeout(t); const n = setTimeout(() => {}, 2147483647);
+  Object.assign(n, { keep: t.keep, lift: t.lift, at: t.at, minMs: t.minMs }); coverTimer = n;
+}
 function coverHold(seconds) {
   const t = coverTimer; if (!t || !t.lift || !(seconds > 0)) return;
   clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
@@ -810,7 +815,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   busyCheck: () => busyCheck(), setLaunching: v => { launching = !!v; }, taskbarHide: () => taskbarHide(), taskbarShow: why => taskbarShow(why),
   beginRun: () => { runKind = 'watch'; pendingPower = null; }, onExit: info => onExit(info), launcher,
   homeBegin: meta => { if (cfg.ui.homeMenu !== false) homemenu.begin(meta); }, homeMeta: m => homemenu.setMeta(m),
-  watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s), coverHold: s => coverHold(s),
+  watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s), coverHold: s => coverHold(s), coverWaitOnly: () => coverWaitOnly(),
   launchTrainer: id => launchTrainerForId(id),
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)

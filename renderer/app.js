@@ -2322,17 +2322,19 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 let launchCtx=null;
 function showLaunch(label,title,cmd){
   const el0=$("launch"),ctx0=launchCtx||{},g0=ctx0.g;
-  $("lEmu").textContent=label;$("lTitle").textContent=title;$("lCmd").textContent=cmd||"";
+  $("lTitle").textContent=title;$("lCmd").textContent=cmd||"";
   {const w=$("lGlogoWrap"),im=$("lGlogo"),tg=$("lTitle"),u=!ANDROID&&g0&&((g0.art&&g0.art.logo)||(g0.info&&g0.info.logo))||"";w.hidden=true;im.onerror=null;im.onload=null;im.removeAttribute("src");tg.hidden=!u;if(u){const done=show=>{if(show){w.hidden=false;tg.hidden=true}else{w.hidden=true;im.removeAttribute("src");tg.hidden=false}};const put=x=>{if(im.getAttribute("src")!==x)im.src=x;else if(im.complete&&im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,w)}};im.alt=title;im.onload=()=>{if(im.naturalWidth>8){w.hidden=false;tg.hidden=true;logoGlow(im,w)}else done(false)};im.onerror=()=>done(false);if(typeof cleanLogo==="function")cleanLogo(u).then(r=>{if(r&&r.url){im.classList.toggle("dark-logo",!!r.dark);put(r.url)}else put(u)}).catch(()=>put(u));else put(u)}}
   const el=$("launch"),ctx=launchCtx||{},g=ctx.g,s=ctx.s,st=(s&&STYLE[s.id])||STYLE.media,[t0,t1]=st.tint||["#2a2f6e","#0b0d1f"];
   el.classList.remove("ready","err","no-card");el.style.setProperty("--l-t0",t0);el.style.setProperty("--l-t1",t1);el.style.setProperty("--l-glow",st.glow||"#9d8cff");el.style.setProperty("--l-case",st.caseColor||"#16161b");
   const front=g?(g.kind==="rom"||g.kind==="steam"?frontUrl(g):(g.art&&(g.art.front||g.art.icon))):null;
-  el.classList.toggle("no-card",!front);$("lCover").src=front?thumb(front,768):"";
+  el.classList.toggle("no-card",!front);$("lCover").src=front?thumb(front,1024):"";
   $("lBg").removeAttribute("src");tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d)$("lBg").src=d});
-  if(s&&s.kind==="console")renderWordmark($("lWord"),s.id,s.name,"l-word ");else{$("lWord").className="l-word";$("lWord").textContent=s&&s.kind==="steam"?(s.id==="pc"?"PC":s.name):s&&s.name||""}
+  const typeEl=$("lType");if(typeEl){const parts=[];if(g&&g.kind==="steam"){parts.push(PC_SRC[g.source]||"Steam");if(g.port)parts.push("Port")}else if(g&&g.kind==="rom"&&s)parts.push(s.name);else if(s)parts.push(s.name||"");const y=g&&yearOf(g);if(y)parts.push(String(y));typeEl.textContent=parts.filter(Boolean).join(" · ");typeEl.hidden=!parts.length}
   const bar=el.querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
   el.style.background="";app.classList.remove("returning");returnPrep=false;
-  const n=$("lNote");n.textContent="";n.classList.remove("on");app.classList.add("launching");if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
+  launchStatusSeen="";
+  const n=$("lNote");n.textContent="";n.classList.remove("on");const lh=$("lHint");if(lh){lh.textContent="";lh.classList.remove("on")}app.classList.add("launching");if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
+  launchStatus(label||"");
 }
 let lastGoAt=-1e9,soundOffT=0;
 // fade the cues out smoothly (no click, no half-note cut) and then let the audio device go while the game runs
@@ -2371,6 +2373,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
 // shows up, B / Esc / a click goes back (watchBack). It never showed up: the old "Running through …" note (onWatchGaveUp).
 let watchVia="";
 function watchStarted(g,r,via){runningKind="watch";watchVia=via;sendHomeMeta(g);
+  launchStatus("waiting");
   if(r.cover){const bar=$("launch").querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation=`load ${Math.min(r.cover,8)}s cubic-bezier(.5,0,.2,1) forwards`}
   clearTimeout(launchTimer);launchTimer=setTimeout(()=>{if(mode==="launch"&&runningKind==="watch")note(["Starting through "+via+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back to the shelf."])},4000)}
 /* (beta.12) twice to stop waiting: Steam turns a controller it has taken over into keys (B is Esc), so one press while it
@@ -2382,8 +2385,19 @@ function watchBack(){const t=performance.now();if(t-watchAskAt>4000){watchAskAt=
 api.onWatchGaveUp&&api.onWatchGaveUp(()=>{if(mode!=="launch"||runningKind!=="watch")return;runningKind="steam";clearTimeout(launchTimer);document.body.classList.remove("aside");$("launch").classList.remove("ready");
   note(["Running through "+watchVia+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."])});
 // a step before the game starts (a 3DS .cia being installed into Azahar) shows on the boot slide and the launch screen
-if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu"),l=$("lEmu");if(b)b.textContent=t;if(l)l.textContent=t});
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack()}
+if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu");if(b)b.textContent=t;launchStatus(t)});
+if(api.onRunProgress)api.onRunProgress(p=>{if(mode!=="launch"||!p)return;const k=p.phase||p.kind||p.text||"";launchStatus(k)});
+function launchStatusKey(t){const s=String(t||"").toLowerCase();if(/window|fullscreen|ready|cover down/.test(s))return "window";if(/process|started|running|handover/.test(s))return "process";if(/waiting|prepar|starting|opening|launch/.test(s))return "waiting";return ""}
+let launchStatusSeen="";
+function launchStatus(t){
+  const k=launchStatusKey(t);if(!k)return;
+  const hint=watchVia?`Press ${btnWord("back")} or Esc to stop waiting`:`Press ${btnWord("back")} or Esc to go back to the shelf`;
+  if(k==="waiting"){if(launchStatusSeen==="waiting")return;launchStatusSeen="waiting";note(watchVia?`Starting through ${watchVia}…`:(t||"Starting…"));setHint(hint)}
+  else if(k==="process"){if(launchStatusSeen==="process"||launchStatusSeen==="window")return;launchStatusSeen="process";note("Game process started — waiting for its window…");setHint(hint)}
+  else if(k==="window"){if(launchStatusSeen==="window")return;launchStatusSeen="window";note("Game window is up…");setHint("")}
+}
+function setHint(t){const h=$("lHint");if(!h)return;h.textContent=t||"";h.classList.toggle("on",!!t)}
+function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;launchStatusSeen="";ambient(true);loadHistory();musLaunchBack()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}

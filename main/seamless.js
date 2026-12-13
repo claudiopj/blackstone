@@ -87,6 +87,7 @@ function mark(what) {
   if (!tl) { if (what !== 'process started' && what !== 'cover up') return; tlBegin(''); }
   if (!tl.name) { try { tl.name = ctx.runningName ? ctx.runningName() : ''; } catch {} }
   tl.marks.push([what, Date.now() - tl.t0]);
+  try { if (ctx.progress) ctx.progress(what, tl.name || tl.title || ''); } catch {}
   if (what === 'shelf back' || what === 'gave up') tlEnd();
 }
 
@@ -109,7 +110,7 @@ async function launchWatched(g) {
   c.log('PC launch (watched):', g.kind, g.title, g.dir ? '' : '(its install folder is unknown: Steam\'s word only)');
   c.homeBegin({ systemId: 'pc', exe: g.exe || '', systemName: g.systemName || 'PC', title: g.title, hotkeys: {} });
   c.watchPad({ home: true }); // (Guide and the quit combo work while it starts)
-  w.on('waiting', () => { if (!run.isCurrent()) return; if (!lnx) c.coverWaitOnly(); });
+  w.on('waiting', () => { if (!run.isCurrent()) return; try { if (c.progress) c.progress('waiting', g.title || ''); } catch {} if (!lnx) c.coverWaitOnly(); });
   w.on('started', (pid, info) => {
     if (!run.isCurrent()) return;
     run.setPid(pid); mark('process started');

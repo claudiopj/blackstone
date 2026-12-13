@@ -226,6 +226,7 @@ contextBridge.exposeInMainWorld('blackstone', {
   padsPresent: () => call('pads:present'), // the real controllers plugged in: [{ vendor, product, style }]
   onExited: fn => ipcRenderer.on('run:exited', (e, info) => fn(info)),
   onRunReady: fn => ipcRenderer.on('run:ready', () => fn()),
+  onRunProgress: fn => ipcRenderer.on('run:progress', (e, d) => fn(d)),
   onRunQuitting: fn => ipcRenderer.on('run:quitting', () => fn()),
   onRunAside: fn => ipcRenderer.on('run:aside', (e, on) => fn(!!on)),
   // Settings (1.55)

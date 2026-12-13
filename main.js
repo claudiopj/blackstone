@@ -817,6 +817,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   homeBegin: meta => { if (cfg.ui.homeMenu !== false) homemenu.begin(meta); }, homeMeta: m => homemenu.setMeta(m),
   watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s), coverHold: s => coverHold(s), coverWaitOnly: () => coverWaitOnly(),
   launchTrainer: id => launchTrainerForId(id),
+  progress: (phase, title) => { try { if (alive()) win.webContents.send('run:progress', { phase: String(phase || ''), title: String(title || '') }); } catch {} },
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)
 // Sleep / Restart / Shut down the PC from the couch

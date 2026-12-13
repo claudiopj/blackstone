@@ -411,9 +411,9 @@ while ($true) {
   # for a few seconds after Blackstone handed over (FRONT): the taskbar / desktop ending up active means the game lost the
   # focus on its way up (the taskbar then shows over it until a click), so the game goes back to the front
   if ($appPid -gt 0 -and -not $menu -and $now -lt $frontUntil -and ($now - $refAt).TotalMilliseconds -gt 400) { $refAt = $now; if ([XI]::FgIsShell()) { FrontGame | Out-Null } }
-  # the game's window is up and fullscreen: Blackstone can lift its loading screen now (gives up after a minute)
+  # the game's window is up and fullscreen: Blackstone can lift its loading screen now (no time-based give-up: a heavy game may take minutes to reach fullscreen)
   if ($waitFs -and $appPid -gt 0 -and ($now - $wfAt).TotalMilliseconds -gt 100) { $wfAt = $now
-    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output "GAMEFS"; $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalSeconds -gt 60) { $waitFs = $false } }
+    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output "GAMEFS"; $waitFs = $false; $everFs = $true } }
   # (pointer mode only: skip the slow full process listing while the game's family is already in front; it hitched the pointer)
   if ($needFam -and $appPid -gt 0 -and ($now - $famAt).TotalSeconds -gt $(if ($fsDone) { 6 } else { 2 })) { $famAt = $now; if (-not ($fsDone -and -not $waitFs -and ($fam -contains [int][XI]::FgPid()))) { $fam = Family $appPid } }
   if (-not $fsDone -and $fsPid -gt 0 -and ($now - $probeAt).TotalMilliseconds -gt 300) {

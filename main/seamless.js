@@ -95,8 +95,8 @@ function mark(what) {
 // systemName, start: async () => (opens the store's link) }. ctx (from main.js): busyCheck, setLaunching, taskbarHide,
 // taskbarShow, beginRun, onExit, homeBegin, homeMeta, watchPad, coverAgain, coverWhileStarting, coverDeadline,
 // historyTrack, gaveUp, launcher
-const COVER_MAX = 25; // s: the longest the loading cover waits for the game (a launcher's own question shows after it)
-const COVER_AFTER_PROCESS = 25; // s: once the game's process is up, the latest its window has to show (a store launcher's splash sits this long before the real fullscreen)
+const COVER_MAX = 90; // s: safety only (the cover lifts on the game's real fullscreen via GAMEFS; this just unsticks a launch whose window never goes fullscreen)
+const COVER_AFTER_PROCESS = 90; // s: safety only, same reason (no fixed deadline lifts the cover)
 async function launchWatched(g) {
   const c = ctx, lnx = (c.platform || process.platform) === 'linux'; // (beta.12, Linux: Steam games; no window to watch there, so a short cover)
   c.busyCheck();

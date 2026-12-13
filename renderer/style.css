@@ -478,9 +478,11 @@ body.pad-input,body.pad-input *{cursor:none!important}
    wordmark, the title and a slim glowing line. Fades to black as the game's window takes over. ---- */
 .launch{background:var(--l-t1,#05060c);--l-t0:#2a2f6e;--l-t1:#0b0d1f;--l-glow:#9d8cff;--l-case:#16161b}
 .l-bg{position:absolute;inset:0;overflow:hidden;transition:opacity .28s}
-.l-bg img{position:absolute;inset:-12%;width:124%;height:124%;max-width:none;object-fit:cover;filter:saturate(1.35) brightness(.5);opacity:.85;
+.l-bg img{position:absolute;inset:-12%;width:124%;height:124%;max-width:none;object-fit:cover;filter:saturate(1.25) brightness(.62);opacity:0;transition:opacity 1.2s ease;
   animation:lDrift 22s ease-in-out infinite alternate;will-change:transform}
 .l-bg img:not([src]){display:none}
+.l-bg img.lbg-alt{animation-delay:-11s}
+.l-bg img.lbg-on{opacity:.9}
 .l-bg::after{content:"";position:absolute;inset:0;
   background:radial-gradient(ellipse 55% 50% at 50% 40%,transparent,color-mix(in srgb,var(--l-t1) 88%,transparent) 100%),
              linear-gradient(180deg,color-mix(in srgb,var(--l-t0) 30%,transparent),color-mix(in srgb,var(--l-t1) 75%,transparent))}
@@ -488,15 +490,15 @@ body.pad-input,body.pad-input *{cursor:none!important}
 .l-topbar{position:absolute;top:0;left:0;right:0;padding:clamp(16px,2.5vh,28px) clamp(20px,3vw,44px) 0;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;text-align:left;z-index:2}
 .l-logo-zone{flex:1 1 auto;min-width:0;text-align:left}
 .l-type{flex:0 0 auto;text-align:right;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim);padding-top:10px;white-space:nowrap}
-.l-stage{display:flex;flex-direction:column;align-items:center;margin-top:clamp(118px,16vh,190px)}
+.l-stage{display:flex;flex-direction:column;align-items:center;margin-top:clamp(112px,15vh,182px)}
 .launch.no-card .l-stage{margin-top:clamp(160px,22vh,240px)}
-.l-card{position:relative;height:min(52vh,560px);padding:5px;border-radius:12px;background:var(--l-case);overflow:hidden;
+.l-card{position:relative;height:min(55vh,588px);padding:5px;border-radius:12px;background:var(--l-case);overflow:hidden;
   box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 70px color-mix(in srgb,var(--l-glow) 30%,transparent),inset 0 1px 0 rgba(255,255,255,.12);
   will-change:transform}
 /* the card only moves while the launch screen shows (it used to float on, unseen, the whole time) */
 #app.launching .l-card{animation:lCardIn .7s cubic-bezier(.2,.8,.2,1) both,lFloat 4.8s 0.7s ease-in-out infinite alternate}
-.l-card img{display:block;height:100%;width:auto;max-width:min(72vw,760px);object-fit:cover;border-radius:8px}
-.l-card img:not([src]){visibility:hidden;width:calc(min(52vh,560px)*.7)}
+.l-card img{display:block;height:100%;width:auto;max-width:min(76vw,798px);object-fit:cover;border-radius:8px}
+.l-card img:not([src]){visibility:hidden;width:calc(min(55vh,588px)*.7)}
 .l-glare{position:absolute;top:-20%;bottom:-20%;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-14deg);
   animation:lGlare 1.1s .55s cubic-bezier(.3,.6,.3,1) both;pointer-events:none}
 .launch.no-card .l-card{display:none}

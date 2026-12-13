@@ -2320,6 +2320,28 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 // The loading screen: the game's own art, softly blurred and washed in its console's colour, its cover floating in the
 // middle, the console's wordmark, the title and a slim glowing progress line (the command line only shows on an error)
 let launchCtx=null;
+var launchBg={t:0,key:"",list:[],i:0};
+function launchBgStop(){clearInterval(launchBg.t);launchBg={t:0,key:"",list:[],i:0};const a=$("lBg"),b=$("lBg2");if(a)a.classList.remove("lbg-on");if(b){b.classList.remove("lbg-on");b.hidden=true;b.removeAttribute("src")}}
+function launchBgRun(key,list){
+  const a=$("lBg"),b=$("lBg2");if(!a||!b)return;
+  clearInterval(launchBg.t);
+  if(!list||!list.length||mode!=="launch"){launchBgStop();return}
+  if(launchBg.key===key&&launchBg.list.length===list.length&&launchBg.list.every((u,k)=>u===list[k]))return;
+  launchBg={t:1,key,list:list.slice(),i:0};
+  const imgs=[a,b];let n=0;
+  const show=()=>{
+    if(!launchBg.t||launchBg.key!==key||mode!=="launch")return;
+    const u=list[n%list.length];n++;launchBg.i=n;
+    const el=imgs[n%2],old=imgs[(n+1)%2],im=new Image();im.decoding="async";im.src=u;
+    (im.decode?im.decode():Promise.resolve()).then(()=>{
+      if(!launchBg.t||launchBg.key!==key||mode!=="launch")return;
+      if(el.getAttribute("src")!==u)el.src=u;
+      el.hidden=false;el.classList.add("lbg-on");old.classList.remove("lbg-on");
+      if(old===a&&list.length>1){old.hidden=true;old.removeAttribute("src")}
+    },()=>{});
+  };
+  show();if(list.length>1)launchBg.t=setInterval(show,7000);
+}
 function showLaunch(label,title,cmd){
   const el0=$("launch"),ctx0=launchCtx||{},g0=ctx0.g;
   $("lTitle").textContent=title;$("lCmd").textContent=cmd||"";
@@ -2328,7 +2350,16 @@ function showLaunch(label,title,cmd){
   el.classList.remove("ready","err","no-card");el.style.setProperty("--l-t0",t0);el.style.setProperty("--l-t1",t1);el.style.setProperty("--l-glow",st.glow||"#9d8cff");el.style.setProperty("--l-case",st.caseColor||"#16161b");
   const front=g?(g.kind==="rom"||g.kind==="steam"?frontUrl(g):(g.art&&(g.art.front||g.art.icon))):null;
   el.classList.toggle("no-card",!front);$("lCover").src=front?thumb(front,1024):"";
-  $("lBg").removeAttribute("src");tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d)$("lBg").src=d});
+  launchBgStop();
+  {const seen=new Set(),list=[];
+   const add=u=>{const x=u?thumb(u,1280):"";if(x&&!seen.has(x)){seen.add(x);list.push(x)}};
+   add(g&&g.info&&g.info.bg);
+   if(g&&g.info&&g.info.shots)for(const u of g.info.shots)add(u);
+   add(g&&g.art&&g.art.hero);
+   add(front);
+   if(list.length)launchBgRun(String(g.id||g.title||"launch"),list);
+   else tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d&&mode==="launch")$("lBg").src=d});
+  }
   const typeEl=$("lType");if(typeEl){const parts=[];if(g&&g.kind==="steam"){parts.push(PC_SRC[g.source]||"Steam");if(g.port)parts.push("Port")}else if(g&&g.kind==="rom"&&s)parts.push(s.name);else if(s)parts.push(s.name||"");const y=g&&yearOf(g);if(y)parts.push(String(y));typeEl.textContent=parts.filter(Boolean).join(" · ");typeEl.hidden=!parts.length}
   const bar=el.querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
   el.style.background="";app.classList.remove("returning");returnPrep=false;
@@ -2342,7 +2373,7 @@ function soundOff(){clearTimeout(soundOffT);if(mode!=="launch"||!window.Sound)re
 // parts: plain strings (inserted as text, never HTML: they carry error messages from the emulator / OS), {b:"…"} for a bold key, {br:1}
 function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err")}
 // the game's window is up: the loading screen fades to black just before Blackstone steps aside
-api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");hideInsert()}});
+api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");launchBgStop();hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
 async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
   if(smoothTest.on)return; // nothing starts while the smoothness test runs
@@ -2397,7 +2428,7 @@ function launchStatus(t){
   else if(k==="window"){if(launchStatusSeen==="window")return;launchStatusSeen="window";note("Game window is up…");setHint("")}
 }
 function setHint(t){const h=$("lHint");if(!h)return;h.textContent=t||"";h.classList.toggle("on",!!t)}
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;launchStatusSeen="";ambient(true);loadHistory();musLaunchBack()}
+function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();launchBgStop();app.classList.remove("launching");mode="browse";runningKind=null;launchStatusSeen="";ambient(true);loadHistory();musLaunchBack()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}

@@ -411,6 +411,7 @@ function createWindow() {
   // (beta.6) the taskbar hidden for a game comes back the moment you leave the fullscreen shelf: another app, the Start
   // menu, minimized, windowed (see taskbarBack)
   for (const ev of ['blur', 'leave-full-screen', 'minimize', 'hide']) win.on(ev, () => taskbarLeave(ev));
+  win.on('blur', () => { try { if (coverTimer || quitCover) coverFullSize(); } catch {} });
   seamless.trackWindow(win); // (beta.12) Window mode remembers the window's place and size
 }
 // (a blur that only went to one of Blackstone's own windows, a trailer, isn't leaving: that window is watched instead)
@@ -467,7 +468,9 @@ let quitCover = null, quitAt = 0, quitSeq = 0; // quitSeq: a timer set before a 
 // and quitting. While the cover is up it's stretched back (only that 1-2 px shrink; the helper does it too, every pass).
 function coverFullSize() {
   try { if (!alive() || !win.isFullScreen()) return; const b = win.getBounds(), d = screen.getDisplayMatching(b).bounds;
-    if ((b.width !== d.width || b.height !== d.height || b.x !== d.x || b.y !== d.y) && Math.abs(b.width - d.width) <= 2 && Math.abs(b.height - d.height) <= 2) win.setBounds(d); } catch {}
+    const over = 16;
+    const want = { x: d.x - over, y: d.y - over, width: d.width + over * 2, height: d.height + over * 2 };
+    if (b.x !== want.x || b.y !== want.y || b.width !== want.width || b.height !== want.height) win.setBounds(want); } catch {}
 }
 function clearQuitCover() { if (quitCover) { clearInterval(quitCover); quitCover = null; } goneCover = false; }
 // (beta.6) Nothing but Blackstone and the game on screen: the taskbar is hidden from just before an emulator starts until

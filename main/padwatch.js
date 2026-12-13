@@ -292,9 +292,9 @@ public class XI {
     if (self == IntPtr.Zero || !IsWindowVisible(self)) return 0;
     FSRECT sr; FSMON mi = new FSMON(); mi.cbSize = Marshal.SizeOf(typeof(FSMON));
     if (GetWindowRect(self, out sr) && GetMonitorInfo(MonitorFromWindow(self, 2), ref mi)) {
-      FSRECT m = mi.rcMonitor;
-      if (sr.L != m.L || sr.T != m.T || sr.R != m.R || sr.B != m.B) // HWND_TOPMOST, the monitor's rect; NOACTIVATE | NOOWNERZORDER
-        return SetWindowPos(self, (IntPtr)(-1), m.L, m.T, m.R - m.L, m.B - m.T, 0x0210) ? 1 : 0; }
+      FSRECT m = mi.rcMonitor; int over = 16;
+      if (sr.L != m.L - over || sr.T != m.T - over || sr.R != m.R + over || sr.B != m.B + over) // HWND_TOPMOST, an overscan past the monitor edges; NOACTIVATE | NOOWNERZORDER
+        return SetWindowPos(self, (IntPtr)(-1), m.L - over, m.T - over, (m.R - m.L) + over * 2, (m.B - m.T) + over * 2, 0x0210) ? 1 : 0; }
     bool top = (GetWindowLong(self, -20) & 0x8) != 0; // WS_EX_TOPMOST
     if (top) {
       bool hit = false; int n = 0;

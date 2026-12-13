@@ -70,13 +70,18 @@ async function start() {
         const dir = path.join(updateDir(), keep.safeVer(v)); fs.rmSync(dir, { recursive: true, force: true });
         const zip = tmp = path.join(dir, asset.name);
         const got = await updater.download(asset, zip, { version: D.version, onProgress, signal });
-        set({ state: 'unpacking', version: v });
-        const rel = await updater.unzip(zip, path.join(dir, 'files'), { signal });
-        const u = updater.unpackedRoot(path.join(dir, 'files'), rel);
-        const pairs = updater.planWindows({ root: u.root, files: u.files, appRoot: D.appRoot(), realExe: s.exe });
-        fs.rmSync(zip, { force: true });
-        staged = { version: v, dir, pairs };
-        log('Update now: ready,', pairs.length, 'file(s) to copy', got.verified ? '(checksum matched)' : '(size matched)');
+        if (asset.kind === 'portable') {
+          if (!updater.isPE(zip)) throw Object.assign(new Error("That download isn't a Windows program."), { code: 'zip' });
+          staged = { version: v, dir, pairs: [[zip, path.resolve(s.exe)]] };
+        } else {
+          set({ state: 'unpacking', version: v });
+          const rel = await updater.unzip(zip, path.join(dir, 'files'), { signal });
+          const u = updater.unpackedRoot(path.join(dir, 'files'), rel);
+          const pairs = updater.planWindows({ root: u.root, files: u.files, appRoot: D.appRoot(), realExe: s.exe });
+          staged = { version: v, dir, pairs };
+          fs.rmSync(zip, { force: true });
+        }
+        log('Update now: ready,', staged.pairs.length, 'file(s) to copy', got.verified ? '(checksum matched)' : '(size matched)');
       } else {
         const dest = tmp = path.join(path.dirname(s.appImage), `.Blackstone-${keep.safeVer(v)}.AppImage.new`);
         const got = await updater.download(asset, dest, { version: D.version, onProgress, signal });

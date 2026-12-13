@@ -53,6 +53,14 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     const http1 = JSON.parse(JSON.stringify(rel)); http1.assets[0].browser_download_url = http1.assets[0].browser_download_url.replace('https:', 'http:');
     const other = JSON.parse(JSON.stringify(rel)); other.assets[0].name = 'Blackstone-1.82.0-beta.14-windows.zip'; other.assets[0].browser_download_url = url(REPOS[0], tag, other.assets[0].name);
     const host = JSON.parse(JSON.stringify(rel)); host.assets[0].browser_download_url = `https://github.com.example.net/${REPOS[0]}/releases/download/${tag}/${host.assets[0].name}`;
+    const relP = { tag_name: 'v1.9.4', assets: [
+      { name: 'Blackstone.1.9.4.exe', size: 88873110, state: 'uploaded', digest: 'sha256:' + 'e'.repeat(64), browser_download_url: url(REPOS[0], 'v1.9.4', 'Blackstone.1.9.4.exe') }] };
+    const pw = U.pickAsset(relP, { platform: 'win32', arch: 'x64', repos: REPOS });
+    const both = { tag_name: 'v1.9.4', assets: [relP.assets[0], { name: 'Blackstone-1.9.4-windows.zip', size: 90000000, state: 'uploaded', browser_download_url: url(REPOS[0], 'v1.9.4', 'Blackstone-1.9.4-windows.zip') }] };
+    const pb = U.pickAsset(both, { platform: 'win32', arch: 'x64', repos: REPOS });
+    const wrongV = { tag_name: 'v1.9.4', assets: [{ name: 'Blackstone.1.9.3.exe', size: 88873110, state: 'uploaded', browser_download_url: url(REPOS[0], 'v1.9.4', 'Blackstone.1.9.3.exe') }] };
+    check('Release file: the portable Blackstone.<version>.exe is taken as kind portable (zip still wins when both are there, a wrong-version exe is refused)',
+      pw && pw.kind === 'portable' && pw.version === '1.9.4' && pw.sha256 === 'e'.repeat(64) && pb && pb.kind === 'zip' && !U.pickAsset(wrongV, { platform: 'win32', arch: 'x64', repos: REPOS }), JSON.stringify({ pw, pb }));
     check('Release file: refused from another repo, over http, from a look-alike host, or named for another version; none for an arm64 Linux',
       !U.pickAsset(evil, { platform: 'win32', repos: REPOS }) && !U.pickAsset(http1, { platform: 'win32', repos: REPOS }) && !U.pickAsset(host, { platform: 'win32', repos: REPOS }) && !U.pickAsset(other, { platform: 'win32', repos: REPOS }) && !U.pickAsset(rel, { platform: 'linux', arch: 'arm64', repos: REPOS }) && !U.pickAsset(rel, { platform: 'darwin', repos: REPOS }));
     check('Release file: SHA256SUMS lines are read (plain and *binary)', U.sumFor(`${'b'.repeat(64)}  Blackstone-1-windows.zip\n${'c'.repeat(64)} *Blackstone-1-linux.AppImage\n`, 'Blackstone-1-linux.AppImage') === 'c'.repeat(64) && U.sumFor('x', 'y') === '');

@@ -19,7 +19,8 @@ const https = require('https'), http = require('http');
 const { Transform } = require('stream'), { pipeline } = require('stream/promises');
 
 const MAX_DOWNLOAD = 700 * 1048576, MAX_ENTRIES = 5000, MAX_UNPACKED = 1500 * 1048576;
-const ASSET = { win32: /^Blackstone-(.+)-windows\.zip$/i, linux: /^Blackstone-(.+)-linux\.AppImage$/i };
+const ASSET = { win32: [/^Blackstone-(.+)-windows\.zip$/i, /^Blackstone\.(.+)\.exe$/i], linux: /^Blackstone-(.+)-linux\.AppImage$/i };
+const ASSET_KIND = ['zip', 'portable'];
 // where GitHub's release downloads are served from (github.com sends them on to one of its own download hosts)
 const HOSTS = [/^github\.com$/i, /^([a-z0-9-]+\.)*githubusercontent\.com$/i];
 const SAFE_VER = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
@@ -41,17 +42,21 @@ function assetUrlOk(u, repos, tag, name) {
 // { name, size, url, sha256, sumsUrl, version, tag }
 function pickAsset(release, { platform = process.platform, arch = process.arch, repos } = {}) {
   if (!release || !Array.isArray(release.assets) || release.draft) return null;
-  const re = ASSET[platform]; if (!re) return null;
-  if (platform === 'linux' && arch !== 'x64') return null; // (the AppImage is built for x64 only)
+  const spec = ASSET[platform]; if (!spec) return null;
+  const regexes = Array.isArray(spec) ? spec : [spec];
+  if (platform === 'linux' && arch !== 'x64') return null;
   const tag = String(release.tag_name || ''), ver = tag.replace(/^v/, ''); if (!SAFE_VER.test(ver)) return null;
   const sums = release.assets.find(s => s && typeof s.name === 'string' && /^SHA256SUMS(\.txt)?$/i.test(s.name) && +s.size > 0 && +s.size < 65536 && assetUrlOk(s.browser_download_url, repos, tag, s.name));
-  for (const a of release.assets) {
-    if (!a || typeof a.name !== 'string' || (a.state && a.state !== 'uploaded')) continue;
-    const m = re.exec(a.name); if (!m || m[1] !== ver) continue; // (this release's own version, nothing else)
-    if (!assetUrlOk(a.browser_download_url, repos, tag, a.name)) continue;
-    const size = +a.size; if (!Number.isSafeInteger(size) || size < 4096 || size > MAX_DOWNLOAD) continue;
-    const d = /^sha256:([0-9a-f]{64})$/i.exec(String(a.digest || ''));
-    return { name: a.name, size, url: a.browser_download_url, sha256: d ? d[1].toLowerCase() : '', sumsUrl: sums ? sums.browser_download_url : '', version: ver, tag };
+  for (let ki = 0; ki < regexes.length; ki++) {
+    const re = regexes[ki];
+    for (const a of release.assets) {
+      if (!a || typeof a.name !== 'string' || (a.state && a.state !== 'uploaded')) continue;
+      const m = re.exec(a.name); if (!m || m[1] !== ver) continue;
+      if (!assetUrlOk(a.browser_download_url, repos, tag, a.name)) continue;
+      const size = +a.size; if (!Number.isSafeInteger(size) || size < 4096 || size > MAX_DOWNLOAD) continue;
+      const d = /^sha256:([0-9a-f]{64})$/i.exec(String(a.digest || ''));
+      return { name: a.name, size, url: a.browser_download_url, sha256: d ? d[1].toLowerCase() : '', sumsUrl: sums ? sums.browser_download_url : '', version: ver, tag, kind: Array.isArray(spec) ? ASSET_KIND[ki] : undefined };
+    }
   }
   return null;
 }

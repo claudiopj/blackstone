@@ -109,7 +109,7 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       const w = g.watch({ kind: 'ubisoft', dir, title: "Assassin's Creed Shadows", trainerExe: 'F:\\Downloads\\Trainer Plus 23.exe' }); const ev = [];
       w.on('ended', () => ev.push('ended'));
       await W.advance(2100);
-      W.list.push({ pid: 800, name: 'ACShadows.exe', exe: dir + '\\ACShadows.exe', ppid: 50 }, { pid: 801, name: 'Trainer Plus 23.exe', exe: 'F:\\Downloads\\Trainer Plus 23.exe', ppid: 800 }, { pid: 802, name: 'UbisoftConnect.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\UbisoftConnect.exe', ppid: 800 }, { pid: 803, name: 'Steam.exe', exe: STEAM + '\\steam.exe', ppid: 800 }, { pid: 804, name: 'RPCS3.exe', exe: 'C:\\Emulators\\RPCS3.exe', ppid: 800 }, { pid: 805, name: 'OverlayHelper.exe', exe: 'C:\\Apps\\OverlayHelper.exe', ppid: 801 });
+      W.list.push({ pid: 800, name: 'ACShadows.exe', exe: dir + '\\ACShadows.exe', ppid: 50 }, { pid: 801, name: 'Trainer Plus 23.exe', exe: 'F:\\Downloads\\Trainer Plus 23.exe', ppid: 800 }, { pid: 802, name: 'UbisoftConnect.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\UbisoftConnect.exe', ppid: 800 }, { pid: 803, name: 'Steam.exe', exe: STEAM + '\\steam.exe', ppid: 800 }, { pid: 804, name: 'RPCS3.exe', exe: 'C:\\Emulators\\RPCS3.exe', ppid: 800 }, { pid: 805, name: 'HelperTool.exe', exe: 'C:\\Apps\\HelperTool.exe', ppid: 801 });
       await W.advance(5200);
       const detected = [...w.launchPids.keys()].sort((a, b) => a - b).join(',');
       W.dead.add(800); await W.advance(17000); await flush();

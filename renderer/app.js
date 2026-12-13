@@ -2322,6 +2322,17 @@ function openEmulator(){const s=shelfFor(curGame());if(!s||s.kind!=="console"||!
 let launchCtx=null;
 var launchFact={t:0,d:0,list:[],i:0,shown:false};
 function launchFactStop(){clearInterval(launchFact.t);clearTimeout(launchFact.d);launchFact={t:0,d:0,list:[],i:0,shown:false};const f=$("lNote");if(f){f.textContent="";f.classList.remove("on");f.classList.remove("l-fact")}}
+function launchFactArrows(el){
+  const n=launchFact.list.length;
+  if(!el||n<2)return;
+  const cur=((launchFact.i-1)%n+n)%n;
+  const bL=document.createElement("button");bL.type="button";bL.className="lf-nav";bL.textContent="‹";bL.setAttribute("aria-label","Previous fact");
+  const bR=document.createElement("button");bR.type="button";bR.className="lf-nav";bR.textContent="›";bR.setAttribute("aria-label","Next fact");
+  bL.addEventListener("click",e=>{e.stopPropagation();launchFactStep(-1)});
+  bR.addEventListener("click",e=>{e.stopPropagation();launchFactStep(1)});
+  el.prepend(bL);el.append(document.createTextNode(" "),bR);
+  const cnt=document.createElement("span");cnt.className="lf-count";cnt.textContent=` ${(cur+1)}/${n} `;bR.before(cnt);
+}
 function launchFactsOf(g,s){
   if(!g||(g.kind!=="rom"&&g.kind!=="steam"))return[];
   const i=g.info||{},out=[],seen=new Set(),add=(k,t)=>{t=String(t||"").replace(/\s+/g," ").trim();if(!t||t.length<8||seen.has(k+"|"+t))return;seen.add(k+"|"+t);out.push([k,t])},ov=String(i.overview||"").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
@@ -2352,7 +2363,7 @@ function launchFactShow(step){
   const n=launchFact.list.length;
   launchFact.i=((launchFact.i+(step||0))%n+n)%n;
   const cur=launchFact.list[launchFact.i%n];launchFact.i++;
-  el.textContent="";const k=document.createElement("span");k.className="lf-k";k.textContent=cur[0]+" · ";el.append(k,document.createTextNode(cur[1]));el.classList.add("on");el.classList.add("l-fact");launchFact.shown=true;
+  el.textContent="";const k=document.createElement("span");k.className="lf-k";k.textContent=cur[0]+" · ";el.append(k,document.createTextNode(cur[1]));el.classList.add("on");el.classList.add("l-fact");launchFact.shown=true;launchFactArrows(el);
   clearInterval(launchFact.t);launchFact.t=setInterval(()=>launchFactShow(1),5000);
 }
 function launchFactStep(d){
@@ -4494,10 +4505,10 @@ let slowPoll=false;
 function anyPad(){let L=null;try{L=navigator.getGamepads?navigator.getGamepads():null}catch{}if(!L)return false;for(let i=0;i<L.length;i++)if(L[i])return true;return false}
 addEventListener("gamepadconnected",()=>{if(slowPoll){clearTimeout(bgPoll);slowPoll=false;requestAnimationFrame(poll)}}); // (back to every frame at once)
 function poll(t){
-  if(mode==="launch"&&(!document.hasFocus()||document.body.classList.contains("aside"))){clearTimeout(bgPoll);pollOff=true;return}
+  if(mode==="launch"&&document.body.classList.contains("aside")){clearTimeout(bgPoll);pollOff=true;return}
   // (Android: with nothing touched for a few seconds and the shelf still, the pad is read on a 30 Hz timer instead of every
   // frame, so an idle screen doesn't wake up to draw 60 times a second; the first press switches straight back)
-  if(mode==="launch"||document.hidden||!document.hasFocus()||(ANDROID&&window.BS_METER&&BS_METER.idle()&&!window.BS_BUSY())){clearTimeout(bgPoll);bgPoll=setTimeout(()=>poll(performance.now()),33)}
+  if(mode==="launch"||document.hidden||(ANDROID&&window.BS_METER&&BS_METER.idle()&&!window.BS_BUSY())){clearTimeout(bgPoll);bgPoll=setTimeout(()=>poll(performance.now()),33)}
   // (Android, on the shelf itself: read on a ~60 Hz timer, not in an animation frame. The slide is CSS transitions the
   // compositor runs on its own; a frame callback every vsync made the page restyle every moving case, re-layerize and
   // commit 60 times a second for the whole slide. Now the page only makes a frame when a step actually changes something)
@@ -4574,7 +4585,7 @@ function pollBody(t){
   if(gp&&window.BS_FIND&&BS_FIND.isOpen()){const vg=viewOf(gp);if(document.hasFocus()){if(vg.buttons.some(b=>b&&b.pressed))setInput("pad");BS_FIND.pad(vg,t)}for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed);prevBtn.v=prevBtn.h=true;prevBtn.b8At=prevBtn.b9At=prevBtn.b10At=Infinity;held.dir=0;return}
   gp=viewOf(gp); // A/B swapped here when the confirm button is B (Settings → Controller), for every screen below
   if(smoothTest.on){if(gp&&gp.buttons.some(b=>b&&b.pressed)){smoothTest.stop=true;dimSwallowPad=true}return} // the smoothness test: hands off (any button stops it)
-  if(gp&&document.hasFocus()){
+  if(gp&&(document.hasFocus()||mode==="launch")){
     const padSwitch=gp.id!==padName;if(gp.id!==padName||padSee.ver!==padSeeVer){if(!ANDROID&&!padsPrimed.has(gp.id)){padsPrimed.add(gp.id);padPrime=t+1500}padName=gp.id;padSeeVer=padSee.ver;const st=padStyleOf(gp.id);if(st!==padStyle){padStyle=st;padStyleChanged()}else sendShelfInfo()}
     const B=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),ax=gp.axes||[];
     /* (beta.12, Windows / Linux) a controller just seen (at start-up, or just connected) can report a press it doesn't have for a moment (a pad

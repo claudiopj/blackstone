@@ -121,6 +121,7 @@ function create(deps = {}) {
   }
 
   function schedule(w, ms) { if (w.timer) d.clearTimeout(w.timer); w.timer = d.setTimeout(() => { w.timer = null; tick(w); }, ms); }
+  function keepLaunchApps(w) { if (!w || !w.launchPids || !w.launchPids.size) return; const live = new Map(); for (const [pid, info] of w.launchPids) { if (d.alive(pid)) live.set(pid, info); } w.launchPids = live; }
   function launchSeen(w, list) {
     if (!w || w.closing) return;
     const byPid = new Map((list || []).map(p => [p.pid, p]));
@@ -142,6 +143,7 @@ function create(deps = {}) {
       for (const p of list || []) if (p.exe && W.basename(p.exe).toLowerCase() === want) add(p.pid, 'trainer');
     }
     for (const p of list || []) if (!w.basePids.has(p.pid)) add(p.pid, 'new');
+    keepLaunchApps(w);
     const roots = new Set([...w.pids, w.pid].filter(Boolean));
     if (roots.size) {
       const q = [...roots], seen = new Set(roots);
@@ -151,7 +153,7 @@ function create(deps = {}) {
       const q = [...w.launchPids.keys()], seen = new Set(q);
       while (q.length) { const r = q.shift(); for (const c of kids.get(r) || []) { if (!seen.has(c)) { seen.add(c); q.push(c); add(c, 'launch-child'); } } }
     }
-    if (w.launchPids.size > T.launchMax) { const entries = [...w.launchPids.entries()], keep = new Map(entries.slice(-T.launchMax)), dropped = entries.slice(0, entries.length - T.launchMax); for (const [pid] of dropped) { if (fresh.includes(pid)) continue; const p = byPid.get(pid); if (p && !p.exe) w.basePids.add(pid); } d.log('game watch: launch apps capped at', T.launchMax, '(oldest dropped)'); w.launchPids = keep; }
+    if (w.launchPids.size > T.launchMax) { const entries = [...w.launchPids.entries()], pinned = entries.filter(([, info]) => info && (info.why === 'trainer' || (w.trainerExe && info.exe && W.basename(info.exe).toLowerCase() === W.basename(w.trainerExe).toLowerCase()) || /ubisoft|uplay|steam|epic|origin|eadesktop|xbox|gog|galaxy/i.test((info.name || '') + ' ' + (info.exe || '')))), others = entries.filter(e => !pinned.includes(e)), room = Math.max(0, T.launchMax - pinned.length), keepList = [...pinned, ...others.slice(-room)], keep = new Map(keepList), dropped = entries.filter(e => !keep.has(e[0])); for (const [pid, info] of dropped) { if (info && !info.exe && !info.name) w.basePids.add(pid); } d.log('game watch: launch apps capped at', T.launchMax, '(oldest dropped)'); w.launchPids = keep; }
     if (fresh.length) { const freshSet = new Set(fresh); try { w.emit('launch-apps', [...w.launchPids.values()].filter(a => freshSet.has(a.pid))); } catch {} }
   }
   function launchCleanup(w) {
@@ -234,13 +236,13 @@ function create(deps = {}) {
     const found = gameProcs(list, w);
 
     if (!found.length && living.length) { const still = living.filter(pid => list.some(p => p.pid === pid && !p.exe)); if (still.length) { w.pids = new Set(still); return; } }
-    if (found.length) { w.pids = new Set(found.map(p => p.pid)); for (const pid of found.map(p => p.pid)) w.launchPids.delete(pid); if (!w.pids.has(w.pid)) { const p = pick(found, w); d.log('game watch: the game goes on in', W.basename(p.exe), '(process', p.pid + ')'); w.pid = p.pid; try { w.emit('handover', w.pid, { exe: p.exe }); } catch {} } w.goneAt = 0; return; }
+    if (found.length) { w.pids = new Set(found.map(p => p.pid)); for (const pid of found.map(p => p.pid)) { if (!w.launchPids.has(pid)) continue; const info = w.launchPids.get(pid); const isTrainer = w.trainerExe && info && info.exe && W.basename(info.exe).toLowerCase() === W.basename(w.trainerExe).toLowerCase(); const isStore = info && /ubisoft|uplay/i.test((info.name || '') + ' ' + (info.exe || '')); if (!isTrainer && !isStore) w.launchPids.delete(pid); } keepLaunchApps(w); if (!w.pids.has(w.pid)) { const p = pick(found, w); d.log('game watch: the game goes on in', W.basename(p.exe), '(process', p.pid + ')'); w.pid = p.pid; try { w.emit('handover', w.pid, { exe: p.exe }); } catch {} } w.goneAt = 0; return; }
 
 
 
     if (w.kind === 'steam' && w.appid) { const id = await d.readRunningAppId(w.appid); if (w !== cur) return; if (id === +w.appid) { if (!w.goneAt) w.goneAt = now; if (now - w.goneAt < T.steamGraceMs) return;
-      if (!w.closing) { d.log('game watch: its processes are gone but Steam says it still runs: waiting for the game again'); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; } } }
-    if (!w.closing && !w.fsSeen && w.startedAt && now - w.startedAt < 2000) { d.log('game watch: its first process went before any fullscreen: waiting for the real game again'); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; }
+      if (!w.closing) { d.log('game watch: its processes are gone but Steam says it still runs: waiting for the game again'); keepLaunchApps(w); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; } } }
+    if (!w.closing && !w.fsSeen && w.startedAt && now - w.startedAt < 2000) { d.log('game watch: its first process went before any fullscreen: waiting for the real game again'); keepLaunchApps(w); w.state = 'waiting'; w.t0 = now; w.pids = new Set(); w.pid = 0; w.goneAt = 0; w.appidAt = 0; return; }
     finish(w, 'ended', 'ended', { ms: now - w.startedAt });
   }
 

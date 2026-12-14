@@ -28,43 +28,46 @@
     (function(){
       var img=document.getElementById('logo'),cv=document.getElementById('shine');
       if(!img||!cv||!cv.getContext)return;
-      var ctx=cv.getContext('2d'),W=0,H=0,dpr=1,raf=0;
+      var ctx=cv.getContext('2d'),W=0,H=0,SPLIT=0.7333,dpr=1,raf=0,t0=0,PERIOD=3000,SWEEP=1000;
       var inOut=function(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
       function size(){
         var r=img.getBoundingClientRect();if(!r.width||!r.height)return false;
         dpr=Math.min(2,window.devicePixelRatio||1);W=Math.round(r.width);H=Math.round(r.height);
         cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return true;
       }
-      function draw(p){
-        ctx.setTransform(dpr,0,0,dpr,0,0);
-        ctx.clearRect(0,0,W,H);
-        if(!(p>0&&p<1))return;
-        var g=inOut(p),cx=-0.3*W+g*1.6*W,band=W*0.16;
-        var gr=ctx.createLinearGradient(cx-band,0,cx+band,0);
+      function band(p,dir,y0,y1){
+        var g=inOut(p),cx=dir>0?-0.3*W+g*1.6*W:1.3*W-g*1.6*W,b=W*0.16;
+        var gr=ctx.createLinearGradient(cx-b,0,cx+b,0);
         gr.addColorStop(0,'rgba(255,255,255,0)');
         gr.addColorStop(0.5,'rgba(255,255,255,0.55)');
         gr.addColorStop(1,'rgba(255,255,255,0)');
-        ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+        ctx.save();
+        ctx.beginPath();ctx.rect(0,y0,W,y1-y0);ctx.clip();
+        ctx.fillStyle=gr;ctx.fillRect(0,y0,W,y1-y0);
         ctx.globalCompositeOperation='destination-in';
         ctx.drawImage(img,0,0,W,H);
-        ctx.globalCompositeOperation='source-over';
+        ctx.restore();
+      }
+      function draw(t){
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+        ctx.clearRect(0,0,W,H);
+        var cyc=t%PERIOD;
+        if(cyc<SWEEP&&cyc>0)band(cyc/SWEEP,1,0,H);
+        else if(cyc>=SWEEP&&cyc<SWEEP*2)band((cyc-SWEEP)/SWEEP,-1,SPLIT*H,H);
+      }
+      function step(now){
+        if(!t0)t0=now;
+        draw(now-t0);
+        raf=requestAnimationFrame(step);
       }
       function play(){
         if(!size())return;
-        var t0=0,DUR=1000;
-        cancelAnimationFrame(raf);
-        var step=function(now){
-          if(!t0)t0=now;
-          var p=(now-t0)/DUR;
-          draw(Math.min(1,p));
-          if(p<1)raf=requestAnimationFrame(step);
-        };
-        raf=requestAnimationFrame(step);
+        cancelAnimationFrame(raf);t0=0;raf=requestAnimationFrame(step);
       }
       var go=function(){setTimeout(play,350);};
       if(img.complete&&img.naturalWidth)go();
       else img.addEventListener('load',go);
-      window.addEventListener('resize',function(){if(size())draw(1);});
+      window.addEventListener('resize',function(){if(size()){t0=0;}});
     })();
   </script>
 </body>

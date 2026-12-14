@@ -5592,7 +5592,7 @@ addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventList
 
 
 const BOOT={t0:performance.now(),marks:[],gaps:[],last:"start"};
-function bootMark(n){if(!BOOT.done){const t=Math.round(performance.now()-BOOT.t0);BOOT.marks.push(n+"@"+t);BOOT.last=n;const P={fonts:62,cache:68,built:76,hist:80,themes:88,shown:100};if(api.bootProgress&&P[n]!=null)api.bootProgress(P[n])}}
+function bootMark(n){if(!BOOT.done){const t=Math.round(performance.now()-BOOT.t0);BOOT.marks.push(n+"@"+t);BOOT.last=n;const P={fonts:62,cache:68,built:76,hist:80,themes:88,shown:100,"shown-timeout":100};if(api.bootProgress&&P[n]!=null)api.bootProgress(P[n])}}
 (function bootWatch(){let prev=performance.now();const f=now=>{const gap=now-prev;prev=now;if(gap>40&&!document.hidden)BOOT.gaps.push(Math.round(now-BOOT.t0)+":"+Math.round(gap)+"("+BOOT.last+")");if(now-BOOT.t0<20000)requestAnimationFrame(f);else{BOOT.done=true;api.log&&api.log(`startup: ${BOOT.marks.join(" ")} | late frames (at:ms(after)): ${BOOT.gaps.slice(0,40).join(" ")||"none"}`)}};requestAnimationFrame(f)})();
 async function start(){bootMark("fonts");
 

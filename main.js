@@ -245,7 +245,7 @@ function dropSplash(wc) {
 function swapToMain() {
   if (!bootWin || bootWin.isDestroyed()) return;
   const bw = bootWin; bootWin = null;
-  if (win && !win.isDestroyed()) { try { win.show(); } catch {} }
+  if (win && !win.isDestroyed()) { try { win.show(); } catch {}; try { win.webContents.setBackgroundThrottling(true); } catch {} }
   try { bw.close(); } catch {}
   setTimeout(() => { if (!bw.isDestroyed()) { try { bw.close(); } catch {} } }, 3000);
 }
@@ -408,6 +408,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); });
+  if (bootWin && !bootWin.isDestroyed()) { try { win.webContents.setBackgroundThrottling(false); } catch {} }
   setTimeout(() => { if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'), bootWin && !bootWin.isDestroyed() ? { query: { boot: '1' } } : {});
   win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); if (bootWin && !bootWin.isDestroyed()) dropSplash(win.webContents); });
@@ -3416,7 +3417,7 @@ function startUp() {
   });
   bootWin.loadFile(path.join(__dirname, 'renderer', 'boot.html'));
   bootWin.once('ready-to-show', () => bootSend(Math.max(20, bootPct)));
-  bootWin.on('closed', () => { bootWin = null; if (win && !win.isDestroyed() && !win.isVisible()) { try { win.show(); } catch {} } });
+  bootWin.on('closed', () => { bootWin = null; if (win && !win.isDestroyed() && !win.isVisible()) { try { win.show(); } catch {}; try { win.webContents.setBackgroundThrottling(true); } catch {} } });
   createWindow();
 
 

@@ -236,8 +236,11 @@ let __bootT0 = Date.now(), __bootMarks = [];
 let bootWin = null, bootPct = 0;
 function bootSend(p) {
   if (!bootWin || bootWin.isDestroyed()) return;
-  bootPct = Math.max(bootPct, Math.min(95, p));
+  bootPct = Math.max(bootPct, Math.min(100, p));
   try { bootWin.webContents.executeJavaScript('window.__bootSet&&window.__bootSet(' + bootPct + ')').catch(() => {}); } catch {}
+}
+function dropSplash(wc) {
+  try { wc.executeJavaScript('window.__splashDone=true;try{var l=document.getElementById("splash");if(l)l.remove()}catch{};try{if(window.__splash&&window.__splash.worker)window.__splash.worker.terminate()}catch{}').catch(() => {}); } catch {}
 }
 function swapToMain() {
   if (!bootWin || bootWin.isDestroyed()) return;
@@ -250,7 +253,7 @@ const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms
 const bootLog = () => { try { log('startup:', __bootMarks.join(' ')); } catch {} __bootMarks = []; };
 ipcMain.on('boot:progress', (e, p) => {
   const n = Math.round(Number(p) || 0);
-  if (n >= 100) { bootMark('shown'); bootLog(); if (win && !win.isDestroyed()) { try { win.webContents.executeJavaScript('window.__splashDone=true;try{var l=document.getElementById("splash");if(l)l.remove()}catch{};try{if(window.__splash&&window.__splash.worker)window.__splash.worker.terminate()}catch{}').catch(() => {}); } catch {} } setTimeout(swapToMain, 900); return; }
+  if (n >= 100) { bootMark('shown'); bootLog(); bootSend(100); if (win && !win.isDestroyed()) dropSplash(win.webContents); setTimeout(swapToMain, 150); return; }
   bootSend(n);
 });
 log('Starting Blackstone', app.getVersion());
@@ -404,10 +407,10 @@ function createWindow() {
     title: 'Blackstone',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (bootWin && !bootWin.isDestroyed()) { if (alive()) { try { win.show(); } catch {} } } else if (alive() && !win.isVisible()) win.show(); });
+  win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); });
   setTimeout(() => { if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); });
+  win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); if (bootWin && !bootWin.isDestroyed()) dropSplash(win.webContents); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   try { let hungAt = 0; win.on('unresponsive', () => { hungAt = Date.now(); log('The screen stopped answering (last:', lastWhat() + ')'); }); win.on('responsive', () => { if (hungAt) log('The screen answers again after', Date.now() - hungAt, 'ms'); hungAt = 0; }); } catch {}

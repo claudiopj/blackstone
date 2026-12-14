@@ -4779,7 +4779,7 @@ let coversShownOnce=false;
 
 const SPLASH_T0=performance.now();let revealedAt=0;
 let shelfShown=false,revealDone=false;
-setTimeout(()=>{if(!revealDone){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},5000);
+setTimeout(()=>{if(!revealDone){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();bootMark("shown");app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},5000);
 function introStyle(){const v=cfgInfo&&cfgInfo.config.ui.bootIntro||(document.documentElement.dataset.intro)||"ripple";const s=["ripple","fade","off"].includes(v)?v:"ripple";return s==="ripple"&&reduced()?"fade":s}
 
 

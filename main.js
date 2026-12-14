@@ -409,7 +409,7 @@ function createWindow() {
   });
   win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); });
   setTimeout(() => { if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); }, 4000);
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), bootWin && !bootWin.isDestroyed() ? { query: { boot: '1' } } : {});
   win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); if (bootWin && !bootWin.isDestroyed()) dropSplash(win.webContents); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 

@@ -692,6 +692,8 @@ body.theme-aurora .theme-fx{display:none}
 #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;pointer-events:none;
   background:radial-gradient(ellipse at 50% 46%,#151829 0%,#07070c 72%);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 html.no-splash #splash{display:none}
+html.boot-wait body{background:radial-gradient(ellipse at 50% 46%,#151829 0%,#07070c 72%)}
+html.boot-wait #app{visibility:hidden}
 #splash.out{opacity:0;transform:scale(1.035)}
 .sp-logo{position:relative;display:block;width:min(42vw,520px);max-width:78vw;height:auto;filter:drop-shadow(0 8px 28px rgba(0,0,0,.45));will-change:transform,opacity}
 .sp-line{width:min(50px,4.5vw);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(170,186,255,.75),transparent)}

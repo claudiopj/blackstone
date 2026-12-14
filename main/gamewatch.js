@@ -121,7 +121,7 @@ function create(deps = {}) {
   }
 
   function schedule(w, ms) { if (w.timer) d.clearTimeout(w.timer); w.timer = d.setTimeout(() => { w.timer = null; tick(w); }, ms); }
-  function keepLaunchApps(w) { if (!w || !w.launchPids || !w.launchPids.size) return; const live = new Map(); for (const [pid, info] of w.launchPids) { if (d.alive(pid)) live.set(pid, info); } w.launchPids = live; }
+  function keepLaunchApps(w) { if (!w || !w.launchPids || !w.launchPids.size) return; const live = new Map(); for (const [pid, info] of w.launchPids) { if (info && (info.why === 'trainer' || /ubisoft|uplay|steam|epic|origin|eadesktop|xbox|gog|galaxy/i.test((info.name || '') + ' ' + (info.exe || '')))) { live.set(pid, info); continue; } if (d.alive(pid)) live.set(pid, info); } w.launchPids = live; }
   function launchSeen(w, list) {
     if (!w || w.closing) return;
     const byPid = new Map((list || []).map(p => [p.pid, p]));
@@ -164,8 +164,7 @@ function create(deps = {}) {
     for (const p of list) {
       if (!p.pid || p.pid === d.selfPid || w.pids.has(p.pid)) continue;
       if (isNeverClose(p.name) || isNeverClose(W.basename(p.exe || ''))) continue;
-      if (!d.alive(p.pid)) continue;
-      if (asked === 0) d.log('game watch: closing', list.filter(x => x && x.pid && d.alive(x.pid) && !isNeverClose(x.name || '')).map(x => x.name || x.exe).join(', '));
+      if (asked === 0) d.log('game watch: closing', list.filter(x => x && x.pid && x.pid !== d.selfPid && !isNeverClose(x.name || '') && !w.pids.has(x.pid)).map(x => x.name || x.exe).join(', '));
       d.kill(p.pid, false);
       asked++;
     }

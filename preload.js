@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('blackstone', {
   getCore: (systemId) => call('racore:get', { systemId }), openBiosFolder: (systemId) => call('bios:open', { systemId }),
   onCoreProgress: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('racore:progress', h); return () => ipcRenderer.removeListener('racore:progress', h); },
   log: msg => ipcRenderer.send('renderer:log', String(msg).slice(0, 2000)),
+  bootProgress: p => ipcRenderer.send('boot:progress', Math.round(Number(p) || 0)),
   crumb: t => ipcRenderer.send('ui:crumb', String(t).slice(0, 200)),
   uiBusy: () => ipcRenderer.send('ui:busy'),
   saveConfig: cfg => call('config:save', cfg),

@@ -233,8 +233,26 @@ function log(...a) {
 process.on('uncaughtException', e => log('ERROR', e && e.stack || e));
 process.on('unhandledRejection', e => log('ERROR', e && e.stack || e));
 let __bootT0 = Date.now(), __bootMarks = [];
-const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms'); };
+let bootWin = null, bootPct = 0;
+function bootSend(p) {
+  if (!bootWin || bootWin.isDestroyed()) return;
+  bootPct = Math.max(bootPct, Math.min(95, p));
+  try { bootWin.webContents.executeJavaScript('window.__bootSet&&window.__bootSet(' + bootPct + ')').catch(() => {}); } catch {}
+}
+function swapToMain() {
+  if (!bootWin || bootWin.isDestroyed()) return;
+  const bw = bootWin; bootWin = null;
+  if (win && !win.isDestroyed()) { try { win.show(); } catch {} }
+  try { bw.close(); } catch {}
+  setTimeout(() => { if (!bw.isDestroyed()) { try { bw.close(); } catch {} } }, 3000);
+}
+const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms'); if (n === 'ready') bootSend(15); else if (n === 'cfg') bootSend(40); else if (n === 'subs') bootSend(55); else if (n === 'window') bootSend(92); else if (n === 'loaded') bootSend(95); };
 const bootLog = () => { try { log('startup:', __bootMarks.join(' ')); } catch {} __bootMarks = []; };
+ipcMain.on('boot:progress', (e, p) => {
+  const n = Math.round(Number(p) || 0);
+  if (n >= 100) { bootMark('shown'); bootLog(); swapToMain(); return; }
+  bootSend(n);
+});
 log('Starting Blackstone', app.getVersion());
 if (linux.isLinux) { steamdeck.init({ log }); linuxpad.init({ log }); const d = steamdeck.info(); log('Linux start:', d.deck ? 'Steam Deck' : 'PC', '| started by Steam:', d.steam, '| Game Mode:', d.gameMode, '| options:', d.flags.join(' ') || 'none'); }
 
@@ -386,8 +404,8 @@ function createWindow() {
     title: 'Blackstone',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible()) win.show(); });
-  setTimeout(() => { if (alive() && !win.isVisible()) win.show(); }, 4000);
+  win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (bootWin && !bootWin.isDestroyed()) { if (alive()) { try { win.show(); } catch {} } } else if (alive() && !win.isVisible()) win.show(); });
+  setTimeout(() => { if (alive() && !win.isVisible() && !(bootWin && !bootWin.isDestroyed())) win.show(); }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -3385,6 +3403,17 @@ function startUp() {
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
   protocol.handle('bsfile', serveFile);
   bootMark('cfg');
+  bootWin = new BrowserWindow({
+    width: 1600, height: 900, ...(seamless.savedBounds() || startBounds()),
+    fullscreen: !WINDOWED && seamless.startFullscreen(cfg.ui.startFullscreen),
+    backgroundColor: '#07070c',
+    autoHideMenuBar: true,
+    title: 'Blackstone',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  bootWin.loadFile(path.join(__dirname, 'renderer', 'boot.html'));
+  bootWin.once('ready-to-show', () => bootSend(Math.max(20, bootPct)));
+  bootWin.on('closed', () => { bootWin = null; if (win && !win.isDestroyed() && !win.isVisible()) { try { win.show(); } catch {} } });
   createWindow();
 
 

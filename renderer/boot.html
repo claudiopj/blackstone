@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blackstone</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#07070c;overflow:hidden}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;font-family:system-ui,sans-serif;background:radial-gradient(ellipse at 50% 46%,#151829 0%,#07070c 72%)}
+  img.logo{display:block;width:min(42vw,520px);max-width:78vw;height:auto;filter:drop-shadow(0 8px 28px rgba(0,0,0,.45))}
+  .barwrap{width:min(420px,70vw);height:4px;border-radius:2px;background:rgba(255,255,255,.10);overflow:hidden}
+  #bar{height:100%;width:0%;border-radius:2px;background:linear-gradient(90deg,rgba(170,186,255,.55),rgba(170,186,255,.95));transition:width .35s ease}
+  #pct{color:rgba(238,240,246,.75);font-size:13px;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+  <img class="logo" src="brand-logo.png" alt="Blackstone">
+  <div class="barwrap"><div id="bar"></div></div>
+  <div id="pct">0%</div>
+  <script>
+    (function(){
+      var bar=document.getElementById('bar'),pct=document.getElementById('pct'),cur=0;
+      window.__bootSet=function(p){p=Math.max(0,Math.min(100,Math.round(p)));if(p<=cur)return;cur=p;bar.style.width=p+'%';pct.textContent=p+'%';};
+    })();
+  </script>
+</body>
+</html>

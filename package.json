@@ -1,7 +1,7 @@
 {
   "name": "blackstone",
   "productName": "Blackstone",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "description": "Blackstone (fork of Boxshelf) — TV-style launcher for emulators, Steam and media apps",
   "license": "GPL-3.0-only",
   "main": "main.js",

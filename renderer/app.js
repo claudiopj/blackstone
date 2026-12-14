@@ -4804,7 +4804,9 @@ function revealShelf(){
     if(sp&&startIntoMuseum()&&mode==="browse"&&!sysBusy()){openInto="done";const m=$("museum");m.classList.add("instant");musBootSplash=()=>{musBootSplash=null;m.classList.remove("instant");splashOut()};openMuseum();
       if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);prewarmSettings();return}
     splashOut();afterReveal()};
+  const SPLASH_TERM=()=>{try{if(S&&S.worker)S.worker.terminate()}catch{};try{const l=document.getElementById('splash');if(l)l.remove()}catch{}};
   if(st==="off"||!sp){reveal();return}
+  if(window.__splashDone){reveal();return}
 
 
   let fired=false;const fire=d=>{if(fired)return;fired=true;if(d&&d.frames)bootMark(`logo ${d.frames}f avg${d.avg}ms max${d.max}ms slow${d.slow}`);reveal()};
@@ -4813,7 +4815,7 @@ function revealShelf(){
     else fire(null)},Math.max(150,600-(performance.now()-SPLASH_T0)))}
 function holdForCovers(){
   coversShownOnce=true;app.classList.add("covers-wait");const t0=performance.now();
-  const show=()=>{if(shelfShown)return;shelfShown=true;bootMark(performance.now()-t0>900?"shown-timeout":"shown");revealShelf()};
+  const show=()=>{if(shelfShown)return;shelfShown=true;bootMark(performance.now()-t0>900?"shown-timeout":"shown");if(window.__splashDone){try{if(window.__splash&&window.__splash.worker)window.__splash.worker.terminate()}catch{};try{const l=document.getElementById('splash');if(l)l.remove()}catch{}}revealShelf()};
   const check=()=>{
     if(performance.now()-t0>900)return show();
     const near=mounted().filter(s=>Math.abs(slots.indexOf(s)-sel)<=4);

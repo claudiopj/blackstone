@@ -250,7 +250,7 @@ const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms
 const bootLog = () => { try { log('startup:', __bootMarks.join(' ')); } catch {} __bootMarks = []; };
 ipcMain.on('boot:progress', (e, p) => {
   const n = Math.round(Number(p) || 0);
-  if (n >= 100) { bootMark('shown'); bootLog(); swapToMain(); return; }
+  if (n >= 100) { bootMark('shown'); bootLog(); if (win && !win.isDestroyed()) { try { win.webContents.executeJavaScript('window.__splashDone=true;try{var l=document.getElementById("splash");if(l)l.remove()}catch{};try{if(window.__splash&&window.__splash.worker)window.__splash.worker.terminate()}catch{}').catch(() => {}); } catch {} } setTimeout(swapToMain, 900); return; }
   bootSend(n);
 });
 log('Starting Blackstone', app.getVersion());

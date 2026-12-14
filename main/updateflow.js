@@ -1,8 +1,3 @@
-// (beta.14) "Updates keep your setup": Update now / Restart to update (main/updater.js), the safety copy before every
-// update and its Undo, "Bring my setup over" for a fresh Blackstone folder, and the extra parts of Back up / Restore
-// settings (main/keepsetup.js). main.js calls init() once, early() at the very start of startUp() (before anything reads
-// the data folder), and backupExtra / withKeys / restoreExtra from its backup handlers.
-// The screen: update:* and keep:* rows in Settings → System, the update card (app.js), the first-run card (setup.js).
 'use strict';
 const fs = require('fs'), path = require('path');
 const updater = require('./updater'), keep = require('./keepsetup');
@@ -12,12 +7,11 @@ const log = (...a) => { try { D.log(...a); } catch {} };
 const dataDir = () => D.app.getPath('userData');
 const env = () => D.env || process.env;
 const regFile = () => keep.registryFile(D.app.getPath('appData'));
-// where an earlier Blackstone folder usually is: beside this one (or this one's zip folder, Blackstone-<version>-windows\Blackstone),
-// Downloads, Desktop, Documents
+
 function nearRoots() { const up = path.dirname(D.appRoot()), up2 = path.dirname(up), L = [up]; if (up2 !== up) L.push(up2); for (const k of ['downloads', 'desktop', 'documents']) { try { L.push(D.app.getPath(k)); } catch {} } return L; }
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const send = (ch, x) => { try { D.send(ch, x); } catch {} };
-// a Steam Deck's Game Mode: Steam starts Blackstone, so a Blackstone the helper started wouldn't be Steam's; you start it again
+
 const gameMode = () => { const e = env(); return process.platform === 'linux' && !!(e.SteamGamepadUI || e.GAMESCOPE_WAYLAND_DISPLAY || e.XDG_CURRENT_DESKTOP === 'gamescope'); };
 function writable(dir) { const f = path.join(dir, `.blackstone-write-test-${process.pid}`); try { fs.writeFileSync(f, ''); fs.unlinkSync(f); return true; } catch { return false; } }
 const WHY = {
@@ -29,7 +23,7 @@ const WHY = {
   platform: 'Update now isn\'t on this device.'
 };
 let supMemo = null, supAt = 0;
-function support() { const now = Date.now(); if (supMemo && now - supAt < 60000) return supMemo; supMemo = support0(); supAt = now; return supMemo; } // (the folder's write test, at most once a minute)
+function support() { const now = Date.now(); if (supMemo && now - supAt < 60000) return supMemo; supMemo = support0(); supAt = now; return supMemo; }
 function support0() {
   const e = env();
   if (process.platform === 'win32') {
@@ -50,7 +44,6 @@ function view() { const s = support(); return { ...st, support: s.ok, why: s.ok 
 function set(x) { st = { ...x }; send('update:state', view()); return view(); }
 const updateDir = () => path.join(dataDir(), 'update');
 
-// ---------- Update now ----------
 async function start() {
   if (['downloading', 'unpacking', 'ready', 'installing'].includes(st.state)) return view();
   const s = support(); if (!s.ok) return set({ state: 'error', error: WHY[s.why] });
@@ -101,7 +94,7 @@ async function start() {
   return view();
 }
 function cancel() { if (ctrl) ctrl.abort(); return view(); }
-// the helper: data\update\result.json says how it went (read by early() at the next start)
+
 function helperPaths() { return { resultFile: path.join(updateDir(), 'result.json'), logFile: path.join(updateDir(), 'helper.log') }; }
 function launchHelper(script) { fs.mkdirSync(updateDir(), { recursive: true }); return updater.launch(script, { tempDir: D.app.getPath('temp'), env: env() }); }
 function install() {
@@ -120,8 +113,7 @@ function install() {
   setTimeout(() => D.app.quit(), 400);
   return view();
 }
-// close and start again (a setup brought over, Undo): through the helper, so the new start waits for this one to be gone
-// (and, Windows, puts the old folder's "Local State" in place, which its sealed keys need)
+
 function restart({ localState = '' } = {}) {
   const e = env(), hp = helperPaths();
   if (process.platform === 'win32' && D.app.isPackaged) {
@@ -134,7 +126,6 @@ function restart({ localState = '' } = {}) {
   setTimeout(() => D.app.quit(), 400);
 }
 
-// ---------- at start ----------
 function early() {
   const dd = dataDir(), app = D.appRoot(), notices = [];
   try {
@@ -148,7 +139,7 @@ function early() {
     if (r) { fs.rmSync(rf, { force: true });
       if (r.kind === 'update') { if (r.ok) log('Updated from', r.from, 'to', r.to); else { log('The update to', r.to, 'failed:', r.error); notices.push(`The update to Blackstone ${r.to} didn't finish, so you're still on ${D.version}. Nothing else changed.${r.error ? ' (' + String(r.error).slice(0, 160) + ')' : ''}`); } }
       else if (!r.ok) { log('Restart helper failed:', r.error); notices.push('Your keys and passwords couldn\'t be brought over. Enter them again in Settings → Accounts & services.'); } }
-    // nothing downloaded survives a restart (it's fetched again when asked)
+
     let ents = []; try { ents = fs.readdirSync(path.join(dd, 'update'), { withFileTypes: true }); } catch {}
     for (const x of ents) if (x.isDirectory()) fs.rmSync(path.join(dd, 'update', x.name), { recursive: true, force: true });
     const img = env().APPIMAGE; if (process.platform === 'linux' && img) { let L = []; try { L = fs.readdirSync(path.dirname(img)); } catch {} for (const n of L) if (/^\.Blackstone-.*\.AppImage\.new(\.part)?$/.test(n)) { try { fs.rmSync(path.join(path.dirname(img), n), { force: true }); } catch {} } }
@@ -164,7 +155,6 @@ function early() {
   return notices;
 }
 
-// ---------- the backup file ----------
 const KEY_NAME = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
 function backupExtra(cfg, withKeys) {
   const x = { state: keep.backupState({ dataDir: dataDir(), appRoot: D.appRoot(), withPrivate: !!withKeys }) };
@@ -172,7 +162,7 @@ function backupExtra(cfg, withKeys) {
     x.keysIncluded = true; x.secrets = { keys: k, ra: cfg && cfg.ra && cfg.ra.key ? { user: String(cfg.ra.user || ''), key: String(cfg.ra.key) } : null }; }
   return x;
 }
-// a backup with keys in it: those keys over today's (sealed again for this PC when saved)
+
 function withKeys(next, b) {
   const s = b && b.secrets; if (!s || typeof s !== 'object') return next;
   const out = { ...next, keys: { ...(next.keys || {}) } };
@@ -182,7 +172,6 @@ function withKeys(next, b) {
 }
 function restoreExtra(b) { try { return keep.stageRestore({ dataDir: dataDir(), appRoot: D.appRoot(), state: b && b.state, from: b && b.version }); } catch (e) { log('Restore: the extra parts were not staged:', e.message); return 0; } }
 
-// ---------- init: the screen's calls ----------
 function init(deps) {
   D = deps; const h = D.handle;
   h('update:info', () => view());
@@ -195,8 +184,7 @@ function init(deps) {
     try { D.flushConfig(); } catch {}
     const r = keep.stageUndo({ dataDir: dataDir() }); log('Undo the update\'s settings changes:', r.n, 'file(s) from', r.version); restart(); return { ok: true, version: r.version };
   });
-  // Bring my setup over: only for a Blackstone whose setup isn't done, and only a folder found here or chosen in the system's
-  // folder picker (never a path from the screen). installs.json first, then (a Blackstone from before it) the folders nearby
+
   const shown = x => (x ? { version: x.version, dataDir: x.dataDir, lastRun: x.lastRun } : null);
   h('bring:find', () => {
     const c = D.getCfg(); if (!c || c.setupDone) return null;

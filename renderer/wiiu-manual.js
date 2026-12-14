@@ -1,12 +1,12 @@
-// Draws a Wii U e-manual (page model from main/wiiumanual.js) into book pages: a Contents page, then every manual
-// page split at the given cut lines, each with a running header (chapter + title) and a page number.
-// Runs in a hidden window; pages go back to the main process as JPEG data URLs.
+
+
+
 (() => {
-  const S = 2;                 // render scale: pages are 1376 px wide
-  const HEAD = 84, FOOT = 46;  // header / footer bands (page px)
+  const S = 2;
+  const HEAD = 84, FOOT = 46;
   const FONT = '"Segoe UI", "Helvetica Neue", "Noto Sans", "DejaVu Sans", Arial, sans-serif';
 
-  // ---------- images ----------
+
   const imgs = new Map(), cache = new Map();
   async function loadImages(model) {
     await Promise.all(Object.entries(model.images).map(async ([k, url]) => {
@@ -14,7 +14,7 @@
     }));
   }
   const white = c => !c || (c[0] === 255 && c[1] === 255 && c[2] === 255 && c[3] === 255);
-  // material colors: out = black + tex × (white − black), then × vertex color; flips are baked into cached copies
+
   function variant(key, tint, vc, flipH, flipV) {
     const id = `${key}|${tint ? tint.join() : ''}|${Array.isArray(vc) && !white(vc) ? vc.join() : ''}|${flipH ? 1 : 0}${flipV ? 1 : 0}`;
     if (cache.has(id)) return cache.get(id);
@@ -36,7 +36,7 @@
     cache.set(id, out); return out;
   }
 
-  // one axis of a quad: texture coordinate a→b over dest d0..d0+len, clamped (edge texels stretch past 0 and 1)
+
   function segs(a, b, d0, len, size) {
     const out = [], at = u => d0 + (u - a) / (b - a) * len;
     if (a < 0) out.push([0, 1, d0, at(Math.min(0, b))]);
@@ -73,8 +73,8 @@
     g.fillRect(op.x, op.y, op.w, op.h);
   }
 
-  // ---------- text ----------
-  // Wii U system-font icons (private-use characters) → small badges
+
+
   const ICON = {
     0xE000: ['btn', 'A'], 0xE001: ['btn', 'B'], 0xE002: ['btn', 'X'], 0xE003: ['btn', 'Y'], 0xE004: ['pill', 'L'], 0xE005: ['pill', 'R'], 0xE006: ['pad', ''],
     0xE045: ['btn', '+'], 0xE046: ['btn', '−'], 0xE047: ['btn', '1'], 0xE048: ['btn', '2'], 0xE073: ['btn', '⌂'],
@@ -113,15 +113,15 @@
     let w = 0; for (const r of runs(l.s)) w += typeof r === 'string' ? g.measureText(r).width : iconW(r.icon, px) + (spacing || 0);
     return w;
   }
-  // where the line has to stop: the box's right edge, or a picture/frame sitting to its right
+
   function limitFor(l, obst, pageW) {
     let right = Math.min(pageW - 8, l.bx + l.bw);
     for (const o of obst) if (o.x > l.x + 30 && o.y < l.y + l.sy && o.y + o.h > l.y) right = Math.min(right, o.x - 8);
     return right - l.x;
   }
   function drawText(g, page, obst) {
-    // justified lines (spacing > 0, not the last of a paragraph) fill the paragraph's width, measured in our font
-    // (lines beside a picture are a group of their own: they justify to the space next to the picture)
+
+
     const widest = new Map(), key = (l, max) => l.box + '|' + Math.round(max / 24);
     for (const l of page.text) { l._max = limitFor(l, obst, page.width); l._w = measure(g, l, 0); const k = key(l, l._max); widest.set(k, Math.max(widest.get(k) || 0, Math.min(l._w, l._max))); }
     for (const l of page.text) {
@@ -140,25 +140,25 @@
     g.letterSpacing = '0px';
   }
 
-  // ---------- pages ----------
+
   function drawPage(page) {
     const c = document.createElement('canvas'); c.width = Math.round(page.width * S); c.height = Math.round(page.height * S);
     const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.scale(S, S);
     g.fillStyle = '#fff'; g.fillRect(0, 0, page.width, page.height);
     for (const op of page.ops) op.k === 'img' ? drawImg(g, op) : drawRect(g, op);
-    // only photos push text aside (frames, banners and decorations are drawn around/behind text); allow for the photo's frame
+
     const obst = page.ops.filter(o => o.layer === 'c' && o.photo && o.w < page.width * 0.7).map(o => ({ x: o.x - 10, y: o.y - 10, w: o.w + 20, h: o.h + 20 }));
     drawText(g, page, obst);
     return c;
   }
-  // average color of a band of the drawn page (for the header/footer so they blend with the page's own paper)
+
   function bandColor(c, y, h) {
     const g = c.getContext('2d', { willReadFrequently: true }), yy = Math.max(0, Math.min(c.height - 1, Math.round(y * S))), hh = Math.max(1, Math.min(c.height - yy, Math.round(h * S)));
     const d = g.getImageData(0, yy, c.width, hh).data; let r = 0, gg = 0, b = 0, n = 0;
     for (let i = 0; i < d.length; i += 16) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
     return [r / n, gg / n, b / n];
   }
-  // the manual's paper: average of the repeating background texture
+
   function paperOf(page) {
     const op = page.ops.find(o => o.layer === 'bg' && o.k === 'img' && o.ws === 1 && o.wt === 1) ; const im = op && imgs.get(op.img); if (!im) return null;
     const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 8, 8);
@@ -210,7 +210,7 @@
   }
 
   async function renderManual(model, onPage) {
-    imgs.clear(); cache.clear(); // this window is reused game after game: never draw another manual's texture of the same name
+    imgs.clear(); cache.clear();
     await loadImages(model);
     const out = []; let n = 2; const starts = [];
     let art = null, paperAll = null;
@@ -219,9 +219,9 @@
     let num = 2;
     for (let i = 0; i < model.pages.length; i++) {
       const page = model.pages[i], c = drawPage(page);
-      // the page's closing artwork (bottom background picture), reused on the Contents page
+
       if (!art) { const b = page.ops.find(o => o.layer === 'bg' && o.k === 'img' && Math.abs(o.y + o.h - page.height) < 2 && o.h > 150 && o.h < 520 && o.w > page.width * 0.9); if (b) art = { canvas: c, y: b.y, h: b.h }; }
-      // one paper color for every header of a themed manual (sampled once from a plain stretch of background)
+
       const themed = page.ops.some(o => o.layer === 'bg' && o.k === 'img');
       if (!paperAll && themed) paperAll = paperOf(page) || bandColor(c, Math.min(page.height - 10, page.height * 0.45), 6);
       for (const [y0, y1] of page.parts) {
@@ -233,7 +233,7 @@
         out.push(pc.toDataURL('image/jpeg', 0.93));
         if (onPage) onPage(out.length);
       }
-      if (art && art.canvas !== c) c.width = c.height = 0; // free big canvases except the one holding the art
+      if (art && art.canvas !== c) c.width = c.height = 0;
       drawn.push(i);
     }
     const toc = contents(model, starts, paperAll || [250, 249, 246], art);

@@ -1,10 +1,10 @@
-// Device test (beta.12): the Art Studio's Spine page. Spines are about 1:13, so the page shows the spine lying flat: an
-// "Up close" strip across the page (thick enough to read), the versions as short wide cards two to a row, and the left
-// column's neighbours shelf made bigger and kept inside its panel. Other parts keep the old layout. Windows 1600x900; the
-// Thor-sized Android page (853x480 @2.25, touch) keeps its own Art Studio.
+
+
+
+
 'use strict';
 module.exports = async function spinePagePass({ browser, base, check }) {
-  // the Thor has its own Art Studio (android-studio.js): it still opens, and the Settings Spine page isn't drawn there
+
   const thorRun = async () => {
     const ctx = await browser.newContext({ viewport: { width: 853, height: 480 }, deviceScaleFactor: 2.25, isMobile: true, hasTouch: true });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message)); let o = null;
@@ -41,7 +41,7 @@ module.exports = async function spinePagePass({ browser, base, check }) {
           sbig: pv.classList.contains('sbig'), nb: nbs.length, meH: nbs.length ? Math.round(Math.max(...nbs.map(e => e.offsetHeight))) : 0,
           nbInside: nbs.every(e => { const r = R(e); return r.l >= pr.l - 1 && r.r <= pr.r + 1 && r.b <= pr.b + 1 && r.t >= pr.t - 1; }), scale: +sc.toFixed(2) };
         return o; });
-      // another part: the old layout again (no strip, the case back)
+
       await page.evaluate(() => { const s = [...document.querySelectorAll('#bss .bsa-part')].find(e => /^\s*front/i.test(e.textContent)); if (s) s.click(); });
       await page.waitForTimeout(1500);
       Object.assign(o, await page.evaluate(() => ({ frontSp: document.querySelector('#bss .bsa-pk').classList.contains('spmode'), frontUp: getComputedStyle(document.querySelector('#bss .bsa-up')).display, frontCase: getComputedStyle(document.querySelector('#bss .bsa-turn')).display !== 'none' })));

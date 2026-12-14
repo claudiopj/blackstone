@@ -1,5 +1,5 @@
-// Plain Node test (beta.10): Steam games are found however the Steam folder was given, and games with an update waiting
-// still show. Run: node android-app/ci/steam-test.js   (also run by ci/issues-test.js)
+
+
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { scanSteam, steamRoot } = require(path.join(__dirname, '..', '..', 'main', 'steam.js'));
@@ -15,7 +15,7 @@ try {
   mk('Steam/steamapps/appmanifest_20.acf', acf(20, 'Update Waiting', 1026, 'Update Waiting', 5000)); mk('Steam/steamapps/common/Update Waiting/game.exe');
   mk('Steam/steamapps/appmanifest_30.acf', acf(30, 'Still Downloading', 1026, 'Still Downloading', 0));
   mk('Steam/steamapps/appmanifest_40.acf', acf(40, 'Proton 9.0', 4, 'Proton 9.0', 100));
-  mk('SteamLibrary/steamapps/appmanifest_50.acf', acf(50, 'Other Drive Game', 4, 'Other Drive Game', 100, true)); // (with a byte-order mark)
+  mk('SteamLibrary/steamapps/appmanifest_50.acf', acf(50, 'Other Drive Game', 4, 'Other Drive Game', 100, true));
   const want = ['Installed Game', 'Other Drive Game', 'Update Waiting'];
   const t = list => list.map(g => g.title).sort();
   const a = scanSteam(path.join(T, 'Steam')), b = scanSteam(path.join(T, 'Steam', 'steamapps')), c = scanSteam(path.join(T, 'Steam') + path.sep);
@@ -23,7 +23,7 @@ try {
   check('Its steamapps folder given instead (or with a trailing slash) finds the same', JSON.stringify(t(b)) === JSON.stringify(want) && JSON.stringify(t(c)) === JSON.stringify(want), JSON.stringify([t(b), t(c)]));
   check('steamRoot: steam.exe itself or a quoted path leads to the Steam folder', steamRoot(path.join(T, 'Steam', 'steam.exe')) === path.join(T, 'Steam') && steamRoot('"' + path.join(T, 'Steam') + '"') === path.join(T, 'Steam'), '');
   check('steamRoot: a library folder works, a folder without steamapps doesn\'t', steamRoot(lib2) === lib2 && steamRoot(path.join(T, 'nowhere')) === null && steamRoot('') === null, '');
-  // a library on another drive set as the Steam folder: with Steam's own folder found, every library's games show
+
   mk('Steam/userdata/1/config/localconfig.vdf', '"UserLocalConfigStore"{}');
   const d = scanSteam(lib2, { mainPath: path.join(T, 'Steam') }), e = scanSteam(lib2);
   check('A library on another drive set as the Steam folder: every drive\'s games once Steam\'s own folder is found (that drive\'s alone without it)',

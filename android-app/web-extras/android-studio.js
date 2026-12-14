@@ -1,58 +1,30 @@
-/* Blackstone on Android: the handheld Art Studio (added to the Android build only by copy-web.js; Windows keeps the
-   Settings picker). One game's four pictures, laid out for a 6" screen held in two hands:
-   - a big row per part (Front, Back, Spine, Disc), and above them (0.3.5) Sets: whole matching sets (USA / Europe / Japan
-     / HD, all four parts from one release) and the looks (the sharpest of each part, or every part from one region). The
-     row you're on is tall, with every version side by side and large; the others stay as a small strip, so you always
-     see the whole case at once and which picture each part uses.
-   - on the right (0.3.5), the full set: your case turned so its front and spine show, the disc out beside it, with the
-     version (or the set) under the cursor put in; it turns to the back or the spine for those rows, the disc comes forward
-     for the disc. Under it, what's under the cursor, big. The cursor itself is a solid white frame; the other versions
-     in that row are dimmed.
-   - the controller never gets lost: up / down (or L / R) change row, left / right move along the versions, A uses one,
-     Y a picture of your own, X puts the part (on Sets: the whole case) back on the shelf style, B (or Start) is Done.
-     Every row remembers its place.
-   - touch works the same: tap a part or a version to look at it, tap it again (or Use this) to put it in; drag a row.
-   - a screen of its own: once it has faded in, everything else on the page is skipped (body.bst-full: no styling, layout
-     or drawing behind it) until it closes.
-   - the bottom screen shows the game's case only, with the version under the cursor put in, turned to the part being
-     edited (android-bottom.js / bottom.js 'studio' messages).
-   app.js opens it (artStudioFor; the museum's Box art with o.onClose) and hands it the controller through window.BS_MODAL
-   while it's up.
-   Performance: built once, on first use. Moving the cursor or changing part changes transforms and a few classes only
-   (each row's versions sit in one track that slides and scales on the compositor; the set turns by transform, no loop);
-   pictures decode async. */
 (function () {
   'use strict';
-  // (this file is only in the Android build; it runs before platform.js, so the platform is checked when the studio opens)
+
   const A = () => window.blackstone || {};
   const PARTS = ['front', 'back', 'spine', 'disc'], ROWS = ['sets', ...PARTS];
-  // (beta.12) the disc part is named for what the console's games come on: a cartridge (DS, GBA, Switch…), a UMD, a floppy
-  // disk, a disc; the same words as the Windows studio (settings.js MEDIA_WORD)
+
   const mediaWord = () => { const id = S && S.sys, m = ((window.BS_SYSTEMS_EXTRA && BS_SYSTEMS_EXTRA.media) || {})[id] || {};
     return m.form === 'floppy' ? 'Floppy disk' : id === 'sw' || id === 'sw2' || id === 'n3ds' || m.kind === 'cart' ? 'Cartridge' : id === 'psp' ? 'UMD' : 'Disc'; };
   const words = o => new Proxy(o, { get: (t, k) => (k === 'disc' ? mediaWord() : t[k]) });
   const NAME = words({ sets: 'Sets', front: 'Front', back: 'Back', spine: 'Spine', disc: 'Disc' });
   const LONG = words({ sets: 'Whole case', front: 'Front cover', back: 'Back cover', spine: 'Spine', disc: 'Disc' });
   const SRC = { gametdb: 'GameTDB', launchbox: 'LaunchBox', screenscraper: 'ScreenScraper', libretro: 'Libretro', steamgrid: 'SteamGridDB', steamgriddb: 'SteamGridDB', igdb: 'IGDB', current: 'On your shelf', earlier: 'Earlier pick', own: 'Your picture' };
-  // the special cards at the end of a row: [icon, card title, card line, preview title, preview line (p, it), button]
-  // more (0.3.1): a source that could add versions of this part isn't set up yet; it opens Accounts & services, and the
-  // studio comes back on the same game and part when Settings closes
+
   const ACTS = {
     own: ['+', 'My own picture', 'From your photos', 'A picture of your own', p => `Choose any photo for the ${LONG[p].toLowerCase()} · it's copied, never moved`, 'Choose a picture'],
     undo: ['↶', 'Undo', 'The picture before', 'Undo', () => 'Put back the picture this part had before', 'Undo'],
     shelf: ['↺', 'Shelf style', 'Let the shelf choose', 'Back to the shelf style', () => 'This part stops being your pick and follows the shelf style again', 'Use the shelf style'],
     more: ['⊕', 'More art sources', '', 'More art sources', (p, it) => `${it.miss.join(' and ')} can add more ${LONG[p].toLowerCase()} versions: set ${it.miss.length > 1 ? 'them' : 'it'} up in Accounts & services (free), then you're back here`, 'Set up'],
     undoset: ['↶', 'Undo set', 'The four before', 'Undo the set', () => 'Put back the pictures all four parts had before the set went in', 'Undo set'] };
-  // (beta.12) each art source that isn't set up yet has a card of its own at the end of a row, saying what it brings:
-  // LaunchBox downloads its database right here; the others open their account in Accounts & services, then the studio
-  // comes back on the same game and part with their versions in the row
+
   const SRCCARD = {
     LaunchBox: ['⇣', 'LaunchBox art', 'Download · about 110 MB', 'LaunchBox art', p => `Fronts, backs, full boxes and discs for most consoles, from LaunchBox's free database. A one-time download of about 110 MB; then this game's ${LONG[p].toLowerCase()} versions show in this row`, 'Download'],
     SteamGridDB: ['⊕', 'SteamGridDB', 'Free key · fronts in HD', 'SteamGridDB', () => "Front covers made by fans, many in HD. Add a free SteamGridDB key in Accounts & services (a minute), then you're back here", 'Set up'],
     ScreenScraper: ['⊕', 'ScreenScraper', 'Free account · every part', 'ScreenScraper', () => "Fronts, backs, spines, discs and full boxes for most consoles. Sign in with your free ScreenScraper account in Accounts & services, then you're back here", 'Connect'],
     IGDB: ['⊕', 'IGDB', 'Free key · fronts', 'IGDB', () => "Front covers from IGDB. Add a free IGDB key in Accounts & services, then you're back here", 'Set up'] };
   const actOf = it => (it.act === 'more' && it.src && SRCCARD[it.src]) || ACTS[it.act];
-  // (0.3.5) the looks on the Sets row: each part picked again by that look (a part with nothing that fits keeps its picture)
+
   const LOOKS = [['hd', 'Sharpest of each', 'Every part in its HD version', 'HD'], ['region:usa', 'All USA', 'Every part from the USA release', 'USA'],
     ['region:eur', 'All Europe', 'Every part from the European release', 'EUR'], ['region:jpn', 'All Japan', 'Every part from the Japanese release', 'JPN']];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -60,18 +32,15 @@
   const snd = (n, d) => { try { if (typeof play_ === 'function') play_(n, d ? { dir: d } : undefined); } catch {} };
   const wake = () => { try { if (window.Shelf && Shelf._wake) Shelf._wake(); } catch {} };
 
-  // Layout (the Android page is 1440 x 810): the tall row's cards, and the scale the other rows' strips are drawn at
-  // (0.3.5: five rows, so the small ones are a little lower)
   const ROW_BIG = 266, ROW_SMALL = 80, ROW_GAP = 10, CARD_H = 242, IMG_H = 180, CARD_GAP = 14, SMALL_K = 0.28, MIN_W = 136;
 
-  let api = A();         // window.blackstone (read again on each open: the adapter may replace it)
-  let E = null;          // the overlay's elements (built on first open)
-  let S = null;          // the game being edited: { sys, file, title, id, ratio, art, lock, sysName, row, rows: {row id: R}, info, o }
-  let busy = false;      // a pick is being saved
+  let api = A();
+  let E = null;
+  let S = null;
+  let busy = false;
   let sayT = 0, sendT = 0, fullT = 0, lastSent = '', unsub = null;
   const rowId = () => ROWS[S.row];
 
-  // ---------- opening and closing ----------
   function open(o) {
     if (!window.bsPlatform || bsPlatform.os !== 'android' || !A().artCandidates || !o || !o.systemId || !o.file) return false;
     api = A();
@@ -80,11 +49,11 @@
     S = { sys: o.systemId, file: o.file, title: o.title || g.title || '', id: o.id, ratio: 0.71, art: Object.assign({}, g.art || {}), lock: {}, sysName: '', row: 1, rows: {}, info: null, o };
     for (const p of ROWS) S.rows[p] = { part: p, list: null, state: 'idle', i: -1, sx: 0, xs: [], ws: [], cards: [], changed: false, err: '' };
     E.title.textContent = S.title; E.kick.textContent = 'Art Studio'; E.msg.classList.remove('on');
-    { const tb = E.el.querySelector('.bst-row[data-part="disc"] .bst-tt b'); if (tb) tb.textContent = NAME.disc; E.el.classList.toggle('bst-cart', mediaWord() !== 'Disc'); } // (this console's word, and a cartridge / UMD / floppy is never cut into a circle: the overlay is built once)
+    { const tb = E.el.querySelector('.bst-row[data-part="disc"] .bst-tt b'); if (tb) tb.textContent = NAME.disc; E.el.classList.toggle('bst-cart', mediaWord() !== 'Disc'); }
     E.el.classList.toggle('bst-dual', !!(window.BS_BOTTOM_STUDIO && BS_BOTTOM_STUDIO.on()));
     shapeSet(null);
     for (const p of ROWS) paintRow(p);
-    // the console's case shape and colour (the same facts the bottom screen gets), and the game's locks
+
     Promise.resolve(window.Shelf && Shelf.bottomInfo ? Shelf.bottomInfo(g.id != null ? g : undefined) : null).then(info => {
       if (!S || !info) return; const st = info.style || {}; S.info = info;
       if (st.ratio) S.ratio = Math.max(0.55, Math.min(1.45, +st.ratio)); S.sysName = (info.system && info.system.name) || '';
@@ -97,25 +66,24 @@
       S.lock = me.lock || {}; S.art = Object.assign({}, S.art, me.art || {}); for (const p of ROWS) if (S.rows[p].list) setActs(p); paint(); }).catch(() => {});
     if (!unsub && api.onArtCand) unsub = api.onArtCand(onCand);
     E.el.classList.add('on'); document.body.classList.add('bst-open');
-    clearTimeout(fullT); fullT = setTimeout(() => { if (S) document.body.classList.add('bst-full'); }, 260); // after the fade in
+    clearTimeout(fullT); fullT = setTimeout(() => { if (S) document.body.classList.add('bst-full'); }, 260);
     pad.primed = false; held.clear();
-    focusRow(1, true); // (Front: Sets is one up)
+    focusRow(1, true);
     return true;
   }
   function close() {
     if (!S) return; snd('back');
-    clearTimeout(fullT); document.body.classList.remove('bst-full'); // the shelf is back underneath before the studio fades out
+    clearTimeout(fullT); document.body.classList.remove('bst-full');
     E.el.classList.remove('on'); document.body.classList.remove('bst-open');
-    const done = S.o && S.o.onClose; // (0.3.5) the museum, which opened it: un-paused, its wall shows the new pictures
+    const done = S.o && S.o.onClose;
     S = null; busy = false; clearTimeout(sendT); sendT = 0; sendBottom(true);
     if (typeof done === 'function') try { done(); } catch (e) { console.error('studio onClose', e); }
-    // its pictures go once it has faded out (nothing of this game is kept in memory behind the shelf)
+
     setTimeout(() => { if (S) return; for (const p of ROWS) { E.rows[p].track.textContent = ''; E.rows[p].mini._u = null; E.rows[p].mini.style.backgroundImage = ''; }
       for (const k in E.faces) { E.faces[k]._u = null; E.faces[k].style.backgroundImage = ''; } }, 400);
   }
   const isOpen = () => !!S;
-  // (beta.12) LaunchBox's art database, downloaded from its card: the progress on the card's line, then every row looked
-  // through again with LaunchBox's versions in it (once: a second tap while it runs does nothing)
+
   let lbRun = false, lbNote = '';
   async function lbGet() {
     if (lbRun || !api.artBuildIndex || !S) return; lbRun = true; lbNote = 'Starting the download…'; const me = S; snd('tick', 1); say('LaunchBox art: downloading…'); paint();
@@ -125,7 +93,7 @@
     catch (e) { if (S === me) { snd('error'); say(`LaunchBox art didn't download: ${(e && e.message) || e}`, true); } }
     finally { lbRun = false; lbNote = ''; if (typeof off === 'function') off(); if (S === me) paint(); }
   }
-  // "More art sources": Accounts & services in Settings, then back to this game and part (its versions looked for again)
+
   function sources(part) {
     if (!S || !window.Setup || !Setup.open) return;
     const o = Object.assign({}, S.o), r = ROWS.indexOf(part); close();
@@ -135,7 +103,6 @@
       setTimeout(back, 900); }, 320);
   }
 
-  // ---------- the overlay ----------
   function build() {
     if (E) return;
     const el = document.createElement('div'); el.id = 'bsStudio'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Art Studio');
@@ -156,15 +123,15 @@
     E.ring.className = 'bst-ring';
     el.querySelectorAll('.bst-row').forEach(s => { const p = s.dataset.part; E.rows[p] = { s, tab: s.querySelector('.bst-tab'), sub: s.querySelector('.bst-tt small'), mini: s.querySelector('.bst-mini'), strip: s.querySelector('.bst-strip'), track: s.querySelector('.bst-track'), note: s.querySelector('.bst-note') }; });
     el.querySelectorAll('.bst-hint').forEach(b => { E.hints[b.dataset.k] = b; });
-    // touch / mouse
+
     q('.bst-back').onclick = () => close();
     E.use.onclick = () => { wake(); act('a'); };
     el.querySelectorAll('.bst-hint').forEach(b => b.onclick = () => { wake(); const k = b.dataset.k; if (k === 'lr') act('rb'); else act(k); });
     ROWS.forEach((p, r) => { E.rows[p].tab.onclick = () => { wake(); if (S && S.row !== r) { focusRow(r); snd('tick', 1); } }; dragRow(p, r); });
-    // a tap on the set: that part's row (the case's front, back or spine, or the disc)
+
     E.set.addEventListener('click', e => { if (!S) return; const f = e.target.closest && e.target.closest('.bst-box i, .bst-dsk'); if (!f) return;
       const p = PARTS.find(x => f.classList.contains(x)), r = ROWS.indexOf(p); if (r > 0 && r !== S.row) { wake(); focusRow(r); snd('tick', 1); } });
-    // keyboard (and Android's back button, which arrives as Escape): taken before the shelf sees it
+
     addEventListener('keydown', e => {
       if (!S) return;
       const k = e.key, m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', y: 'y', Y: 'y', x: 'x', X: 'x', Tab: e.shiftKey ? 'lb' : 'rb', PageUp: 'lb', PageDown: 'rb', Home: 'lt', End: 'rt', q: 'lb', e: 'rb' }[k];
@@ -174,7 +141,7 @@
     addEventListener('keyup', e => { if (S) { e.stopImmediatePropagation(); } }, true);
     el.addEventListener('wheel', e => { e.stopPropagation(); e.preventDefault(); if (S) act(e.deltaY > 0 ? 'down' : 'up'); }, { passive: false });
   }
-  // the set's case: its shape (front proportions, thickness) and colour, from the shelf's facts about the console
+
   function shapeSet(info) {
     const st = (info && info.style) || {}, r = S.ratio, pack = st.pack || 'keep';
     const ch = r > 1 ? Math.round(236 / r) : 270, cw = r > 1 ? 236 : Math.round(270 * r), cd = pack === 'jewel' ? 14 : pack === 'box' ? 24 : 20;
@@ -183,7 +150,6 @@
     E.set.classList.toggle('cart', !!(info && info.media && info.media.kind && info.media.kind !== 'disc'));
   }
 
-  // a finger on a row: tap a version to look at it (tap it again to use it), drag to slide along the row
   function dragRow(p, r) {
     const strip = E.rows[p].strip; let d = null;
     strip.addEventListener('pointerdown', e => { if (!S) return; d = { x: e.clientX, sx: S.rows[p].sx, moved: false, id: e.pointerId }; });
@@ -204,7 +170,6 @@
     strip.addEventListener('pointerup', up); strip.addEventListener('pointercancel', () => { d = null; E.rows[p].track.classList.remove('drag'); });
   }
 
-  // ---------- the versions of one part (and the sets) ----------
   async function load(p, force) {
     const R = S && S.rows[p]; if (!R || R.state === 'loading' || (R.state === 'ready' && !force)) return;
     if (p === 'sets' && !api.artSets) { R.state = 'ready'; R.list = []; setActs(p); paint(); return; }
@@ -222,8 +187,7 @@
     } catch (e) { if (S !== me) return; R.state = 'error'; R.err = (e && e.message) || (p === 'sets' ? "Couldn't put the sets together" : "Couldn't look for versions"); R.list = R.list || []; setActs(p); }
     paint(); prefetch();
   }
-  // the cards after the versions. A part: a picture of your own (always), Undo (after a change here), back to the shelf
-  // style (a pick of yours), more sources. Sets: the looks, then Undo set (after a set went in).
+
   function setActs(p, keepKey) {
     const R = S.rows[p]; if (!R.list) return; const cur = keepKey || (R.list[R.i] && R.list[R.i].key);
     R.list = R.list.filter(x => !x.act && !x.look);
@@ -235,25 +199,23 @@
       if (api.artOwn) R.list.push({ act: 'own', key: 'act-own' });
       if (api.artUndo && R.changed) R.list.push({ act: 'undo', key: 'act-undo' });
       if (api.artMix && S.lock[p]) R.list.push({ act: 'shelf', key: 'act-shelf' });
-      // a card for each source not set up yet (an account one not over the museum: Settings can't open there; LaunchBox's
-      // download works anywhere)
+
       const miss = api.artSourcesMissing ? api.artSourcesMissing(S.sys, p) : [];
       for (const src of miss) if (src === 'LaunchBox' || !S.o.onClose) R.list.push({ act: 'more', key: 'act-more-' + src, miss: [src], src });
     }
     let i = cur ? R.list.findIndex(x => x.key === cur) : -1; if (i < 0) i = R.list.findIndex(x => x.inUse); R.i = Math.max(0, i);
     layoutRow(p);
   }
-  // a set or look went in: the parts' rows are looked at again when you go to them (their "in use" marks have moved)
+
   function partsStale() { for (const q of PARTS) { const R = S.rows[q]; if (R.state === 'ready') R.state = 'idle'; } }
   const pending = R => R.part !== 'sets' && !!(R.list && R.list.some(x => !x.act && !x.thumb && !x.failed && !x.stopped));
-  // once the row you're on has all its pictures, the next row's versions load in the background (one row's downloads
-  // at a time: the adapter cancels the older list's when a newer one starts)
+
   function prefetch() {
     if (!S) return; const R = S.rows[rowId()];
     if (R.state === 'loading' || pending(R)) return;
     for (let k = 1; k < ROWS.length; k++) { const q = S.rows[ROWS[(S.row + k) % ROWS.length]]; if (q.state === 'idle' && !q.list) { setTimeout(() => load(q.part), 250); return; } }
   }
-  // a set's picture that came down (its own events, or the same version fetched for a part's row)
+
   function setThumb(e) {
     const R = S.rows.sets; if (!R.list) return false; let hit = false;
     for (const x of R.list) { const c = x.set && x.set.parts[e.part]; if (!c || c.key !== e.key) continue; hit = true;
@@ -269,21 +231,19 @@
     const R = S.rows[e.part]; if (!R.list) return; let x = R.list.find(z => z.key === e.key);
     if (!x && e.cand && !e.failed) { const at = R.list.findIndex(z => z.act); x = Object.assign({}, e.cand); R.list.splice(at < 0 ? R.list.length : at, 0, x); layoutRow(e.part); paint(); return; }
     if (!x) return;
-    if (e.cancelled) { x.stopped = true; return; } // another part's list took the downloads over: looked for again when you come back
+    if (e.cancelled) { x.stopped = true; return; }
     if (e.failed || e.dup) { if (x.key === 'current') return; const i = R.list.indexOf(x); R.list.splice(i, 1); if (R.i > i) R.i--; layoutRow(e.part); paint(); prefetch(); return; }
     if (e.thumb) { x.thumb = e.thumb; x.w = e.w; x.h = e.h; x.stopped = false; const c = R.cards[R.list.indexOf(x)]; if (c) fillCard(c, x, e.part); if (S.rows[rowId()] === R && R.list[R.i] === x) paintPreview(); sendSoon(); prefetch(); }
   }
 
-  // ---------- geometry (computed, never measured) ----------
   const aspect = p => p === 'disc' ? 1 : p === 'spine' ? 0.16 : S.ratio;
   function cardW(p, x) { if (x.act || x.look) return 150; return Math.max(MIN_W, Math.round(IMG_H * aspect(p))) + 16; }
-  // the strip's width at 1440 (CSS keeps it the same), minus the set column, the track's inset and the fade at the right edge
-  const STRIP_W = () => (innerWidth || 1440) - 56 - 404 - 172 - 12 - 10 - 30; // (beta.11: the page's width follows Text size)
+
+  const STRIP_W = () => (innerWidth || 1440) - 56 - 404 - 172 - 12 - 10 - 30;
   function clampX(R, x) { const end = R.xs.length ? R.xs[R.xs.length - 1] + R.ws[R.ws.length - 1] : 0; return Math.max(0, Math.min(x, Math.max(0, end - STRIP_W() + 8))); }
   function seeCursor(R) { if (!R.xs.length) { R.sx = 0; return; } const x = R.xs[R.i] || 0, w = R.ws[R.i] || 0, W = STRIP_W();
     if (x - 40 < R.sx) R.sx = x - 40; else if (x + w + 40 > R.sx + W) R.sx = x + w + 40 - W; R.sx = clampX(R, R.sx); }
 
-  // the row's cards, laid out along its track (again only when its list changes)
   const OK = '<i class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>';
   function layoutRow(p) {
     const R = S.rows[p], T = E.rows[p].track; R.cards = []; R.xs = []; R.ws = []; T.textContent = '';
@@ -314,7 +274,6 @@
     c.classList.toggle('use', !!it.inUse);
   }
 
-  // ---------- painting (classes and transforms only) ----------
   function place(p) {
     const r = ROWS.indexOf(p), R = S.rows[p], on = S.row === r, k = on ? 1 : SMALL_K;
     const t = `translate3d(${-R.sx * k}px,0,0) scale(${k})`; const T = E.rows[p].track; if (T._t !== t) { T._t = t; T.style.transform = t; }
@@ -347,17 +306,15 @@
     E.hints.y.classList.toggle('off', !api.artOwn || id === 'sets');
     paintPreview(); sendSoon();
   }
-  // where each row sits: the tall one where it falls, the small ones above and below it (moved by transform only)
+
   function rowY(r) { let y = 0; for (let k = 0; k < r; k++) y += (S.row === k ? ROW_BIG : ROW_SMALL) + ROW_GAP; return y; }
-  // (beta.11) when the rows are taller than the space for them (Text size Large or Larger, or a 20:9 phone), all of them
-  // move up together so the open one stays in view. The space is the page's height less the header and hints (CSS
-  // .bst-body: top 104, bottom 78; less 2 for the rows' borders); innerHeight is read, never layout. 0 on the Thor at Normal
+
   function rowLift() {
     const H = (innerHeight || 810) - 104 - 78 - 2, total = ROW_BIG + (ROWS.length - 1) * (ROW_SMALL + ROW_GAP);
     if (total <= H) return 0;
     return Math.max(0, Math.min(total - H, Math.round(rowY(S.row) + ROW_BIG / 2 - H / 2)));
   }
-  // the case as it would be: what's in use, with the version (or the whole set) under the cursor put in
+
   function viewArt() {
     const id = rowId(), R = S.rows[id], it = R.list && R.list[R.i], art = Object.assign({}, S.art);
     if (id === 'sets') { if (it && it.set) for (const q of PARTS) { const c = it.set.parts[q]; if (c && c.thumb) art[q] = c.thumb; } }
@@ -384,7 +341,6 @@
   }
   function say(t, bad) { E.msg.textContent = t; E.msg.classList.toggle('bad', !!bad); E.msg.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => E.msg.classList.remove('on'), 3200); }
 
-  // ---------- moving ----------
   function focusRow(r, first) {
     S.row = r; const p = ROWS[r], R = S.rows[p];
     E.rows[p].track.appendChild(E.ring);
@@ -409,7 +365,6 @@
       else if (it.inUse) { snd('error'); say(`${LONG[id]}: that one is already on your shelf`); } else if (it.set) useSet(it); else if (it.look) useLook(it); else use(id, it); }
   }
 
-  // ---------- changing a picture ----------
   async function use(p, it) {
     const me = S, R = S.rows[p]; busy = true; snd('tick', 1); say(`${LONG[p]}: putting it in…`); markBusy(R, it, true); paint();
     try {
@@ -444,7 +399,7 @@
     } catch (e) { if (S === me) { snd('error'); say((e && e.message) || "Couldn't change that", true); } }
     finally { if (S === me) { busy = false; paint(); } }
   }
-  // (0.3.5) a whole set: all four parts from one release, in one go (nothing changes if one of them can't be had)
+
   async function useSet(it) {
     if (!api.artUseSet || busy) return; const me = S, R = S.rows.sets; busy = true; snd('tick', 1); say('Putting the whole set in…'); markBusy(R, it, true); paint();
     try { const r = await api.artUseSet({ systemId: S.sys, file: S.file, setId: it.set.id }); if (S !== me) return;
@@ -452,7 +407,7 @@
     } catch (e) { if (S === me) { snd('error'); say((e && e.message) || "Couldn't put that set in", true); } }
     finally { if (S === me) { busy = false; markBusy(R, it, false); paint(); } }
   }
-  // (0.3.5) a look: each part picked again by it, one after another (the case fills in as they arrive)
+
   async function useLook(it) {
     if (!api.artMix || busy) return; const me = S, R = S.rows.sets; busy = true; snd('tick', 1); say(`${it.name}: looking for each part…`); markBusy(R, it, true); paint();
     let n = 0, last = null;
@@ -469,7 +424,7 @@
     } catch (e) { if (S === me) { snd('error'); say((e && e.message) || 'Nothing to undo', true); } }
     finally { if (S === me) { busy = false; paint(); } }
   }
-  // X on Sets: every part you picked follows the shelf style again
+
   async function allShelf() {
     if (!api.artMix || busy || !S) return; const mine = PARTS.filter(q => S.lock[q]);
     if (!mine.length) { snd('error'); say('The whole case already follows the shelf style'); return; }
@@ -481,17 +436,16 @@
   }
   function artIn(art, p) { if (typeof art === 'string') S.art[p] = art; else if (art && typeof art === 'object') for (const q of PARTS) if (q in art) S.art[q] = art[q]; }
 
-  // ---------- the controller (app.js hands it over through BS_MODAL while the studio is up) ----------
   const pad = { primed: false }, held = new Map();
   const BTN = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 6: 'lt', 7: 'rt', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }, REP = /^(up|down|left|right)$/;
   window.BS_MODAL = (gp, t) => {
     if (!S) return false;
-    try { if (window.Shelf && Shelf.padBlocked && Shelf.padBlocked()) return false; } catch {} // the dimmed screen wakes up first
+    try { if (window.Shelf && Shelf.padBlocked && Shelf.padBlocked()) return false; } catch {}
     const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), ax = gp.axes || [], on = new Set();
     for (const [i, a] of Object.entries(BTN)) if (B(+i)) on.add(a);
-    const x = ax[0] || 0, y = ax[1] || 0, v = Math.abs(y) >= Math.abs(x); // the stick moves along its stronger axis only
+    const x = ax[0] || 0, y = ax[1] || 0, v = Math.abs(y) >= Math.abs(x);
     if (v && y < -0.55) on.add('up'); if (v && y > 0.55) on.add('down'); if (!v && x < -0.55) on.add('left'); if (!v && x > 0.55) on.add('right');
-    if (!pad.primed) { pad.primed = true; for (const a of on) held.set(a, Infinity); return true; } // the press that opened it doesn't act here
+    if (!pad.primed) { pad.primed = true; for (const a of on) held.set(a, Infinity); return true; }
     for (const a of [...held.keys()]) if (!on.has(a)) held.delete(a);
     for (const a of on) { const h = held.get(a);
       if (h === undefined) { held.set(a, t + 380); wake(); act(a, false); }
@@ -499,14 +453,13 @@
     return true;
   };
 
-  // ---------- the bottom screen ----------
   function sendSoon() { if (!window.BS_BOTTOM_STUDIO || sendT) return; sendT = setTimeout(() => { sendT = 0; sendBottom(false); }, 90); }
   function sendBottom(closed) {
     const B = window.BS_BOTTOM_STUDIO; if (!B || !B.on()) return;
     let m;
     if (closed || !S) m = { open: false };
-    else { // the game's case (its shape and colours), with the version (or the set) under the cursor in place
-      if (!S.info) return; // (sent once the shelf's facts about the game are in)
+    else {
+      if (!S.info) return;
       const id = rowId(); m = { open: true, part: id === 'sets' ? 'front' : id, art: viewArt(), game: S.info }; }
     const sig = JSON.stringify(m); if (sig === lastSent) return; lastSent = sig; B.post(m);
   }

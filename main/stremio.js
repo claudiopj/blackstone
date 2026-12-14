@@ -1,8 +1,8 @@
-// Your Stremio library, for the museum's movie shelves. Stremio 5 (stremio-shell-ng) keeps its web app's storage in a
-// WebView2 folder beside the program: Chromium's localStorage, a small LevelDB database. Its "library" and
-// "library_recent" entries hold every title you've added (name, type, poster). This reads those files directly (the
-// app can be open: the files are only read, never locked or written), so nothing needs signing in to.
-// Posters are fetched once into data\stremio-art and served from there.
+
+
+
+
+
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -10,9 +10,9 @@ const crypto = require('crypto');
 let log = () => {}, artDir = null, fetchBuf = null, fanartKey = () => '';
 function init(opts) { if (opts.log) log = opts.log; artDir = opts.artDir; fetchBuf = opts.fetchBuf; if (opts.fanartKey) fanartKey = opts.fanartKey; }
 
-// ---- Snappy (LevelDB compresses its table blocks with it) ----
+
 function unsnappy(buf) {
-  // (a damaged or half-written block must throw, never loop or read past the end)
+
   const bad = () => { throw new Error('bad snappy data'); }, need = n => { if (pos + n > buf.length) bad(); };
   let pos = 0, len = 0, shift = 0;
   for (;;) { need(1); const b = buf[pos++]; len += (b & 0x7f) * 2 ** shift; if (b < 0x80) break; shift += 7; if (shift > 28) bad(); }
@@ -32,7 +32,7 @@ function unsnappy(buf) {
 }
 function varint(buf, o) { let v = 0, s = 0, b; do { if (o.p >= buf.length || s > 63) throw new Error('bad varint'); b = buf[o.p++]; v += (b & 0x7f) * 2 ** s; s += 7; } while (b & 0x80); return v; }
 
-// ---- LevelDB: tables (.ldb) and the write-ahead log (.log), newest write wins ----
+
 function tableEntries(file, put) {
   const f = file, ft = f.subarray(f.length - 48), o = { p: 0 };
   varint(ft, o); varint(ft, o); const idxOff = varint(ft, o), idxSize = varint(ft, o);
@@ -45,7 +45,7 @@ function tableEntries(file, put) {
 function logEntries(file, put) {
   let rec = [], p = 0;
   const batch = d => { if (d.length < 12) return; const seq = Number(d.readBigUInt64LE(0)), n = d.readUInt32LE(8), o = { p: 12 };
-    try { for (let i = 0; i < n && o.p < d.length; i++) { const tag = d[o.p++], kl = varint(d, o), key = d.subarray(o.p, o.p + kl); o.p += kl; let val = null; if (tag === 1) { const vl = varint(d, o); val = d.subarray(o.p, o.p + vl); o.p += vl; } put(key, seq + i, val); } } catch {} }; // (a torn batch: keep the rest of the log)
+    try { for (let i = 0; i < n && o.p < d.length; i++) { const tag = d[o.p++], kl = varint(d, o), key = d.subarray(o.p, o.p + kl); o.p += kl; let val = null; if (tag === 1) { const vl = varint(d, o); val = d.subarray(o.p, o.p + vl); o.p += vl; } put(key, seq + i, val); } } catch {} };
   while (p + 7 <= file.length) {
     const left = 32768 - (p % 32768); if (left < 7) { p += left; continue; }
     const len = file.readUInt16LE(p + 4), type = file[p + 6], data = file.subarray(p + 7, p + 7 + len); p += 7 + len;
@@ -65,7 +65,7 @@ async function readLevelDb(dir) {
   for (const [k, { v }] of best) { if (!v) continue; out.set(k, v); }
   return out;
 }
-// Chromium's localStorage rows: key "_<origin>\0\x01<name>", value "\x01<latin-1>" or "\0<utf-16>"
+
 const str = v => !v || !v.length ? '' : v[0] === 0 ? v.subarray(1).toString('utf16le') : v.subarray(1).toString('latin1');
 function storageDirs(exe) {
   const out = []; if (exe) { const base = exe + '.WebView2'; out.push(path.join(base, 'EBWebView', 'Default', 'Local Storage', 'leveldb')); }
@@ -75,7 +75,7 @@ function storageDirs(exe) {
   return [...new Set(out)];
 }
 let memo = null;
-// [{ id, type, name, poster, at }] newest first, only titles you added (not removed, not just watched in passing)
+
 async function library(exe) {
   if (memo && Date.now() - memo.t < 60000 && memo.exe === exe) return memo.items;
   let rows = null, from = '';
@@ -92,7 +92,7 @@ async function library(exe) {
   memo = { t: Date.now(), exe, items: out };
   return out;
 }
-// pictures (posters, backgrounds, logos): fetched once, then served from disk
+
 const imgBusy = new Map();
 const artFile = (key, ext) => path.join(artDir, crypto.createHash('sha1').update(String(key)).digest('hex').slice(0, 20) + (ext || '.jpg'));
 async function image(key, urls, ext) {
@@ -100,14 +100,14 @@ async function image(key, urls, ext) {
   try { await fs.promises.access(f); return f; } catch {}
   const list = (Array.isArray(urls) ? urls : [urls]).filter(u => /^https?:\/\//i.test(u || '')); if (!list.length || !fetchBuf) return null;
   if (imgBusy.has(f)) return imgBusy.get(f);
-  const p = (async () => { for (const u of list) { try { const b = await fetchBuf(u); if (!b || b.length < 1000) continue; if (!require('./imgcheck').isImageBuf(b)) { log('stremio art', key, 'not a picture from', u); continue; } /* (beta.10: an error page is never kept as the poster) */ await fs.promises.mkdir(artDir, { recursive: true }); await fs.promises.writeFile(f + '.part', b); await fs.promises.rename(f + '.part', f); return f; } catch (e) { log('stremio art', key, e.message); } } return null; })().finally(() => imgBusy.delete(f));
+  const p = (async () => { for (const u of list) { try { const b = await fetchBuf(u); if (!b || b.length < 1000) continue; if (!require('./imgcheck').isImageBuf(b)) { log('stremio art', key, 'not a picture from', u); continue; }  await fs.promises.mkdir(artDir, { recursive: true }); await fs.promises.writeFile(f + '.part', b); await fs.promises.rename(f + '.part', f); return f; } catch (e) { log('stremio art', key, e.message); } } return null; })().finally(() => imgBusy.delete(f));
   imgBusy.set(f, p); return p;
 }
 const imdb = id => /^tt\d+$/.test(String(id));
-// the front: the title's large poster (the same art its disc release uses), else the one in your library
+
 function poster(id, url) { return image(id + '|poster-l', [imdb(id) ? `https://images.metahub.space/poster/large/${id}/img` : '', url].filter(Boolean)); }
-// Details for the case's back and its insert, from Cinemeta (the catalogue Stremio itself uses): plot, cast, director,
-// runtime, rating, and for a show its seasons and episodes. Kept for a month in data\stremio-art.
+
+
 const metaBusy = new Map();
 async function meta(type, id) {
   if (!artDir || !id) return null; const f = artFile(id + '|meta', '.json');
@@ -125,13 +125,13 @@ async function meta(type, id) {
   })().finally(() => metaBusy.delete(f));
   metaBusy.set(f, p); return p;
 }
-// fanart.tv (Settings → Connections, a free personal key): the official disc print for a movie, a Blu-ray one first
+
 async function fanartDisc(id) {
   const key = fanartKey(); if (!key || !imdb(id)) return null;
   const f = artFile(id + '|fanart', '.json'); let j = null;
   try { const c = JSON.parse(await fs.promises.readFile(f, 'utf8')); if (Date.now() - c.at < (c.j ? 30 : 7) * 864e5) j = c; } catch {}
-  // only a real answer is remembered: "no art" (404) for a week. Offline, a bad or missing key (401/403 throw in
-  // fetchBuf) or a garbled reply are not, or the movie went without its disc for a week after the key was fixed
+
+
   if (!j) { let r; try { const b = await fetchBuf(`https://webservice.fanart.tv/v3/movies/${encodeURIComponent(id)}?api_key=${encodeURIComponent(key)}`); r = b ? JSON.parse(b.toString('utf8')) : null; } catch (e) { log('fanart.tv', id, e.message); return null; }
     j = { at: Date.now(), j: r && !r.status ? r : null }; try { await fs.promises.mkdir(artDir, { recursive: true }); await fs.promises.writeFile(f, JSON.stringify(j)); } catch {} }
   const discs = (j.j && j.j.moviedisc) || []; if (!discs.length) return null;
@@ -139,7 +139,7 @@ async function fanartDisc(id) {
   const best = discs.slice().sort((a, b) => rank(a) - rank(b))[0];
   return image(id + '|disc-' + (best.id || ''), [best.url], '.png');
 }
-// the meta with its pictures saved locally: { ...meta, files: { background, logo, disc } }
+
 async function details(type, id) {
   const m = await meta(type, id); if (!m) return null;
   const [bg, logo, disc] = await Promise.all([image(id + '|bg', [imdb(id) ? `https://images.metahub.space/background/medium/${id}/img` : '', m.background].filter(Boolean)), image(id + '|logo', [m.logo, imdb(id) ? `https://images.metahub.space/logo/medium/${id}/img` : ''].filter(Boolean), '.png'), type === 'series' ? null : fanartDisc(id).catch(() => null)]);

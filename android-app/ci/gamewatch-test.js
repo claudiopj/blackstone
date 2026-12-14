@@ -1,9 +1,3 @@
-// (beta.12) Seamless play: main/gamewatch.js watches a Steam or store game Blackstone didn't start itself. Pretend readers
-// (Steam's RunningAppID, the process list, alive checks, taskkill) and a pretend clock: started / ended, the 90 s give-up,
-// a game's own launcher handing over to the game, close() asking then forcing the game's processes and never a launcher
-// (Steam, Epic) or Blackstone, nothing polled while nothing is watched. Also Steam's install folder from its libraries, the
-// Home menu's Go to desktop item (on, off, not Windows), the screen mode, and launcher.adopt (a watched game counts as
-// running; Quit goes to the watcher). Plain Node: node android-app/ci/gamewatch-test.js  → exits 1 on a failure
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..', '..');
@@ -12,7 +6,6 @@ const seamless = require(path.join(root, 'main', 'seamless.js'));
 let bad = 0; const check = (name, ok, info = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + info}`); if (!ok) bad++; };
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };
 
-// a pretend clock: timers run when advance() passes them (each one's async work is let finish)
 function fakeWorld() {
   const W = { t: 1000000, timers: [], seq: 0, appid: 0, list: [], dead: new Set(), kills: [], calls: { reg: 0, list: 0, alive: 0 }, failList: false };
   W.deps = {
@@ -35,11 +28,10 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
 
 (async () => {
   try {
-    // ---------- nothing watched: nothing polls ----------
+
     { const W = fakeWorld(), g = gw.create(W.deps); await W.advance(60000);
       check('nothing is watched: no timer, no registry read, no process listing', !g.polling() && W.timers.length === 0 && W.calls.reg === 0 && W.calls.list === 0 && W.calls.alive === 0, JSON.stringify(W.calls)); }
 
-    // ---------- Steam: waiting, started (the game, not its crash handler), ended ----------
     { const W = fakeWorld(), g = gw.create(W.deps); W.list = LAUNCHER_PROCS.slice();
       const w = g.watch({ kind: 'steam', appid: '400000', dir: GAME, title: 'Cobalt Drift' }); const ev = [];
       w.on('started', (pid, info) => ev.push(['started', pid, info.exe])); w.on('ended', i => ev.push(['ended', i.ms])); w.on('timeout', () => ev.push(['timeout']));
@@ -55,7 +47,6 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       const c0 = JSON.stringify(W.calls); await W.advance(30000);
       check('Steam: after the end nothing polls any more', !g.polling() && W.timers.length === 0 && JSON.stringify(W.calls) === c0 && !g.active(), JSON.stringify(W.calls)); }
 
-    // ---------- a game that never shows up: 'timeout' after 90 s (a pretend clock), then nothing ----------
     { const W = fakeWorld(), g = gw.create(W.deps); W.list = LAUNCHER_PROCS.slice(); const ev = [];
       const w = g.watch({ kind: 'epic', dir: 'D:\\Epic Games\\Ember', exe: 'D:\\Epic Games\\Ember\\Ember.exe', title: 'Ember Trail' }); w.on('timeout', () => ev.push('timeout')); w.on('started', () => ev.push('started'));
       await W.advance(88000); const before = ev.slice();
@@ -63,17 +54,15 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       const c0 = JSON.stringify(W.calls); await W.advance(30000);
       check('a game that never shows up: no "timeout" before 90 s, "timeout" right after, then nothing polls', before.length === 0 && ev.join() === 'timeout' && !g.polling() && W.timers.length === 0 && JSON.stringify(W.calls) === c0 && w.state === 'stopped', JSON.stringify({ before, ev, calls: W.calls })); }
 
-    // ---------- the game's own launcher hands over to the game: not an end ----------
     { const W = fakeWorld(), g = gw.create(W.deps); const dir = 'E:\\Ubisoft\\Harbor Run'; W.list = LAUNCHER_PROCS.concat([{ pid: 50, name: 'upc.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\upc.exe' }, { pid: 600, name: 'HarborLauncher.exe', exe: dir + '\\HarborLauncher.exe' }]);
       const w = g.watch({ kind: 'ubisoft', dir, title: 'Harbor Run' }); const ev = []; w.on('started', p => ev.push('started ' + p)); w.on('handover', p => ev.push('handover ' + p)); w.on('ended', () => ev.push('ended'));
       await W.advance(2100); W.dead.add(600); W.list.push({ pid: 601, name: 'HarborRun.exe', exe: dir + '\\bin\\HarborRun.exe' }); await W.advance(1000);
       check('a game\'s own launcher handing over to the game: followed to the game, not taken as the end', ev.join() === 'started 600,handover 601' && w.state === 'running' && w.pid === 601, JSON.stringify(ev));
-      // the process list failing once (PowerShell timed out) while the game runs is no end
+
       W.failList = true; await W.advance(16000); const still = w.state === 'running'; W.failList = false;
       W.dead.add(601); await W.advance(600);
       check('a failed process listing while it runs is no end; the game closing is', still && ev[ev.length - 1] === 'ended', JSON.stringify(ev)); }
 
-    // ---------- close(): the game asked, then forced; Steam, Epic's launcher and Blackstone never touched ----------
     { const W = fakeWorld(), g = gw.create(W.deps);
       W.list = LAUNCHER_PROCS.concat([{ pid: 20, name: 'EpicGamesLauncher.exe', exe: GAME + '\\EpicGamesLauncher.exe' }, { pid: 999, name: 'Blackstone.exe', exe: GAME + '\\Blackstone.exe' }, { pid: 500, name: 'Cobalt.exe', exe: GAME + '\\Cobalt.exe' }, { pid: 502, name: 'CobaltHelper.exe', exe: GAME + '\\tools\\CobaltHelper.exe' }]);
       const w = g.watch({ kind: 'steam', appid: '400000', dir: GAME }); const ev = []; w.on('ended', () => ev.push('ended'));
@@ -89,20 +78,17 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       W.dead.add(500); await W.advance(600);
       check('close(): the game gone, the watch ends', ev.join() === 'ended' && !g.polling(), JSON.stringify(ev)); }
 
-    // ---------- close() before the game showed up: nothing killed, the watch ends (cancelled) ----------
     { const W = fakeWorld(), g = gw.create(W.deps); W.list = LAUNCHER_PROCS.slice();
       const w = g.watch({ kind: 'epic', dir: 'D:\\Epic Games\\Ember' }); const ev = []; w.on('ended', i => ev.push(i)); await W.advance(2100);
       await g.close(8000); await flush(); await W.advance(10000);
       check('close() before the game showed up: nothing is killed, the watch ends as cancelled, nothing polls', !W.kills.length && ev.length === 1 && ev[0].cancelled === true && !g.polling() && W.timers.length === 0, JSON.stringify({ ev, kills: W.kills })); }
 
-    // ---------- Steam's word alone (no install folder known) ----------
     { const W = fakeWorld(), g = gw.create(W.deps); W.list = LAUNCHER_PROCS.slice();
       const w = g.watch({ kind: 'steam', appid: '400001' }); const ev = []; w.on('started', p => ev.push('started ' + p)); w.on('ended', () => ev.push('ended'));
       await W.advance(2100); const list0 = W.calls.list; W.appid = 400001; await W.advance(2000); const s = ev.slice();
       W.appid = 0; await W.advance(2000); const one = ev.slice(); await W.advance(2000);
       check('Steam without an install folder: started when Steam says so, ended after Steam says nothing runs twice, listings only for the launch-app scan', s.join() === 'started 0' && one.join() === 'started 0' && ev.join() === 'started 0,ended' && W.calls.list > list0, JSON.stringify({ ev, calls: W.calls })); }
 
-    // ---------- launch apps: detected during opening, closed when the game ends (never store launchers / pre-existing apps) ----------
     { const W = fakeWorld(), g = gw.create(W.deps);
       const dir = 'C:\\Games\\Assassins Creed Shadows';
       W.list = LAUNCHER_PROCS.concat([{ pid: 700, name: 'PreExisting.exe', exe: 'C:\\Apps\\PreExisting.exe', ppid: 4 }]);
@@ -117,18 +103,15 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       check('launch apps: any app newly opened during launch (trainer, store, emulator, helper) is detected and closed when the game ends; pre-existing apps are not',
         detected === '801,802,803,804,805' && ev.join() === 'ended' && killed === '801,802,803,804,805' && !W.kills.some(k => k[0] === 700), JSON.stringify({ detected, ev, kills: W.kills })); }
 
-    // ---------- a second watch replaces the first; stop() ends it quietly ----------
     { const W = fakeWorld(), g = gw.create(W.deps); const a = g.watch({ kind: 'epic', dir: 'D:\\A' }), ev = []; a.on('ended', () => ev.push('a')); a.on('timeout', () => ev.push('a timeout'));
       const b = g.watch({ kind: 'epic', dir: 'D:\\B' }); g.stop(); await W.advance(120000);
       check('one watch at a time: a new one replaces the old (no events from it); stop() ends it quietly', a.state === 'stopped' && b.state === 'stopped' && !ev.length && !g.polling() && W.timers.length === 0, JSON.stringify(ev)); }
 
-    // ---------- the parsers and folder tests ----------
     { const l = gw.parseList('12|steam.exe|C:\\Steam\\steam.exe\r\n500|Cobalt.exe|D:\\Games\\Cobalt\\Cobalt.exe\r\n4||\r\njunk\r\n');
       check('the process list is read (pid, name, program; an unreadable program is empty)', l.length === 3 && l[1].pid === 500 && l[1].exe === 'D:\\Games\\Cobalt\\Cobalt.exe' && l[2].exe === '', JSON.stringify(l));
       check('a program inside a folder (any case, not a folder with a longer name)', gw.under('D:\\Games\\Cobalt', 'd:\\games\\cobalt\\bin\\x.exe') && !gw.under('D:\\Games\\Cobalt', 'D:\\Games\\Cobalt Drift\\x.exe') && !gw.under('', 'D:\\x.exe'));
       check('launchers are known by name', ['steam.exe', 'EpicGamesLauncher.exe', 'upc.exe', 'EADesktop.exe', 'GalaxyClient.exe', 'XboxPcApp.exe'].every(gw.isLauncher) && !gw.isLauncher('Cobalt.exe')); }
 
-    // ---------- Steam: a game's install folder from appmanifest_<appid>.acf in any library ----------
     { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-gw-')), st = path.join(tmp, 'Steam'), lib2 = path.join(tmp, 'SteamLibrary');
       fs.mkdirSync(path.join(st, 'steamapps'), { recursive: true }); fs.mkdirSync(path.join(st, 'userdata'), { recursive: true });
       fs.mkdirSync(path.join(lib2, 'steamapps', 'common', 'Cobalt Drift'), { recursive: true });
@@ -138,7 +121,6 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       fs.rmSync(tmp, { recursive: true, force: true });
       check('Steam: a game\'s install folder found in another library (libraryfolders.vdf + its appmanifest); none for an unknown game', d === path.join(lib2, 'steamapps', 'common', 'Cobalt Drift') && none === '' && badId === '', JSON.stringify({ d, none })); }
 
-    // ---------- Seamless play's pieces in main/seamless.js ----------
     { const on = seamless.shelfActionsFor({ seamless: true }, 'win32'), off = seamless.shelfActionsFor({ seamless: false }, 'win32'), lin = seamless.shelfActionsFor({}, 'linux'), dflt = seamless.shelfActionsFor({}, 'win32');
       check('Home menu on the shelf: Go to desktop before Power with Seamless play on (the default); not when it\'s off, nor on Linux',
         on.join() === 'shelfhome,museum,settings,desktop,power' && dflt.join() === on.join() && off.join() === 'shelfhome,museum,settings,power' && lin.join() === off.join(), JSON.stringify({ on, off, lin }));
@@ -149,7 +131,6 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       check('settings: Seamless play on by default, screen mode unset, a bad saved value falls back; a good one is kept',
         n0.seamless === true && n0.screenMode === '' && n0.windowBounds === null && n.seamless === true && n.screenMode === '' && n.windowBounds === null && n2.seamless === false && n2.screenMode === 'window' && n2.windowBounds && n2.windowBounds.x === -5 && n2.windowBounds.width === 1280, JSON.stringify({ n, n2: { s: n2.seamless, m: n2.screenMode, b: n2.windowBounds } })); }
 
-    // ---------- launcher.adopt: a watched game counts as running; Quit goes to the watcher ----------
     { const Module = require('module'), load = Module._load;
       Module._load = function (req, ...a) { if (req === 'electron') return { shell: { openExternal: async () => {} } }; return load.call(this, req, ...a); };
       let launcher; try { launcher = require(path.join(root, 'main', 'launcher.js')); } finally { Module._load = load; }

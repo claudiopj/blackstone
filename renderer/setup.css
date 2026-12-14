@@ -1,4 +1,3 @@
-/* Setup wizard, Settings, empty state and app-only additions */
 :root{--ok:#5fe0a0;--warn:#ffcf6b;--bad:#ff8a8a;--field:rgba(255,255,255,.06)}
 body{margin:0;font-family:var(--ui)}
 .hud-buttons{display:flex;gap:6px}
@@ -29,7 +28,7 @@ body{margin:0;font-family:var(--ui)}
 .field>.lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);display:flex;gap:10px;align-items:center}
 .hint-text{font-size:12px;color:var(--ink-dim);line-height:1.5}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-/* settings pages: one card per control */
+
 .su-group{margin:18px 12px 6px;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-dim)}
 .card{margin-top:16px;padding:16px 18px 18px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
 .seg{display:inline-flex;align-self:flex-start;width:max-content;max-width:100%;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
@@ -81,12 +80,9 @@ details.adv summary{cursor:pointer;font-size:13px;color:var(--ink-dim)}
 .f-left .spine-img,.f-right .spine-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none}
 .f-right .spine-img{transform:scaleX(-1)}
 .info{top:calc(42% + var(--bh)/2 + 8vh)}
-/* Selected box: rim light drawn inside the face (outer shadows get clipped on big 3D boxes); glow comes from the halo behind it */
+
 .slot.sel .f-back{box-shadow:inset 0 0 calc(22px*var(--os,1)) calc(-4px*var(--os,1)) var(--glow)!important}
-/* no hard white rim line (the 3D case in Inspect has none, so it popped on and off): the lift, halo and soft inner
-   glow show the selection. The glow fades away as Inspect picks the case up and back once it's set down again.
-   (test.8) The front's glow is its own layer (.rim, under the art like the inset shadow was) and fades by opacity: a
-   box-shadow transition repainted the whole front every frame as the case landed, and the landing looked chunky */
+
 .slot.sel .f-front{box-shadow:none!important}
 .f-front>.rim{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 calc(22px*var(--os,1)) calc(-4px*var(--os,1)) var(--glow);opacity:0}
 .slot.sel .f-front>.rim{opacity:1}
@@ -95,14 +91,13 @@ details.adv summary{cursor:pointer;font-size:13px;color:var(--ink-dim)}
 .slot.sel.lift .f-back{box-shadow:inset 0 0 0 0 transparent!important}
 .sel-halo{width:calc(var(--bw)*2.6);height:calc(var(--bh)*1.9)}
 
-/* ---- smoothness: no live blur filters, fewer layers, only transform/opacity animate ---- */
-.bg-layer img{filter:none!important;opacity:.16;image-rendering:auto} /* the tiny cover swatch, upscaled: a soft accent over the system-coloured wash */
+.bg-layer img{filter:none!important;opacity:.16;image-rendering:auto}
 .sel-halo{filter:none!important;will-change:opacity,transform}
 .hints{backdrop-filter:none!important;background:rgba(10,12,22,.78)!important}
-/* the top bar is see-through and takes the colour of the glow behind the shelf (no blur: that costs every frame) */
+
 .tabs{backdrop-filter:none!important;background:color-mix(in srgb,var(--sel-glow,rgba(120,140,255,.45)) 30%,rgba(8,10,20,.4))!important;
   border-color:color-mix(in srgb,var(--sel-glow,rgba(120,140,255,.45)) 45%,rgba(255,255,255,.1))!important;transition:background-color .6s,border-color .6s}
-.tabs.glow-snap{transition:none!important} /* a one-degree step along the shelf: no fade (app.js landSel) */
+.tabs.glow-snap{transition:none!important}
 .details,.settings{backdrop-filter:none!important;background:rgba(9,11,19,.96)!important}
 .slot.far{visibility:hidden}
 .slot:not(.sel) .f-back{visibility:hidden}
@@ -110,7 +105,6 @@ details.adv summary{cursor:pointer;font-size:13px;color:var(--ink-dim)}
 .box{will-change:transform}
 .info{will-change:transform,opacity}
 
-/* ---- depth: floor reflections, shaded spines and edges ---- */
 body.fx .slot.sel .f-front{-webkit-box-reflect:below 3px linear-gradient(transparent 58%,rgba(255,255,255,.3))}
 .f-left::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(255,255,255,.06) 45%,rgba(0,0,0,.25))}
 .f-right.spine2{background:var(--case)!important;display:flex;flex-direction:column;align-items:center;overflow:hidden}
@@ -119,28 +113,23 @@ body.fx .slot.sel .f-front{-webkit-box-reflect:below 3px linear-gradient(transpa
 .slot.sel .f-left::after{background:linear-gradient(90deg,rgba(0,0,0,.15),rgba(255,255,255,.14) 45%,rgba(0,0,0,.2))}
 .floor{background:radial-gradient(ellipse 18% 26% at 50% 16%,var(--sel-glow),transparent 75%),radial-gradient(ellipse 55% 34% at 50% 26%,rgba(0,0,0,.55),transparent 72%)!important}
 
-/* long lists scroll inside the panel instead of pushing the footer off-screen */
 .su-card{grid-template-rows:minmax(0,1fr)}
 .su-main,.su-nav{min-height:0}
 .su-body{overscroll-behavior:contain}
 
-/* performance: cheap floor reflection for every box (a flipped, faded gradient) instead of live reflections */
 .slot .box::after{content:"";position:absolute;left:0;right:0;top:100%;height:38%;margin-top:3px;transform:translateZ(calc(var(--bd)/2));
   background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 80%);pointer-events:none}
 body:not(.fx) .sel-halo{animation:none}
 .bg-layer{will-change:opacity}
 
-/* (side cases are darkened by .dim in style.css: a fading film, never a filter on the cover) */
 .d-how{margin-top:16px;font-size:12px;color:var(--ink-dim);line-height:1.5}
 .d-desc{max-height:34vh;overflow:auto;padding-right:6px}
 
-/* hold Start + Back on the shelf to quit */
 .quit-hold{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:60;width:min(360px,80vw);height:34px;border-radius:999px;border:1px solid var(--line);background:rgba(10,12,22,.9);overflow:hidden;opacity:0;pointer-events:none;transition:opacity .15s;display:grid;place-items:center;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .quit-hold.on{opacity:1}
 .quit-hold .isp-hold-bar{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff8a8a;opacity:.5}
 .quit-hold span{position:relative}
 
-/* ---- details panel: hero, chips, fact tiles ---- */
 .details{padding-left:0!important;padding-right:0!important;padding-top:0!important;display:flex;flex-direction:column}
 .d-hero{position:relative;padding:max(34px,env(safe-area-inset-top,0px)) 28px 22px;overflow:hidden;border-bottom:1px solid var(--line)}
 .d-hero-bg{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(28px) saturate(1.4) brightness(.55);opacity:.9;transform:scale(1.1)}
@@ -157,7 +146,7 @@ body:not(.fx) .sel-halo{animation:none}
 .d-body{padding:20px 28px 10px;flex:1}
 .d-desc{margin-top:0;font-size:14px;line-height:1.65;color:rgba(243,245,251,.86);max-height:none;overflow:visible;padding-right:0}
 .d-desc.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-/* screenshots: a strip of thumbs; the chosen one shows large in the hero */
+
 .d-shots{display:flex;gap:8px;padding:12px 28px 0;overflow-x:auto;scrollbar-width:none}
 .d-shots::-webkit-scrollbar{display:none}
 .d-shots[hidden]{display:none}
@@ -184,7 +173,6 @@ body:not(.fx) .sel-halo{animation:none}
 .details .d-actions{position:sticky;bottom:0;margin:0;padding:16px 28px 22px;background:linear-gradient(180deg,rgba(9,11,19,0),rgba(9,11,19,.96) 30%);border-top:0}
 .details .d-actions .btn{flex:1 1 auto;justify-content:center}
 
-/* ---- RetroAchievements ---- */
 .ra-pts{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em;color:var(--ink-dim);margin-top:6px}
 .ra-pts img{width:22px;height:22px;border-radius:50%}
 .ra-pts b{color:#ffd98a;font-weight:600}
@@ -203,16 +191,15 @@ body:not(.fx) .sel-halo{animation:none}
 .ach-bar{margin-top:10px;height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;max-width:520px}
 .ach-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd98a,#ffb347);transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .ach-sub{margin-top:8px;font-size:12px;color:var(--ink-dim);letter-spacing:.04em}
-/* (beta.12) a wall of badges with a card beside it for the one you're on; each badge's rim is its rarity
-   (--rim: common grey, uncommon teal, rare violet, ultra rare gold). Only transform and opacity move */
-.achv{--rim:rgba(255,255,255,.22);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))} /* (room for the hint bar, which floats over the bottom) */
+
+.achv{--rim:rgba(255,255,255,.22);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .ach-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,30vw,430px);grid-template-rows:minmax(0,1fr);gap:clamp(14px,2vw,28px);min-height:0;overflow:hidden}
-/* badges are 64 px pictures: the tiles stay near that (bigger only blurred them) */
+
 .achv{--tile:clamp(58px,4.4vw,80px)}
 .ach-list{overflow-y:auto;padding:8px 12px 16px 12px;display:grid;grid-template-columns:repeat(auto-fill,var(--tile));justify-content:start;gap:clamp(8px,.8vw,12px);align-content:start;scroll-behavior:smooth;min-height:0}
 .ach{position:relative;width:var(--tile);aspect-ratio:1;border-radius:12px;padding:5px;box-sizing:border-box;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:pointer;scroll-margin:18px;flex:none;transition:transform .16s cubic-bezier(.2,.9,.25,1)}
 .ach img{display:block;width:100%;height:100%;border-radius:8px;object-fit:cover;background:#0b0d14}
-/* the rim only where it says something: rare (violet) and ultra rare (gold); the card names every tier */
+
 .ach-card[data-tier=common]{--rim:rgba(190,192,200,.75)}.ach-card[data-tier=uncommon]{--rim:#4fc6a0}
 .ach[data-tier=rare],.ach-card[data-tier=rare]{--rim:#a99cff}
 .ach[data-tier=ultra],.ach-card[data-tier=ultra]{--rim:#f2b84b}
@@ -224,12 +211,12 @@ body:not(.fx) .sel-halo{animation:none}
 .ach.miss::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#f0997b;box-shadow:0 0 0 2px rgba(5,6,12,.9);z-index:1}
 .ach.sel{transform:translateY(-3px) scale(1.08);z-index:2;outline:2px solid #ffd98a;outline-offset:3px}
 .ach.sel.locked img{filter:grayscale(.5) brightness(.85)}
-/* the sections' headers */
+
 .ach-sec{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)}
 .ach-sec.top{margin-top:4px}
 .ach-sec em{font-style:normal;font-weight:500;letter-spacing:.04em;color:rgba(243,245,251,.4)}
 .ach-sec::after{content:"";flex:1;height:1px;background:var(--line)}
-/* the trophy shelf: what you've unlocked, lit, on a plank (newest first; scrolls sideways when it's long) */
+
 .ach-shelf{grid-column:1/-1;position:relative;padding:0 0 12px;background:radial-gradient(70% 90% at 30% 100%,rgba(255,217,138,.10),transparent 70%)}
 .ach-shelf::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:8px;border-radius:3px;background:linear-gradient(#4a4336,#2a2620);box-shadow:0 6px 14px rgba(0,0,0,.45)}
 .ach-shelf-row{display:flex;gap:clamp(8px,.8vw,12px);overflow-x:auto;overflow-y:visible;padding:14px 10px 6px;scrollbar-width:none;scroll-behavior:smooth}
@@ -238,7 +225,7 @@ body:not(.fx) .sel-halo{animation:none}
 .ach-shelf .ach[data-tier=rare],.ach-shelf .ach[data-tier=ultra]{box-shadow:inset 0 0 0 2px var(--rim),0 8px 18px -8px var(--rim)}
 .ach-shelf-empty{display:flex;align-items:center;gap:14px;color:var(--ink-dim);font-size:14px;padding:0 2px}
 .ach-shelf-empty i{width:var(--tile);aspect-ratio:1;border-radius:12px;border:2px dashed rgba(255,217,138,.35);background:rgba(255,217,138,.05);flex:none}
-/* the card */
+
 .ach-card{align-self:start;margin-top:16px;padding:clamp(16px,1.6vw,24px);border-radius:18px;background:#141722;box-shadow:0 0 0 1px rgba(255,255,255,.06);display:grid;gap:10px;min-width:0;max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
 .ach-card[hidden]{display:none}
 .ach-card-top{display:flex;align-items:flex-end;gap:14px}
@@ -258,7 +245,7 @@ body:not(.fx) .sel-halo{animation:none}
 .ach-rare{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
 .ach-rare i{display:block;height:100%;background:var(--rim);transform-origin:left;transform:scaleX(0);transition:transform .3s ease}
 .ach-when{font-size:12px;color:var(--ink-dim)}.ach-when:empty{display:none}
-/* All / Unlocked / Locked: Settings' tabs (text, the one you're on lit), not pills */
+
 .ach-tabs{display:flex;gap:6px;padding:14px 0 2px;align-items:center}
 .ach-tab{padding:8px 14px;border-radius:12px;border:0;background:none;color:var(--ink-dim);font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:background .14s,color .14s}
 .ach-tab em{font-style:normal;color:rgba(243,245,251,.4);margin-left:2px}
@@ -266,9 +253,9 @@ body:not(.fx) .sel-halo{animation:none}
 .ach-tab.on{color:var(--ink);background:rgba(255,255,255,.07)}.ach-tab.on em{color:#ffd98a}
 .ach-empty{grid-column:1/-1;padding:40px 0;text-align:center;color:var(--ink-dim);font-size:15px}
 .d-ach[data-state=err] .ring,.d-ach[data-state=none] .ring{opacity:.5}
-/* a narrow upright screen (a phone): the card goes under the wall */
+
 @media (max-aspect-ratio:4/5){.achv{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))}.ach-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.ach-card{margin-top:0;max-height:42vh}.ach-big{width:72px}}
-/* a short screen (the Thor's 480, a small window): a slimmer header, so the wall has the room */
+
 @media (max-height:620px){.achv{padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}.ach-head{padding-bottom:10px;gap:14px}.ach-head img{width:48px;height:48px}.ach-title{font-size:20px}.ach-bar{margin-top:6px}.ach-sub{margin-top:5px}
   .ach-tabs{padding-top:8px}.ach-tab{padding:6px 12px;font-size:14px}.ach-list{padding-top:10px;padding-bottom:10px}.ach-card{margin-top:10px;gap:7px;padding:14px}.ach-big{width:64px}.ach-hints{margin-top:6px}}
 body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
@@ -282,11 +269,10 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 @keyframes unlockIn{to{transform:none}}
 @keyframes unlockOut{to{transform:translateX(120%);opacity:0}}
 
-
 .man-recent{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:260px;overflow-y:auto}
 .man-recent-row{font-size:13px;color:var(--muted,#aab);line-height:1.4}
 .man-recent-row b{color:var(--text,#fff);font-weight:600}
-/* Settings → Box art */
+
 .art-box{margin-top:14px}
 .art-table{display:flex;flex-direction:column;gap:6px;margin:6px 0 14px}
 .art-row{display:grid;grid-template-columns:minmax(120px,1.3fr) repeat(4,minmax(78px,1fr)) 70px;gap:6px;align-items:stretch}
@@ -324,7 +310,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .art-miss{margin-top:6px;font-size:13px;color:rgba(255,255,255,.6)}
 .art-miss summary{cursor:pointer;color:#f2c46b}
 .art-box > .row{margin-top:14px}
-/* Settings → Magazines & guides: Internet Archive search */
+
 .ia-box{display:flex;flex-direction:column;gap:10px}
 .ia-row{gap:8px}
 .ia-input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit;font-size:14px}
@@ -338,13 +324,13 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .ia-meta{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .ia-title{font-weight:600;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ia-sub{font-size:12px;color:var(--ink-dim)}
-/* (beta.11) a big download says so on its card; a very big one in stronger amber, and its Download asks once more */
+
 .ia-warn{font-size:12px;line-height:1.35;color:#f3c86b;padding:3px 8px;border-radius:7px;background:rgba(243,200,107,.1);box-shadow:inset 0 0 0 1px rgba(243,200,107,.22);align-self:flex-start}
 .ia-warn.huge{color:#ffb066;background:rgba(255,150,70,.12);box-shadow:inset 0 0 0 1px rgba(255,150,70,.3)}
 .ia-act .btn.small.warn{background:rgba(255,170,80,.2);box-shadow:inset 0 0 0 1px rgba(255,170,80,.55);color:#ffd9a8}
 .ia-act{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ia-act .art-bar{flex-basis:100%;margin:2px 0}
-/* the finder's on-screen keyboard (museum, controller): plain buttons the panel's D-pad navigation reaches */
+
 .ia-osk{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
 .ia-krow{display:flex;gap:6px;justify-content:center}
 .ia-key{flex:1 1 0;min-width:0;min-height:40px;padding:6px 0;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;text-transform:none}
@@ -356,7 +342,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .ia-jobs{color:var(--ink)}
 .ia-state{font-size:12px;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .btn.ghost{background:transparent;border:1px solid var(--line)}
-/* ---- sidebar: search, groups with icons, sub-pages (Discord-like) ---- */
+
 .su-nav{gap:1px}
 .su-group{margin:16px 12px 6px;font-size:11px;letter-spacing:.08em;font-weight:700}
 .su-step{gap:10px;padding:8px 10px;transition:background .15s,color .15s}
@@ -368,7 +354,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .su-count{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink-dim);padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.07)}
 .su-back{margin-bottom:10px;padding:4px 0;font-size:13px;color:var(--ink-dim);background:none;border:0;cursor:pointer}
 .su-back:hover,.su-back:focus-visible{color:var(--ink)}
-/* the Consoles page */
+
 .con-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:16px}
 .con-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 14px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);color:var(--ink);text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
 .con-card:hover,.con-card:focus-visible{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3);outline:none}
@@ -376,7 +362,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .con-emu{font-size:12px;color:var(--ink-dim)}
 .con-st{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-dim);margin-top:6px}
 .con-card.off{opacity:.6}
-/* the Windows first run (1.75): pick your consoles, finish setting up, box art */
+
 .wz2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:18px}
 .wz2-grid.small{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
 .wz2-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:14px 44px 12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);text-align:left;cursor:pointer;opacity:.72;transition:background .15s,border-color .15s,opacity .15s}
@@ -409,7 +395,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .wz2-look:not([disabled]):hover,.wz2-look:focus-visible{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.35);outline:none}
 .wz2-look[disabled]{cursor:default}
 .wz2-tag{position:absolute;top:12px;right:12px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(95,224,160,.16);color:var(--ok)}
-/* a small drawing of each look: a game case */
+
 .wz2-art{position:relative;width:54px;height:76px;margin-bottom:6px;border-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
 .wz2-art.original{background:linear-gradient(#e60012 0 14%,transparent 14%),radial-gradient(circle at 60% 62%,#ffd25e 0 18%,transparent 19%),linear-gradient(160deg,#3a7bd5,#2b3f8f)}
 .wz2-art.region{background:linear-gradient(#e60012 0 14%,transparent 14%),radial-gradient(circle at 50% 60%,transparent 0 30%,rgba(255,255,255,.85) 31% 34%,transparent 35%),linear-gradient(160deg,#2d9b6f,#1b5a49)}
@@ -420,7 +406,7 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .wz2-ok{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ok);color:#0b1a12;font-size:13px;font-weight:800}
 .wz2-artdone{margin-top:14px;padding:14px 18px}
 @media (max-width:760px){.wz2-looks{grid-template-columns:1fr}}
-/* Get box art / Get manuals: the same cards, a count with Select all / None, and the part chips */
+
 .wz2-bar{display:flex;align-items:center;gap:8px;margin-top:4px}
 .wz2-bart{margin-right:auto;font-size:13px;color:var(--ink-dim);font-variant-numeric:tabular-nums}
 .art-box .wz2-grid{margin-top:12px}
@@ -435,20 +421,20 @@ body.reduce-motion .ach,body.reduce-motion .ach-rare i{transition:none}
 .art-box>.card.grp{margin-top:16px}
 .art-box>details.adv{margin-top:12px}
 .art-box details.adv .art-table{margin-top:10px}
-/* the progress and results screens, in the same cards */
+
 .art-prog{padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.03);margin-bottom:10px}
 .art-prog-top b{font-size:15px}
 .art-fill{background:linear-gradient(90deg,#4fc98c,#5fe0a0)}
 .art-res{padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03);margin-bottom:10px}
 .art-finish{border-radius:16px}
 body.pad-input #setup button:focus,body.pad-input #setup input:focus,body.pad-input #setup select:focus,body.pad-input #setup summary:focus{outline:2px solid #fff;outline-offset:2px}
-/* Details: a solid footer for the buttons (the page scrolls under it, never through it), Play on its own row */
+
 .details .d-actions{background:rgba(10,12,20,.97);border-top:1px solid var(--line);box-shadow:0 -12px 24px rgba(0,0,0,.35);display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .details .d-actions .btn{width:100%}
 .details .d-actions #dPlay{grid-column:1/-1}
 .details .d-actions [hidden]{display:none}
 .d-body{padding-bottom:28px}
-/* "Your copy": which pictures and the manual are on file */
+
 .d-art{margin-top:20px}
 .d-art-h{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px}
 .d-art-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -464,7 +450,7 @@ body.pad-input #setup button:focus,body.pad-input #setup input:focus,body.pad-in
 body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3px;border-radius:8px}
 .man-recent-box summary{cursor:pointer}
 .man-recent-box .man-recent{max-height:none;overflow:visible}
-/* ===== settings pages, rebuilt as grouped rows ===== */
+
 .su-body{padding-bottom:40px}
 .su-kicker{font-size:11px;letter-spacing:.12em}
 .su-title{font-size:26px;letter-spacing:-.01em}
@@ -492,7 +478,7 @@ body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3
 .seg-btn{font-size:12.5px;padding:7px 13px;border-radius:7px}
 .field{margin-top:22px}
 .field>.lbl{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink);margin:0 4px 8px}
-/* rows, round 2 */
+
 .grp-help{all:unset;cursor:pointer;color:#8fb4ff;font-size:12px;font-weight:500;white-space:nowrap}
 .grp-help:hover,.grp-help:focus-visible{text-decoration:underline;color:#b9d0ff}
 .switch input{flex:none}
@@ -509,7 +495,7 @@ body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3
 .grp-row.stack .grp-l{flex:none}
 .grp-item+.grp-row,.grp-row+.grp-row{border-top:1px solid rgba(255,255,255,.06)}
 .grp-row:not(.stack) .grp-r .seg{margin-left:auto}
-/* fields inside grouped rows */
+
 .grp-item>.field{margin:0}
 .grp-item>.field>.lbl{margin:0 0 8px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px}
 .grp-item>.field .hint-text{margin-top:8px}
@@ -528,14 +514,12 @@ body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3
 .art-box>.card.grp:first-child{margin-top:0}
 .start-bar .art-summary{margin:0;padding:0}
 .field>.lbl{margin-bottom:0}.grp-item>.field>.lbl{margin:0}
-/* the right-hand spine reads the right way round (it was mirrored) */
+
 .f-right .spine-img{transform:none}
-/* spine art fills the spine exactly (it was cropped top and bottom when the spine's shape was a hair wider than the art) */
+
 .f-left .spine-img,.f-right .spine-img{object-fit:fill}
 .su-links{gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.su-links .hint-text{margin:0}
 
-/* ---- Details, roomier (1.62): a little wider on big screens, more air between sections, and a compact button block
-   (Play across the top, the rest in three columns) so the game's info gets the height, not the buttons ---- */
 @media (min-width:1400px){.details{width:min(520px,34vw)}}
 .details .d-hero{padding-left:32px;padding-right:32px;padding-bottom:24px}
 .details .d-cover{width:108px}
@@ -550,12 +534,10 @@ body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3
 .details .d-actions .btn{padding:9px 10px;font-size:12px;min-height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .details .d-actions #dPlay{grid-column:1/-1;min-height:46px;font-size:14px}
 @media (min-width:1400px){#app.details-open .hints{left:calc(50% - min(272px,17vw));max-width:calc(100% - min(520px,34vw) - 32px)}}
-.details .d-actions #dGameEmu.own{border-color:rgba(255,197,77,.45);color:#ffe2a8} /* this game has its own emulator build */
+.details .d-actions #dGameEmu.own{border-color:rgba(255,197,77,.45);color:#ffe2a8}
 
 body.reduce-motion .ach-list{scroll-behavior:auto}
-/* Android wizard's Consoles page (setup.js consolesHub): big touch-sized cards for the consoles this device can play,
-   the rest folded under "More consoles" in a tighter grid. Sized for the Thor's 6" screen: three big cards per row,
-   four small ones, no endless list. */
+
 .con-grid.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
 .con-grid.hub.small{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
 .con-card.big{min-height:104px;padding:18px 18px 14px;border-radius:16px;justify-content:center}
@@ -572,9 +554,6 @@ body.reduce-motion .ach-list{scroll-behavior:auto}
 .con-more[aria-expanded="true"] .con-more-ch{transform:translateY(2px) rotate(-135deg)}
 .con-sub{margin-top:18px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim)}
 
-/* ---------- Windows (1.75): the setup panel in Settings' own look ----------
-   The same surface, palette, sidebar marker, focus glow and switches as Settings (settings.css #bss), so the first run,
-   the classic pages and Settings read as one app. Android keeps its own console-OS look (android.css). */
 html:not(.platform-android) .setup{--acc:#6b8cff;--acc2:#a9bfff;--ok:#45d483;--warn:#ffb547;--bad:#ff6b6b;--tint:#6a5cff;--line:rgba(255,255,255,.07);--ink:#f3f5fb;--ink-dim:#a4abbf;
   --hl:linear-gradient(90deg,color-mix(in srgb,var(--acc) 30%,transparent),color-mix(in srgb,var(--acc) 13%,transparent));
   --ring:inset 0 0 0 2px color-mix(in srgb,var(--acc2) 85%,transparent),0 10px 34px -10px color-mix(in srgb,var(--acc) 70%,transparent);
@@ -591,19 +570,19 @@ html:not(.platform-android) .su-step .dot.warn{background:var(--warn);box-shadow
 html:not(.platform-android) .su-kicker{font-weight:700;letter-spacing:.22em;color:#7c8399}
 html:not(.platform-android) .su-title{font-weight:700;font-size:32px;letter-spacing:-.015em;color:#fff}
 html:not(.platform-android) .su-lead{color:var(--ink-dim);font-size:14.5px}
-/* the focus: Settings' highlight (a soft accent fill, a bright ring and a glow) instead of a plain white outline */
+
 html:not(.platform-android) .setup button:focus-visible,html:not(.platform-android) .setup summary:focus-visible,
 html:not(.platform-android) body.pad-input #setup button:focus,html:not(.platform-android) body.pad-input #setup summary:focus,html:not(.platform-android) body.pad-input #setup input:focus{outline:none;box-shadow:var(--ring)}
 html:not(.platform-android) .su-step:focus-visible,html:not(.platform-android) body.pad-input #setup .su-step:focus{background:var(--hl);color:#fff}
-/* switches: Settings' pill */
+
 html:not(.platform-android) .setup .switch input{width:48px;height:28px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
 html:not(.platform-android) .setup .switch input::after{top:3px;left:3px;width:22px;height:22px;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .34s cubic-bezier(.34,1.56,.64,1)}
 html:not(.platform-android) .setup .switch input:checked{background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 70%,#9fd0ff))}
 html:not(.platform-android) .setup .switch input:checked::after{transform:translateX(20px)}
-/* rows and cards: Settings' grouped rows */
+
 html:not(.platform-android) .setup .grp-box{background:rgba(255,255,255,.03);border-color:var(--line);border-radius:16px}
 html:not(.platform-android) .setup .grp-row{min-height:64px;padding:14px 18px}
-/* ticked cards, chips and looks: the accent (green stays for "found / ready" words only) */
+
 html:not(.platform-android) .wz2-card,html:not(.platform-android) .wz2-look,html:not(.platform-android) .wz2-fix,html:not(.platform-android) .wz2-chip{border-color:var(--line);background:rgba(255,255,255,.03)}
 html:not(.platform-android) .wz2-card.on,html:not(.platform-android) .wz2-look.on,html:not(.platform-android) .wz2-chip.on{background:var(--hl);border-color:color-mix(in srgb,var(--acc2) 55%,transparent)}
 html:not(.platform-android) .wz2-card.on:hover,html:not(.platform-android) .wz2-card.on:focus-visible{background:var(--hl);border-color:var(--acc2)}
@@ -618,10 +597,6 @@ html:not(.platform-android) .con-more{border-color:var(--line);background:rgba(2
 .wz2-card.ready{cursor:default;opacity:1}
 .wz2-card.ready:hover{border-color:inherit}
 
-/* ---- Details (beta.7): the same family as Settings. Big type read from the couch, section labels, a clean list of
-   facts with hairlines (no boxes), the gliding blue highlight on the focused button, Close as a corner button, and a
-   panel wide enough to breathe. Sizes scale with the screen (clamp), so the Thor's 853-wide screen still fits; the
-   phone layout (under 761 px) keeps its own bottom sheet. ---- */
 @media (min-width:761px){
   :root{--dw:clamp(440px,38vw,740px)}
   .details{width:var(--dw)!important;background:linear-gradient(180deg,rgba(15,17,30,.97),rgba(9,11,19,.985))!important;
@@ -631,7 +606,7 @@ html:not(.platform-android) .con-more{border-color:var(--line);background:rgba(2
   #app.details-open .info{transform:translateX(calc(var(--dw) * -.5))}
   #app.details-open .hints{left:calc(50% - var(--dw) / 2)!important;max-width:calc(100% - var(--dw) - 32px)!important}
   .hud-top .tabs{transition:transform .55s cubic-bezier(.22,.9,.25,1)}
-  #app.details-open .hud-top .tabs{opacity:0;pointer-events:none} /* (narrower screens: no room beside the console's name, so they step out) */
+  #app.details-open .hud-top .tabs{opacity:0;pointer-events:none}
   .hud-top .tabs{transition:transform .55s cubic-bezier(.22,.9,.25,1),opacity .3s}
   .details .d-hero{min-height:clamp(210px,30vh,340px);padding:clamp(28px,3.6vh,46px) clamp(24px,2.4vw,44px) clamp(20px,2.6vh,30px)}
   .details .d-hero-row{gap:clamp(16px,1.6vw,28px)}
@@ -661,21 +636,20 @@ html:not(.platform-android) .con-more{border-color:var(--line);background:rgba(2
   .details .d-art-sum{font-size:clamp(11px,.74vw,14px)}
   .details .d-adv summary{font-size:clamp(10px,.68vw,13px)}
   .details .d-ach{border-radius:16px;padding:clamp(12px,1.6vh,18px) clamp(14px,1.2vw,20px)}
-  /* buttons: Play across the top, the rest three to a row (a short last row shares its width), so the game's info keeps
-     the height */
+
   .details .d-actions{display:flex!important;flex-wrap:wrap;gap:8px;padding:clamp(12px,1.8vh,20px) clamp(24px,2.4vw,44px) clamp(16px,2.4vh,26px)}
   .details .d-actions .btn{flex:1 1 calc(33.333% - 8px);min-height:clamp(36px,4.1vh,48px);font-size:clamp(12px,.8vw,15px);border-radius:12px;padding:6px 10px}
   .details .d-actions #dPlay{flex-basis:100%;min-height:clamp(46px,5.4vh,62px);font-size:clamp(15px,1.05vw,20px);font-weight:700;border-radius:14px}
   .details .d-actions [hidden]{display:none!important}
-  /* the controller's focus: Settings' highlight (a soft accent wash, a light ring, a glow) */
+
   body.pad-input .details .pad-focus:not(#dPlay){background:linear-gradient(90deg,color-mix(in srgb,var(--dacc) 32%,transparent),color-mix(in srgb,var(--dacc) 14%,transparent))!important;color:#fff!important}
   body.pad-input .details .pad-focus{outline:none!important;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--dacc2) 90%,transparent),0 10px 34px -10px color-mix(in srgb,var(--dacc) 80%,transparent),0 0 0 1px rgba(0,0,0,.25)!important;transform:none}
 }
-@media (min-width:1600px){#app.details-open .hud-top .tabs{opacity:1;pointer-events:auto;transform:translateX(calc(var(--dw) * -.5))}} /* (wide screens: the console tabs move over with the shelf, clear of the console's name) */
+@media (min-width:1600px){#app.details-open .hud-top .tabs{opacity:1;pointer-events:auto;transform:translateX(calc(var(--dw) * -.5))}}
 @media (min-width:761px){
-  .details .d-actions{background:rgba(11,13,22,.985)!important;border-top:1px solid rgba(255,255,255,.07)!important;box-shadow:0 -14px 28px rgba(0,0,0,.4)!important} /* (solid: the page scrolls under it, never shows through) */
+  .details .d-actions{background:rgba(11,13,22,.985)!important;border-top:1px solid rgba(255,255,255,.07)!important;box-shadow:0 -14px 28px rgba(0,0,0,.4)!important}
 }
-/* short screens (the Thor's 480, small laptops): a compact header and a lower button block, so the game's info still shows */
+
 @media (min-width:761px) and (max-height:600px){
   .details .d-hero{min-height:0;padding-top:clamp(16px,3.4vh,24px);padding-bottom:14px}
   .details .d-cover{width:clamp(72px,8vw,96px)}
@@ -689,19 +663,16 @@ html:not(.platform-android) .con-more{border-color:var(--line);background:rgba(2
   .details .d-actions #dPlay{min-height:40px;font-size:15px}
 }
 
-/* (beta.7) the first run's folded More consoles: maker headings over compact tick chips */
 .wz2-chips.wz2-more{gap:8px;margin-top:10px}
 .wz2-chips.wz2-more .wz2-chip{padding:8px 14px 8px 10px;font-size:14px}
 .wz2-more-note{margin:14px 0 0;font-size:13px;color:var(--ink-dim)}
-/* (beta.7) the first run's Set up my emulators for me */
+
 .wz2-rec{margin-left:auto;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent)}
 .wz2-auto .hint-text{margin:6px 0 10px}
 .wz2-emudone{margin-top:14px}
 .wz2-emudone{padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
 .wz2-emudone .wz2-pt{font-weight:500;font-size:13px;color:var(--ink-dim)}
 
-/* (beta.7) video previews: Details' 16:9 box opens under the title only once there's a picture; the shelf's own sits behind
-   the cases. Open / close is the box's row growing (grid 0fr → 1fr), the picture fades in on top of this game's art. */
 .d-media{display:grid;grid-template-rows:0fr;padding:0 28px;opacity:0;transition:grid-template-rows .38s cubic-bezier(.22,.9,.25,1),padding .38s cubic-bezier(.22,.9,.25,1),opacity .3s ease;flex-shrink:0}
 .d-media.on{grid-template-rows:1fr;padding-top:18px;opacity:1}
 .details .d-media{padding-left:32px;padding-right:32px}
@@ -715,9 +686,6 @@ html:not(.platform-android) .con-more{border-color:var(--line);background:rgba(2
 .d-media.ready:not(.yt) .d-media-tag{opacity:.85}
 html.reduce-motion .d-media,html.reduce-motion .d-media video{transition:none}
 
-/* ---- (beta.7) Details redone like the big launchers' game pages: logo, a stats strip, one Play button and three small
-   ones (Manual, Inspect, More; the rest in the More menu), tabs (Overview, Media, Your copy, Info; LB / RB or Q / E), and
-   the game's fan art or preview video filling the background behind the case. ---- */
 .details .d-hero{flex-direction:column;align-items:stretch;justify-content:flex-end}
 .d-head.has-logo .d-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .d-logo-wrap{position:relative;display:table;margin:0 auto}
@@ -757,7 +725,7 @@ html.reduce-motion .d-media,html.reduce-motion .d-media video{transition:none}
 .d-shot{border:0;padding:0;background:none;cursor:pointer;font:inherit}
 .d-none{color:var(--ink-dim);font-size:clamp(13px,.85vw,16px)}
 .d-none[hidden]{display:none}
-/* the backdrop behind the case: fan art first (the video's poster), the preview once it plays; faded out toward the panel */
+
 #app.details-open .pv-back{-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 30%,transparent calc(100% - var(--dw,460px)));mask-image:linear-gradient(90deg,#000 0%,#000 30%,transparent calc(100% - var(--dw,460px)))}
 #app.d-art-on .pv-back{opacity:.42}
 #app.pv-det .pv-back{opacity:.62}
@@ -777,17 +745,15 @@ html.reduce-motion .d-media,html.reduce-motion .d-media video{transition:none}
   .details .d-actions .btn{min-height:36px}
   .d-tabs{margin-top:8px}.d-tabs button{padding:8px 0 7px;font-size:12px}
 }
-/* (beta.7) action row sizes: Play takes what's left; the three small buttons keep their own width (a general rule made every
-   button full width); facts move into Overview, the stats read clearly */
+
 .details .d-actions .btn{width:auto!important;min-width:0}
 .details .d-actions #dPlay{flex:1 1 0!important;min-width:40%}
 .details .d-actions .d-ico{flex:0 0 auto!important}
 .d-stat{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.1)}
 .d-stat span{color:rgba(233,236,245,.62)}
 .d-stat b{color:#fff}
-.d-stats{z-index:1} /* (above the header's art layer, like the cover and title) */
+.d-stats{z-index:1}
 
-/* (beta.9) first run: Accounts (setup.js acctSection). The Type button (on-screen keyboard) only shows with a controller */
 .wz2-acct .grp-title{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:0;text-transform:none;color:var(--ink)}
 .wz2-acct .grp-title .badge{font-size:11px;letter-spacing:0;text-transform:none}
 .wz2-acct .grp-head .grp-d{margin-top:4px}
@@ -799,9 +765,6 @@ body.pad-input .wz2-kb{display:inline-flex}
 .wz2-osk{margin-top:4px}
 .wz2-acct-more{margin-top:6px}
 
-/* ---- (beta.9) Details buttons in Settings' style (Windows; the Thor keeps its own): quiet at rest, Play the one lit button,
-   Manual / Inspect / More as icons that open to show their name when you're on them (so More is never cut off), and
-   Settings' highlight gliding to the button you're on (one layer, app.js dGlide). Plain gradients, no blur. ---- */
 @media (min-width:761px){
   html:not(.platform-android) .details .d-actions{gap:6px!important;isolation:isolate}
   html:not(.platform-android) .details .d-actions .btn{position:relative;z-index:1;height:48px;min-height:48px!important;border:0!important;border-radius:14px!important;
@@ -812,16 +775,16 @@ body.pad-input .wz2-kb{display:inline-flex}
   html:not(.platform-android) .details .d-actions .d-ico span{display:inline-block!important;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;margin-left:0;transition:opacity .18s}
   html:not(.platform-android) body.pad-input .details .d-actions .d-ico.pad-focus span,html:not(.platform-android) body:not(.pad-input) .details .d-actions .d-ico:hover span,
   html:not(.platform-android) .details .d-actions .d-ico:focus-visible span,html:not(.platform-android) .details .d-actions .d-ico[aria-expanded="true"] span{max-width:180px;opacity:1;margin-left:9px}
-  /* (beta.10) a PC game's Box art always says its name: it was a bare picture icon beside Play, easy to miss */
+
   html:not(.platform-android) .details .d-actions #dBoxArtPc span{max-width:180px;opacity:1;margin-left:9px}
-  /* Play: Settings' switch blue, a light top edge, a play mark */
+
   html:not(.platform-android) .details .d-actions #dPlay{color:#fff!important;font-weight:600;font-size:clamp(14px,.95vw,17px);letter-spacing:.01em;gap:10px;
     background:linear-gradient(90deg,var(--dacc),color-mix(in srgb,var(--dacc) 70%,#9fd0ff))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 26px -14px color-mix(in srgb,var(--dacc) 90%,transparent)!important}
   html:not(.platform-android) .details .d-actions #dPlay::before{content:"";flex:none;width:0;height:0;border-left:11px solid currentColor;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:2px}
   html:not(.platform-android) body:not(.pad-input) .details .d-actions #dPlay:hover{filter:brightness(1.08)}
   html:not(.platform-android) body.pad-input .details .d-actions #dPlay.pad-focus{background:linear-gradient(90deg,color-mix(in srgb,var(--dacc) 92%,#fff),color-mix(in srgb,var(--dacc) 62%,#bfe2ff))!important;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 2px rgba(255,255,255,.9),0 0 0 5px color-mix(in srgb,var(--dacc) 35%,transparent),0 14px 34px -10px color-mix(in srgb,var(--dacc) 90%,transparent)!important}
-  /* the controller's button: see-through, the gliding layer under it shows Settings' wash, ring and glow */
+
   html:not(.platform-android) body.pad-input .details .d-actions .btn.pad-focus:not(#dPlay){background:transparent!important;box-shadow:none!important;color:#fff!important}
   html:not(.platform-android) body.pad-input .details .d-actions .btn.pad-focus svg{opacity:1}
   html:not(.platform-android) .details .d-hl{position:absolute;left:0;top:0;z-index:0;border-radius:14px;pointer-events:none;opacity:0;
@@ -829,14 +792,14 @@ body.pad-input .wz2-kb{display:inline-flex}
     box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--dacc2) 85%,transparent),0 10px 34px -10px color-mix(in srgb,var(--dacc) 70%,transparent),0 0 0 1px rgba(0,0,0,.25);
     transition:transform .24s cubic-bezier(.2,.8,.2,1),width .24s cubic-bezier(.2,.8,.2,1),opacity .16s}
   html:not(.platform-android) body.pad-input .details .d-hl.on{opacity:1}
-  /* the mouse: the same highlight on the button under it */
+
   html:not(.platform-android) body:not(.pad-input) .details .d-actions .btn:not(#dPlay):hover,html:not(.platform-android) .details .d-actions .d-ico[aria-expanded="true"]{color:#fff;
     background:linear-gradient(90deg,color-mix(in srgb,var(--dacc) 30%,transparent),color-mix(in srgb,var(--dacc) 13%,transparent))!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dacc2) 60%,transparent)!important}
-  /* the More menu: a quiet panel, rows that light like Settings' */
+
   html:not(.platform-android) .d-menu{border:0;border-radius:16px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
   html:not(.platform-android) .d-menu .btn{border:0;min-height:44px;border-radius:12px;background:transparent;color:#d5d9e6;font-weight:500}
   html:not(.platform-android) body:not(.pad-input) .d-menu .btn:hover{color:#fff;background:linear-gradient(90deg,color-mix(in srgb,var(--dacc) 30%,transparent),color-mix(in srgb,var(--dacc) 13%,transparent))}
-  /* tabs: Settings' menu laid sideways: a short rounded bar under the one shown, the highlight on the one you're on */
+
   html:not(.platform-android) .d-tabs{gap:2px;padding-left:calc(clamp(24px,2.4vw,44px) - 12px)}
   html:not(.platform-android) .d-tabs button{padding:9px 12px;margin:5px 0 7px;border:0!important;border-radius:10px;color:var(--ink-dim);font-weight:500;transition:color .16s,background .16s}
   html:not(.platform-android) .d-tabs button.on{color:#fff}
@@ -845,7 +808,7 @@ body.pad-input .wz2-kb{display:inline-flex}
   html:not(.platform-android) body:not(.pad-input) .d-tabs button:hover{color:#fff;background:rgba(255,255,255,.05)}
   html:not(.platform-android) body.pad-input .details .d-tabs button.pad-focus{color:#fff!important;background:linear-gradient(90deg,color-mix(in srgb,var(--dacc) 30%,transparent),color-mix(in srgb,var(--dacc) 13%,transparent))!important;
     box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--dacc2) 85%,transparent),0 10px 34px -10px color-mix(in srgb,var(--dacc) 70%,transparent)!important}
-  /* Close: a quiet round button that lights the same way */
+
   html:not(.platform-android) .d-x{border:0;background:rgba(10,12,20,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:background .16s,box-shadow .16s}
   html:not(.platform-android) body:not(.pad-input) .d-x:hover{background:color-mix(in srgb,var(--dacc) 28%,rgba(10,12,20,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dacc2) 70%,transparent)}
 }
@@ -855,13 +818,10 @@ body.pad-input .wz2-kb{display:inline-flex}
   html:not(.platform-android) .d-tabs button{padding:7px 12px;margin:3px 0 5px}html:not(.platform-android) .d-tabs button.on::before{bottom:-6px}
 }
 html.reduce-motion .details .d-hl,body.reduce-motion .details .d-hl{transition:opacity .16s}
-/* (the highlight layer at every width: never a flex item in the row, so a narrow window's buttons never move for it) */
+
 html:not(.platform-android) .details .d-actions>.d-hl{position:absolute;pointer-events:none}
 @media (max-width:760px){html:not(.platform-android) .details .d-actions>.d-hl{display:none}}
 
-/* ---- (beta.9) Details on Windows (app.js MEDIA_TAB): the trailer at the top of Overview, the info under it. The box opens
-   at once with the game's art and a shimmer ("Getting the trailer…"), then the picture fades in; full screen is a small
-   pill under it, the screenshots a strip that scrolls sideways. ---- */
 .details.d-one .d-pane .d-media.on{margin-bottom:10px}
 .details.d-one .d-media.on:not(.ready) .d-media-in::after{content:"Getting the trailer…";position:absolute;left:14px;bottom:12px;padding:4px 11px;border-radius:999px;
   font-size:12px;font-weight:600;color:#e9ecf6;background:rgba(8,10,18,.62)}
@@ -872,23 +832,17 @@ html:not(.platform-android) .details .d-actions>.d-hl{position:absolute;pointer-
   -webkit-mask:linear-gradient(#000 0 0) top left/5px 5px no-repeat,linear-gradient(#000 0 0) top right/5px 5px no-repeat,linear-gradient(#000 0 0) bottom left/5px 5px no-repeat,linear-gradient(#000 0 0) bottom right/5px 5px no-repeat;
   mask:linear-gradient(#000 0 0) top left/5px 5px no-repeat,linear-gradient(#000 0 0) top right/5px 5px no-repeat,linear-gradient(#000 0 0) bottom left/5px 5px no-repeat,linear-gradient(#000 0 0) bottom right/5px 5px no-repeat}
 body:not(.pad-input) .details.d-one .d-pane #dTrailer:hover{color:#fff;background:linear-gradient(90deg,color-mix(in srgb,var(--dacc,#6b8cff) 30%,transparent),color-mix(in srgb,var(--dacc,#6b8cff) 13%,transparent))}
-/* (the strip glides: app.js centres the picture you're on with a smooth scroll; room around it so the picture's zoom and
-   the controller's ring are never cut off; a gap before About) */
+
 .details.d-one .d-pane .d-shots{flex-wrap:nowrap;overflow-x:auto;padding:10px 10px 12px;margin:0 -10px;scroll-behavior:smooth;overscroll-behavior-x:contain}
 .details.d-one .d-pane .d-shots:not([hidden]){margin-bottom:clamp(10px,1.6vh,18px)}
 .details.d-one .d-pane .d-shot{width:clamp(96px,7vw,132px);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s,box-shadow .22s}
 html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d-one .d-pane .d-shots{scroll-behavior:auto}
 
-/* ---------- (beta.11) the Windows first run, full screen in Settings' layout (setup.js wzLayout) ----------
-   #setup.wz-win is set only while the Windows wizard is up (never on Android, never on the classic pages Settings opens).
-   The card is a 1600 x 900 canvas scaled to the window (setup.js wzFit), so every size here is px at a 1600-wide window.
-   Settings' tokens, its highlight (gradient fill, 2 px inner ring, glow) and its 4 px marker. No new transitions but
-   transform / opacity. */
 #setup.wz-win{display:block;--ink2:#d5d9e6;--dim:#a4abbf;--faint:#7c8399;
   --hlRing:inset 0 0 0 2px color-mix(in srgb,var(--acc2) 80%,transparent);--hlGlow:0 10px 34px -10px color-mix(in srgb,var(--acc) 70%,transparent),0 0 0 1px rgba(0,0,0,.25)}
 #setup.wz-win .su-card{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;grid-template-columns:330px minmax(0,1fr);grid-template-rows:minmax(0,1fr);
   border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none}
-/* the sidebar */
+
 #setup.wz-win .su-nav{flex-direction:column;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;gap:6px;padding:38px 26px 30px;background:rgba(0,0,0,.28);border-right:1px solid var(--line);border-bottom:0}
 #setup.wz-win .su-brand{display:block;margin:0 0 22px 12px;padding:0;font-size:12.5px;font-weight:600;letter-spacing:.22em;color:var(--faint)}
 #setup.wz-win .su-step{position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:11px 14px;border:0;border-radius:12px;background:none;
@@ -903,7 +857,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .su-step.on::before{content:"";position:absolute;left:-16px;top:22%;bottom:22%;width:4px;border-radius:4px;background:var(--acc)}
 #setup.wz-win .su-step:focus-visible,body.pad-input #setup.wz-win .su-step:focus{outline:none;color:#fff;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow)}
 #setup.wz-win .su-ver{margin-top:auto;padding:16px 0 0 12px;font-size:13px;letter-spacing:0;color:var(--faint)}
-/* the page */
+
 #setup.wz-win .su-main{position:relative}
 #setup.wz-win .su-body{padding:40px 48px 28px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
 #setup.wz-win .su-body.wz-split{display:grid;grid-template-columns:minmax(0,1fr) 330px;column-gap:40px;align-items:start}
@@ -912,14 +866,14 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .su-title{margin:8px 0 10px;font-size:40px;font-weight:700;line-height:1.12;letter-spacing:-.01em;color:#fff}
 #setup.wz-win .su-lead{margin:0 0 26px;max-width:62ch;font-size:17.5px;line-height:1.5;color:var(--dim)}
 #setup.wz-win .wz2-foot{margin-top:18px;font-size:14.5px;color:var(--faint)}
-/* the info card: what the choice in focus does (setup.js wzInfo) */
+
 #setup.wz-win .wz-info{position:sticky;top:0;margin-top:118px;padding:26px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid var(--line);min-width:0}
 #setup.wz-win .wz-info h4{margin:0 0 12px;font-size:22px;font-weight:700;line-height:1.2;color:#fff;overflow-wrap:anywhere}
 #setup.wz-win .wz-info p{margin:0;font-size:15.5px;line-height:1.55;color:var(--ink2)}
 #setup.wz-win .wz-info ul{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 #setup.wz-win .wz-info li{display:flex;gap:10px;font-size:14.5px;line-height:1.45;color:var(--dim);overflow-wrap:anywhere}
 #setup.wz-win .wz-info li::before{content:"";flex:none;width:6px;height:6px;margin-top:8px;border-radius:50%;background:var(--acc)}
-/* choices as Settings rows */
+
 #setup.wz-win .wz-rows{display:flex;flex-direction:column;gap:10px}
 #setup.wz-win .wz-row{display:flex;align-items:center;gap:18px;width:100%;padding:18px 22px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035);
   color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}
@@ -933,7 +887,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .wz-row:focus-visible small,body.pad-input #setup.wz-win .wz-row:focus small{color:#d0d5e4}
 #setup.wz-win .wz-chev{flex:none;font-size:22px;line-height:1;color:var(--faint)}
 #setup.wz-win .wz-chip{padding:3px 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--ok) 50%,transparent);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ok)}
-/* console tiles (Your consoles, the ready ones on Finish setting up, Done) */
+
 #setup.wz-win .wz2-grid,#setup.wz-win .wz2-grid.small{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:0}
 #setup.wz-win .wz2-sub+.wz2-grid{margin-top:0}
 #setup.wz-win .wz2-card,#setup.wz-win .wz2-card.big{min-height:0;gap:3px;padding:16px 46px 15px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
@@ -954,7 +908,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .con-sub{margin:24px 0 12px;font-size:12.5px;font-weight:600;letter-spacing:.2em;color:var(--faint)}
 #setup.wz-win .summary-grid.wz-tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:0}
 #setup.wz-win .wz-tile{display:flex;flex-direction:column;gap:3px;padding:16px 18px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
-/* More consoles: a row with its chevron; the chips inside: ticked = the accent tick, the focus = Settings' highlight */
+
 #setup.wz-win .con-more{min-height:0;margin-top:18px;padding:18px 22px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:17px;font-weight:600}
 #setup.wz-win .con-more:hover{background:rgba(255,255,255,.06);border-color:var(--line)}
 #setup.wz-win .con-more:focus-visible,body.pad-input #setup.wz-win .con-more:focus{outline:none;border-color:transparent;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow)}
@@ -962,7 +916,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .wz2-chip:not(.on){opacity:.6}
 #setup.wz-win .wz2-chip:focus-visible,body.pad-input #setup.wz-win .wz2-chip:focus{opacity:1;outline:none;border-color:transparent;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow)}
 #setup.wz-win .wz2-more-note{font-size:14.5px;color:var(--dim)}
-/* Finish setting up: each console a Settings group of rows */
+
 #setup.wz-win .wz2-fix{margin-top:12px;padding:6px 22px 10px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
 #setup.wz-win .wz2-fname{font-size:19px;font-weight:600}
 #setup.wz-win .wz2-row{padding:12px 0;border-top-color:var(--line)}
@@ -970,7 +924,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .wz2-rl .wz2-st{font-size:14px;color:var(--dim)}
 #setup.wz-win .wz2-rl .wz2-st.ok{color:var(--ok)}
 #setup.wz-win .wz2-auto .hint-text{font-size:14px;color:var(--dim)}
-/* Settings' rows (cards, switches, the Accounts boxes) and the page's own small buttons at the canvas' size */
+
 #setup.wz-win .su-body .grp-t{font-size:16.5px;font-weight:600}
 #setup.wz-win .su-body .grp-d,#setup.wz-win .su-body .hint-text{font-size:14px;line-height:1.45;color:var(--dim)}
 #setup.wz-win .su-body .grp-box{background:rgba(255,255,255,.035);border-color:var(--line)}
@@ -982,15 +936,15 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .wz2-artdone,#setup.wz-win .wz2-emudone{margin-top:14px;padding:18px 22px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
 #setup.wz-win .wz2-prog{font-size:16px}
 #setup.wz-win .wz2-emudone .wz2-pt{font-size:14.5px;color:var(--ink2)}
-/* Box art: the three looks; the one chosen wears the accent ring, the focus Settings' highlight */
-#setup.wz-win .wz2-looks{grid-template-columns:repeat(3,minmax(0,1fr))} /* (the canvas is always 1600 wide: never the phone-width single column) */
+
+#setup.wz-win .wz2-looks{grid-template-columns:repeat(3,minmax(0,1fr))}
 #setup.wz-win .wz2-look{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035)}
 #setup.wz-win .wz2-look.on{background:rgba(255,255,255,.035);border-color:transparent;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--acc) 75%,transparent)}
 #setup.wz-win .wz2-look:not([disabled]):hover{background:rgba(255,255,255,.06)}
 #setup.wz-win .wz2-look:focus-visible,body.pad-input #setup.wz-win .wz2-look:focus{outline:none;border-color:transparent;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow)}
 #setup.wz-win .wz2-look .wz2-name{font-size:17px}
 #setup.wz-win .wz2-look .wz2-st{font-size:13.5px;color:var(--dim)}
-/* the footer: Back on the left, Search again / Next on the right, the hint pill in the middle */
+
 #setup.wz-win .su-foot{position:relative;padding:18px 48px 26px;border-top:0}
 #setup.wz-win .su-foot .btn{padding:11px 20px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:var(--ink);font-size:15px;font-weight:600}
 #setup.wz-win .su-foot .btn:hover{background:rgba(255,255,255,.1)}
@@ -999,7 +953,7 @@ html.reduce-motion .details.d-one .d-pane .d-shots,body.reduce-motion .details.d
 #setup.wz-win .su-foot .btn:focus-visible,body.pad-input #setup.wz-win .su-foot .btn:focus{outline:none;box-shadow:inset 0 0 0 2px #fff,var(--hlGlow)}
 #setup.wz-win .su-foot .btn[disabled]{opacity:.35}
 #setup.wz-win .wz2-fix .btn.primary,#setup.wz-win .wz2-regions .btn.primary,#setup.wz-win .wz2-artdone .btn{border-color:transparent;background:var(--acc);color:#fff}
-/* Settings' hint pill (setup.js wzHints): the pad's buttons while a controller is in use, the keys otherwise */
+
 #setup.wz-win .wz-hints{position:absolute;left:50%;top:calc(50% - 4px);transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;padding:6px 8px;border-radius:999px;
   background:rgba(14,16,28,.82);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 12px 30px -10px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
 #setup.wz-win .wz-h{display:inline-flex;align-items:center;gap:9px;padding:5px 12px;font-size:15.5px;font-weight:500;color:#dfe3ee}
@@ -1011,5 +965,4 @@ body.pad-input #setup.wz-win .wz-key{display:none}
 #setup.wz-win .wz-g svg{display:block;width:26px;height:26px}
 #setup.wz-win .wz-kc{display:inline-grid;place-items:center;flex:none;min-width:28px;height:26px;padding:0 8px;border-radius:7px;border:1.5px solid rgba(255,255,255,.55);font-size:12.5px;font-weight:600;line-height:1;color:#fff}
 
-/* (beta.14) a PS3 trophy's grade on the achievements card (RPCS3) */
 .ach-tag.grade-platinum{color:#d6e4ff}.ach-tag.grade-gold{color:#ffd970}.ach-tag.grade-silver{color:#cfd6e2}.ach-tag.grade-bronze{color:#e0a879}

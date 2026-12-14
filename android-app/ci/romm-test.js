@@ -1,8 +1,3 @@
-// (beta.12) RomM: pairing (device flow and 8-digit code), the library (first sync, then only what changed, a deleted
-// ROM goes, offline answers from the saved copy), RomM platform -> Blackstone console, covers cached once, downloads
-// (progress, resume after a cancel with Range, a corrupted download caught by the hashes, a multi-file zip unpacked).
-// Every request goes through main/romm.js, which puts a timeout on each one; a watchdog stops a stuck run.
-// Plain Node: node android-app/ci/romm-test.js  -> exits 1 on a failure
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const romm = require(path.join(__dirname, '..', '..', 'main', 'romm.js'));
@@ -23,7 +18,6 @@ let fake = null;
     romm._setTimeouts({ api: 1500, page: 1500, cover: 1500, connect: 1500, idle: 1500 });
     check('the server address is cleaned (a trailing /api is dropped)', romm.setServer(fake.url + '/api/').url === fake.url);
 
-    // ---------- pairing
     const noTok = await romm.library();
     check('no sign-in yet: the library says so', noTok.error === 'no-token' && noTok.count === 0, JSON.stringify(noTok));
     const t0 = Date.now();
@@ -55,14 +49,12 @@ let fake = null;
     check('a bad token is reported', !tBad.ok && tBad.error === 'auth', JSON.stringify(tBad));
     romm.setToken(pr.token);
 
-    // ---------- platform -> console
     const ms = [['ngc', 'gc'], ['n64', 'n64'], ['genesis-slash-megadrive', 'megadrive'], ['psx', 'psx'], ['ps', 'psx'], ['dc', 'dreamcast'], ['3ds', 'n3ds'],
       ['switch', 'sw'], ['xbox360', 'x360'], ['sms', 'mastersystem'], ['turbografx16--1', 'pcengine'], ['lynx', 'atarilynx'], ['philips-cd-i', null]];
     const wrong = ms.filter(([s, c]) => romm.mapSlug({ slug: s }) !== c);
     check('RomM slugs map to Blackstone consoles', !wrong.length, JSON.stringify(wrong));
     check('an unknown slug falls back to the folder name (fs_slug)', romm.mapSlug({ slug: 'something-new', fs_slug: 'GameCube' }) === 'gc' && romm.mapSlug({ slug: 'x', fs_slug: 'super famicom' }) === 'snes');
 
-    // ---------- library: first sync
     let prog = 0;
     S.log.length = 0;
     const lib1 = await romm.library({ onProgress: () => prog++ });
@@ -82,7 +74,6 @@ let fake = null;
     check('the sync reports its progress', prog >= 3);
     check('the library is saved for offline', fs.existsSync(path.join(dataDir, 'romm-library.json')));
 
-    // ---------- incremental
     S.touch(2, { name: 'NES Game 2 Deluxe' });
     S.touch(15, { summary: 'A new summary.' });
     S.remove(7);
@@ -101,7 +92,6 @@ let fake = null;
     const pages3 = S.requests('/api/roms').filter(l => l.query.with_rom_id_index !== 'true');
     check('nothing changed: nothing fetched', lib3.fetched === 0 && pages3.reduce((a, l) => a + (l.items || 0), 0) === 0 && lib3.count === 28, JSON.stringify({ f: lib3.fetched, c: lib3.count }));
 
-    // ---------- offline and stuck
     S.offline = true;
     let t = Date.now();
     const off = await romm.library();
@@ -119,7 +109,6 @@ let fake = null;
     S.offline = false;
     romm.setToken(pr.token);
 
-    // ---------- covers
     const all = Object.values((await romm.library()).consoles).flat();
     const withCover = all.filter(g => g.coverUrl).length;
     S.log.length = 0;
@@ -135,7 +124,6 @@ let fake = null;
     const capped = await romm.covers(all.map(g => ({ ...g, rommId: g.rommId + 1000, id: 'x' + g.id })), { max: 2 });
     check('covers({max}) caps the downloads', capped.downloaded === 2, String(capped.downloaded));
 
-    // ---------- downloads
     const nes = path.join(roms, 'nes');
     const game1 = c2.nes.find(g => g.rommId === 1);
     const steps = [];
@@ -187,7 +175,6 @@ let fake = null;
     check('a corrupted file inside the zip is caught', e3 && e3.code === 'hash-mismatch' && !fs.existsSync(folder), JSON.stringify(e3 && e3.message));
     S.corrupt.delete(28);
 
-    // zip safety and the crc fallback
     const evil = path.join(dir, 'evil.zip');
     fs.writeFileSync(evil, fakeRomm.makeZip([{ name: '../escape.txt', data: Buffer.from('x') }]));
     let e4 = null;
@@ -197,7 +184,6 @@ let fake = null;
     check('the crc32 table gives zlib\'s answer', typeof zlib.crc32 !== 'function' || romm._crc32Table(buf) === zlib.crc32(buf));
     check('the crc32 table matches a known value', romm._crc32Table(Buffer.from('123456789')) === 0xcbf43926);
 
-    // ---------- sign out
     await romm.forget();
     const gone = await romm.library();
     check('forget: token, saved library and covers are gone', gone.error === 'no-token' && gone.count === 0 && !fs.existsSync(path.join(dataDir, 'romm-library.json')) && !fs.existsSync(path.join(dataDir, 'romm-covers')), JSON.stringify({ e: gone.error, c: gone.count }));

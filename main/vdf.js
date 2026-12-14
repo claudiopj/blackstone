@@ -1,4 +1,4 @@
-// Minimal parser for Valve's text KeyValues format (.vdf / .acf).
+
 function parse(text) {
   let i = 0;
   const n = text.length;
@@ -41,7 +41,7 @@ function parse(text) {
   return obj();
 }
 
-// Case-insensitive property lookup.
+
 function get(o, ...keys) {
   let cur = o;
   for (const k of keys) {

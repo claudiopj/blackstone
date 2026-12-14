@@ -1,17 +1,5 @@
-# Blackstone Android (AYN Thor) build: ~15 minutes.
-#   apk: builds the debug APK. test: the fast device test (android-app/ci/web-device-test.js: the APK's own files in
-#   Chromium with Capacitor's real Android bridge, plus the full Thor flow on a pretend device), split in three groups
-#   that run at the same time (thor, screens, windows; beta.7: one after another it took ~38 min). publish: the APK
-#   (Blackstone-thor-debug) only when all three groups passed. Results: each test job's Summary; screenshots in the
-#   "device-test-<group>" artifacts.
-# Actions minutes (the private repo has 2,000 a month; the three test groups are ~45 of every run's ~46): a push only
-#   builds the APK (~1 min, catches Java that doesn't compile). The device test and the published APK run when the last
-#   commit's message has [build] in it, or from Actions → Android build → Run workflow. The same test runs on the PC
-#   before every push, so a push in between doesn't need it again here.
-# Optional full test on a real Android emulator: Actions → Android build → Run workflow → tick "Also run the emulator test".
-# Source of truth: android-app/ci/android.yml (copied here by android-app/ci/Install GitHub build.bat).
 name: Android build
-# (beta.12) each run's title is the build and what it does, never a commit's text (the APK's version is android-app/package.json's)
+
 run-name: "Android · ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')) && 'APK + device test' || 'compile check (no [build])' }}"
 
 on:
@@ -34,8 +22,7 @@ permissions:
 
 concurrency:
   group: android-${{ github.ref }}
-  # only a build that's going out replaces one still running: a quick push without [build] waits instead of cancelling
-  # a [build] run (which would then publish nothing at all)
+
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]') }}
 
 jobs:
@@ -65,8 +52,6 @@ jobs:
         working-directory: android-app
         run: npm run sync
 
-      # (beta.10) Blackstone's ScreenScraper developer login into the APK's assets (outside the web page's folder), from the
-      # repository's secrets (never in git or the log); skipped until the SS_DEV_ID and SS_DEV_PASS secrets exist
       - name: ScreenScraper developer login (from secrets)
         env:
           SS_DEV_ID: ${{ secrets.SS_DEV_ID }}
@@ -88,12 +73,12 @@ jobs:
           retention-days: 1
 
   test:
-    # only for a build that's going out: [build] in the commit message, or Run workflow (see the top)
+
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
-      fail-fast: false # (every group finishes: one red group still shows the others' results)
+      fail-fast: false
       matrix:
         group: [thor, screens, windows]
     steps:
@@ -129,7 +114,7 @@ jobs:
           retention-days: 14
 
   publish:
-    # only when the APK built and all three test groups passed
+
     needs: [apk, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -151,7 +136,7 @@ jobs:
           retention-days: 14
 
   emulator:
-    # optional: a real Android emulator boot (slow and sometimes flaky on GitHub's machines)
+
     if: github.event_name == 'workflow_dispatch' && inputs.emulator
     needs: publish
     runs-on: ubuntu-24.04

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Blackstone device test: runs on GitHub's Android emulator right after the APK is built (see .github/workflows/android.yml).
-# Installs the APK fresh, opens Blackstone, waits, then reads what the page itself reported plus a screenshot. (beta.10) The
-# app logs nothing to Android's log ("loggingBehavior": "none"), so the page writes its status, whether the adapter started
-# and its first script errors into files/device-test.txt, read here with run-as (debug APK). Console lines are still used
-# when a build has logging on. The build fails unless:
-#   - the Android adapter says it is active on the device (not the demo), and setup is "not done" (so the wizard shows)
-#   - no script errors and no app crash
-# Results: the run's Summary page (readable at a glance) and the "device-test" artifact (screen.png, console.txt, logcat.txt).
+
+
+
+
+
+
+
+
 set -u
 APK=$(ls out/*.apk 2>/dev/null | head -1)
 OUT=out/device-test; mkdir -p "$OUT"
@@ -15,11 +15,11 @@ say() { echo "$*"; echo "$*" >> "$SUM"; }
 
 [ -n "$APK" ] || { say "### Device test: FAILED, no APK was built"; exit 1; }
 adb wait-for-device
-adb uninstall io.github.blackstone >/dev/null 2>&1 || true   # fresh install, like a new user
+adb uninstall io.github.blackstone >/dev/null 2>&1 || true
 if ! adb install -r "$APK" > "$OUT/install.txt" 2>&1; then say "### Device test: FAILED, install refused"; cat "$OUT/install.txt" >> "$SUM"; exit 1; fi
 adb logcat -c
 adb shell am start -W -n io.github.blackstone/.MainActivity > "$OUT/start.txt" 2>&1
-sleep 45   # the emulator is slow (software graphics); the Thor is far quicker
+sleep 45
 adb exec-out screencap -p > "$OUT/screen.png" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep "Capacitor/Console" "$OUT/logcat.txt" | sed -E 's/^.*Capacitor\/Console[^:]*: //' > "$OUT/console.txt" || true

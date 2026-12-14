@@ -1,18 +1,6 @@
-// Device test (beta.12): RomM on the pretend Thor (?fakeNative=1), with a pretend RomM server behind the adapter's
-// native calls (window.__fakeRomm: httpText with romm, rommDownload, rommCancel). Checks results only:
-//  - nothing changes while RomM isn't set up (no cloud games, Sync / Test say so, no errors)
-//  - pairing by the device flow (QR code drawn on the device, the token kept in the settings and never handed back to the
-//    page, JSON sent as application/json, a Settings copy saved later keeps the token) and by the 8-digit code
-//  - a sync merges RomM's games into their consoles' shelves (one already there by file or by title is not added twice; a
-//    platform Blackstone has no shelf for is skipped); the case has the cloud badge (.slot.cloud)
-//  - later syncs ask only for what changed (updated_after) plus the id sweep, and a game removed in RomM goes
-//  - Play on a cloud game: rommDownload with the right place, name, size and hash, its progress on the boot slide, B →
-//    rommCancel (nothing launched); Play again → downloaded, then launched like any game; the cloud goes after the rescan
-//  - Settings → RomM pairs through the page's own card (QR + code); Sign out takes the cloud games away
 'use strict';
 const path = require('path');
 
-// the pretend server (runs in the page, before the adapter): RomM 5-style answers
 const FAKE = `(() => {
   const S = 'http://romm.test:8080';
   const st = window.__fakeRommState = { log: [], downloads: [], cancels: 0, hold: false, polls: 0, releaseFn: null, cancelFn: null,
@@ -65,7 +53,7 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
   const { ctx, page, errors } = await newPage(browser, FAKE);
   const url = base + '?fakeNative=1';
   try {
-    // a set-up pretend Thor: GameCube, PlayStation and SNES folders, then the shelf
+
     await page.goto(url); await page.waitForTimeout(4000);
     await page.evaluate(async () => {
       const api = window.blackstone, info = await api.getConfig(), det = await api.detect(), c = info.config;
@@ -77,17 +65,15 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
     await page.reload(); await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && window.Setup && window.Settings, null, { timeout: 90000, polling: 250 });
     await page.waitForTimeout(1500);
 
-    // 1. RomM not set up: nothing changes
     const off = await page.evaluate(async () => { const api = window.blackstone, lib = await api.scan();
       return { romm: lib.reduce((a, s) => a + (s.games || []).filter(g => g.romm).length, 0), st: await api.rommStatus(), sync: await api.rommSync(), test: await api.rommTest(),
         cancel: await api.rommCancel(), cloud: document.querySelectorAll('.slot.cloud').length, calls: __fakeRommState.log.length }; });
     check('RomM on Android: not set up, nothing changes (no RomM games, Status not paired, Sync / Test say why, nothing asked of a server)',
       off.romm === 0 && off.cloud === 0 && off.st && off.st.paired === false && off.sync && off.sync.ok === false && off.test && off.test.ok === false && off.cancel === false && off.calls === 0, JSON.stringify(off));
 
-    // 2. the address, then pairing by the device flow
     const pair = await page.evaluate(async () => { const api = window.blackstone, w = ms => new Promise(r => setTimeout(r, ms));
       const c = (await api.getConfig()).config; c.romm = { server: 'http://romm.test:8080/', skipTls: false, cloud: true }; await api.saveConfig(c);
-      const older = JSON.parse(JSON.stringify((await api.getConfig()).config)); // (a screen's copy from before the pairing)
+      const older = JSON.parse(JSON.stringify((await api.getConfig()).config));
       const start = await api.rommPairStart(), polls = [];
       for (let i = 0; i < 20; i++) { const q = await api.rommPairPoll(); polls.push(q); if (q.state !== 'pending') break; await w(Math.max(200, Math.min(q.wait || 1000, 1500))); }
       const tok1 = ((await api.getConfig()).config.keys || {}).rommToken;
@@ -101,7 +87,6 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
       JSON.stringify(pair).slice(0, 700));
     check('RomM on Android: a settings copy saved after pairing keeps the sign-in', pair.tok2 === 'tok-device-123', String(pair.tok2));
 
-    // 3. the sync the pairing started: RomM's games on their consoles' shelves
     const sync = await page.evaluate(async () => { const api = window.blackstone, w = ms => new Promise(r => setTimeout(r, ms));
       let s = await api.rommStatus(); for (let i = 0; i < 60 && !(s.count > 0 && !s.syncing); i++) { await w(250); s = await api.rommStatus(); }
       const lib = await api.scan(), sh = id => (lib.find(x => x.id === id) || { games: [] }).games;
@@ -114,16 +99,14 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
       sync.snes.filter(g => /Super Metroid/.test(g.t)).length === 1 && sync.snes.filter(g => /Chrono Trigger/.test(g.t)).length === 1 && sync.snes.filter(g => g.cloud).length === 1 &&
       sync.gc.some(g => g.t === 'Pikmin 2' && g.cloud) && sync.psx.some(g => g.t === 'Spyro the Dragon' && g.cloud && g.multi) && sync.sorted && sync.authed, JSON.stringify(sync).slice(0, 900));
 
-    // 4. later syncs: only what changed, plus the id sweep; a game removed in RomM goes
     const inc = await page.evaluate(async () => { const api = window.blackstone; __fakeRommState.log.length = 0;
       const a = await api.rommSync(), roms = __fakeRommState.log.filter(x => x.path === '/api/roms');
-      __fakeRommState.roms = __fakeRommState.roms.filter(r => r.id !== 21); __fakeRommState.plats[1].rom_count = 0; // (Pikmin 2 deleted in RomM)
+      __fakeRommState.roms = __fakeRommState.roms.filter(r => r.id !== 21); __fakeRommState.plats[1].rom_count = 0;
       const b = await api.rommSync(), lib = await api.scan(), gc = (lib.find(x => x.id === 'gc') || { games: [] }).games;
       return { a, b, since: roms.filter(x => /updated_after=/.test(x.q)).length, sweep: roms.filter(x => /with_rom_id_index=true/.test(x.q)).length, pikmin2: gc.some(g => g.title === 'Pikmin 2') }; });
     check('RomM on Android: a later sync asks only for what changed (updated_after) plus the id sweep, and a game removed in RomM leaves the shelf',
       inc.a.ok && inc.a.count === 5 && inc.since >= 3 && inc.sweep >= 3 && inc.b.ok && inc.b.count === 4 && !inc.pikmin2, JSON.stringify(inc));
 
-    // 5. the shelf: the SNES shelf's EarthBound has the cloud on its case
     const ui = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       for (let i = 0; i < 40 && Shelf.getMode() !== 'browse'; i++) await w(250);
       for (let i = 0; i < 12 && Shelf.artFocus(false).sys !== 'snes'; i++) { key('ArrowDown'); await w(700); }
@@ -133,7 +116,6 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
     await page.screenshot({ path: path.join(OUT, 'romm-1-cloud-on-shelf.png') });
     check('RomM on Android: a RomM game not on the device has the cloud on its case', ui.sys === 'snes' && ui.g === 'EarthBound' && ui.cloud >= 1, JSON.stringify(ui));
 
-    // 6. Play: downloaded first (its progress on the boot slide); B stops it and nothing is launched
     const stop = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       const S = __fakeRommState, l0 = __fakeLaunches.length; S.hold = true; S.downloads.length = 0;
       Shelf.bottomCmd('play');
@@ -149,13 +131,12 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
       stop.dl.size === 3145728 && stop.dl.sha1 === 'd67a8ef36ef616bc39306aa1b486e1bd3047815a' && !stop.dl.multi && /Getting it from RomM… \d+% of 3 MB/.test(stop.said) && stop.mode === 'launch', JSON.stringify(stop).slice(0, 700));
     check('RomM on Android: B during the download stops it (rommCancel), says so, and nothing is launched', stop.cancels === 1 && stop.launched === 0 && /Download stopped/.test(stop.note) && stop.back === 'browse', JSON.stringify(stop).slice(0, 500));
 
-    // 7. Play again: downloaded, then started like any game; once back, the shelf has it as a game on the device
     const play = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), S = __fakeRommState, l0 = __fakeLaunches.length;
       for (let i = 0; i < 8 && Shelf._qs().g !== 'EarthBound'; i++) { Shelf.bottomCmd('next'); await w(700); }
       Shelf.bottomCmd('play');
       for (let i = 0; i < 60 && __fakeLaunches.length === l0; i++) await w(250);
       const req = __fakeLaunches[l0] || null;
-      for (let i = 0; i < 40 && Shelf.getMode() !== 'browse'; i++) await w(250); // (the pretend game ends after 1.5 s)
+      for (let i = 0; i < 40 && Shelf.getMode() !== 'browse'; i++) await w(250);
       await w(2500);
       const lib = await window.blackstone.scan(), g =((lib.find(x => x.id === 'snes') || { games: [] }).games).find(x => x.title === 'EarthBound');
       return { downloads: S.downloads.length, req: req ? JSON.stringify(req) : '', game: g ? { file: g.file, uri: !!g.uri, cloud: !!(g.romm && g.romm.cloud) } : null, mode: Shelf.getMode(),
@@ -164,7 +145,6 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
       play.downloads === 2 && /EarthBound \(USA\)\.sfc/.test(play.req) && play.game && play.game.uri && !play.game.cloud && play.game.file === '/storage/emulated/0/ROMs/snes/EarthBound (USA).sfc' &&
       play.hist.includes('snes:/storage/emulated/0/ROMs/snes/EarthBound (USA).sfc'), JSON.stringify(play).slice(0, 700));
 
-    // 8. Settings → Accounts & services → RomM: Sign out (the cloud games go), then pair again through the page's card
     const set = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
       await window.blackstone.rommForget(); const lib = await window.blackstone.scan();
       o.afterOut = lib.reduce((a, s) => a + (s.games || []).filter(g => g.romm && g.romm.cloud).length, 0); o.tokOut = ((await window.blackstone.getConfig()).config.keys || {}).rommToken || '';
@@ -182,7 +162,7 @@ module.exports = async function rommAndroidPass({ browser, base, check, newPage,
       o.code = await window.blackstone.rommPairCode('1234-5678'); o.bad = await window.blackstone.rommPairCode('99999999');
       o.tokCode = ((await window.blackstone.getConfig()).config.keys || {}).rommToken || '';
       await Settings.close(); await w(600);
-      // paired twice in a row: the library comes back (a sync for the older sign-in never leaves it empty)
+
       let s = await window.blackstone.rommStatus(); for (let i = 0; i < 60 && !(s.count > 0 && !s.syncing); i++) { await w(250); s = await window.blackstone.rommStatus(); }
       o.count = s.count; return o; });
     await page.screenshot({ path: path.join(OUT, 'romm-2-after.png') });

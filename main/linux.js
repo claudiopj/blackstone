@@ -1,4 +1,3 @@
-// Linux / Steam Deck only. Everything here is used behind process.platform === 'linux' checks; Windows never calls it.
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -6,9 +5,6 @@ const { spawnSync } = require('child_process');
 
 const isLinux = process.platform === 'linux';
 
-// Blackstone's own folder (data\, Custom themes\, Songs\ …). An AppImage runs from a read-only mount that's gone after it
-// closes, so the folder beside the .AppImage is used only when it already has a "data" folder (a portable setup);
-// otherwise ~/Blackstone. A plain `electron .` (development) keeps its project folder.
 function appRoot(isPackaged, devDir) {
   if (!isPackaged) return devDir;
   const img = process.env.APPIMAGE;
@@ -18,16 +14,13 @@ function appRoot(isPackaged, devDir) {
   return home;
 }
 
-// RetroArch on Linux: the program itself, its Flatpak launcher, or an AppImage
 const isRetroArch = exe => /^(retroarch|org\.libretro\.retroarch|retroarch.*\.appimage)$/i.test(path.basename(String(exe || '')));
-// its cores (<core>_libretro.so): the folder its settings name, its usual config folders (native, Flatpak), the distro's
-// packaged cores, and a cores folder beside the program (Steam's RetroArch)
+
 function retroCore(exe, core) {
   const home = os.homedir(), dir = path.dirname(String(exe || ''));
-  // (beta.14) an AppImage can keep its own portable home or config beside it (<name>.AppImage.home / .config): RetroArch's
-  // settings and downloaded cores are there then, not in ~/.config (a player had to symlink them for Blackstone to see them)
+
   const img = /\.appimage$/i.test(String(exe || '')) ? String(exe) : '';
-  // [config folder, the home "~" means in its retroarch.cfg]
+
   const cfgs = [...(img ? [[path.join(img + '.config', 'retroarch'), home], [path.join(img + '.home', '.config', 'retroarch'), img + '.home']] : []),
     [path.join(home, '.config', 'retroarch'), home], [path.join(home, '.var', 'app', 'org.libretro.RetroArch', 'config', 'retroarch'), home]];
   const dirs = [];
@@ -41,15 +34,13 @@ function retroCore(exe, core) {
   return null;
 }
 
-// Unpack a .zip (LaunchBox's Metadata.zip, a console model): bsdtar (SteamOS has it), unzip, or Python's zipfile (almost
-// every distro has one of them). Returns true when one worked.
 function unzip(file, dest) {
   fs.mkdirSync(dest, { recursive: true });
   const tries = [['bsdtar', ['-xf', file, '-C', dest]], ['unzip', ['-o', '-q', file, '-d', dest]], ['python3', ['-m', 'zipfile', '-e', file, dest]]];
   for (const [cmd, args] of tries) { const r = spawnSync(cmd, args, { stdio: 'ignore', timeout: 10 * 60e3 }); if (!r.error && r.status === 0) return true; }
   return false;
 }
-// the same without blocking (LaunchBox's 110 MB Metadata.zip): resolves true / false; member: just that one file
+
 function unzipAsync(file, dest, member, signal) {
   const { execFile } = require('child_process');
   try { fs.mkdirSync(dest, { recursive: true }); } catch {}
@@ -62,16 +53,13 @@ function unzipAsync(file, dest, member, signal) {
     next(0);
   });
 }
-// list a .zip's entries (comics: the page order)
+
 function zipList(file) {
   const tries = [['bsdtar', ['-tf', file]], ['unzip', ['-Z1', file]], ['python3', ['-c', 'import sys,zipfile;print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))', file]]];
   for (const [cmd, args] of tries) { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 60e3, maxBuffer: 64e6 }); if (!r.error && r.status === 0) return String(r.stdout).split(/\r?\n/).filter(Boolean); }
   return null;
 }
 
-// (beta.12) one fixed name for Blackstone's AppImage, ~/.local/share/blackstone/Blackstone.AppImage: a link pointed at the
-// AppImage that's running, each time it starts. Steam's shortcut and Start at login use it, so a new version (a new file
-// name: Blackstone-<version>-linux.AppImage) doesn't leave them pointing at a file that's gone. '' outside an AppImage
 function stableAppImage(env = process.env, home = os.homedir()) {
   if (!isLinux && !env.BS_FAKE_LINUX) return '';
   const cur = env.APPIMAGE; if (!cur) return '';
@@ -80,10 +68,10 @@ function stableAppImage(env = process.env, home = os.homedir()) {
   if (path.resolve(real) === path.resolve(link)) return link;
   try {
     let st = null; try { st = fs.lstatSync(link); } catch {}
-    if (st && !st.isSymbolicLink()) return real; // (a real file kept there by hand is never replaced)
+    if (st && !st.isSymbolicLink()) return real;
     let now = null; try { now = fs.readlinkSync(link); } catch {}
     if (now !== real) { fs.mkdirSync(path.dirname(link), { recursive: true }); if (st) { try { fs.unlinkSync(link); } catch {} } fs.symlinkSync(real, link); }
     return link;
-  } catch { return real; } // (a folder that can't be written: the AppImage itself, as before)
+  } catch { return real; }
 }
 module.exports = { isLinux, appRoot, isRetroArch, retroCore, unzip, unzipAsync, zipList, stableAppImage };

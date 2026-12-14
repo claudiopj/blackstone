@@ -1,6 +1,6 @@
-// (beta.14) Find a logo's Commons search (main/logofind.js) against a pretend Wikimedia Commons: which files count, licences,
-// keys, and that only Commons addresses are ever fetched. Also Search the web's install check (main/modelfind.js installLogo).
-// node ci/logofind-test.js   (no Electron, no internet)
+
+
+
 const fs = require('fs'), path = require('path'), os = require('os'), Module = require('module');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-logofind-'));
 let fails = 0; const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
@@ -46,7 +46,7 @@ const fake = async u => {
   const n = fetched.length; await L.search('dreamcast'); ok(fetched.length === n, 'a second search within the hour is answered from memory');
   ok(fetched.every(u => /^https:\/\/(commons|upload|thumb)\.wikimedia\.org\//.test(u)), 'only Wikimedia addresses were ever fetched');
 
-  // Search the web: the downloaded file must really be a picture
+
   const themesDir = path.join(root, 'themes'); const calls = [];
   const req = Module.prototype.require;
   Module.prototype.require = function (id) {

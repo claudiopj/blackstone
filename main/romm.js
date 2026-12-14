@@ -1,16 +1,5 @@
 'use strict';
-// (beta.12) RomM server client (Node, the main process: RomM's CORS rules block the page).
-// - Sign-in: QR pairing with the device flow (RomM 5.0+, /api/auth/device/*), or an 8-digit code (RomM 4.8-4.9,
-//   /api/client-tokens/exchange). The token only lives in memory here: the caller keeps it (encrypted) and hands it
-//   back with setToken() on the next start.
-// - Library: every platform RomM has that matches a Blackstone console. Incremental: only ROMs updated after the last
-//   sync are fetched (updated_after), deletions are found with a light id sweep, and a saved copy (romm-library.json
-//   in dataDir) answers when the server can't be reached.
-// - Covers: downloaded once into dataDir/romm-covers/<romId>.<ext> and never again.
-// - Downloads: resumable (a .part file and a Range request), checked with RomM's size and hashes (sha1, else md5, else
-//   crc32). A game made of several files arrives as a zip, which is unpacked and each file checked.
-// Every request has a timeout (an AbortController); nothing here blocks the event loop for long: pages are fetched
-// one after another with a pause between, files are hashed and unpacked as streams.
+
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -44,7 +33,6 @@ const err = (code, msg) => Object.assign(new Error(msg || code), { code });
 const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 const num = v => (typeof v === 'number' && isFinite(v) ? v : (typeof v === 'string' && /^\d+$/.test(v) ? +v : null));
 
-// ---------- set-up
 function init(opts = {}) {
   if (opts.dataDir) dataDir = opts.dataDir;
   if (typeof opts.log === 'function') log = opts.log;
@@ -52,15 +40,13 @@ function init(opts = {}) {
   return { ok: true };
 }
 
-// (beta.12) an address typed without http:// or https://: https, except a server on the home network (a private or
-// loopback IP, localhost, a .local / .lan / .home name or a one-word name), which is usually plain http
 function withScheme(u) {
   u = String(u || '').trim(); if (!u || /^https?:\/\//i.test(u)) return u;
   const host = u.replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
   const home = /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host) || host === 'localhost' || host === '::1' || /\.(local|lan|home|internal)$/.test(host) || !host.includes('.');
   return (home ? 'http://' : 'https://') + u;
 }
-// the origin a server address leads to ('' when there's none): RomM's sign-in token is only ever sent to the origin it was paired with
+
 function originOf(url) { try { const u = withScheme(url); return u ? new URL(u).origin : ''; } catch { return ''; } }
 function setServer(url, opts = {}) {
   let u = String(url || '').trim();
@@ -77,7 +63,6 @@ function setServer(url, opts = {}) {
   return { ok: true, url: base };
 }
 
-// (beta.12) a pairing in progress is only dropped when the token really changes (Test, or a Settings save, used to end it)
 function setToken(t) { const nt = t ? String(t).trim() : null; if (nt !== token) pair = null; token = nt; }
 
 function status() { return { server: base, hasToken: !!token, pairing: !!pair, syncing: !!syncing, downloads: [...active.keys()] }; }
@@ -85,9 +70,6 @@ function status() { return { server: base, hasToken: !!token, pairing: !!pair, s
 const cacheFile = () => (dataDir ? path.join(dataDir, 'romm-library.json') : null);
 const coversDir = () => (dataDir ? path.join(dataDir, 'romm-covers') : null);
 
-// ---------- requests
-// "Skip certificate check" (a home server with its own certificate): Node's fetch takes an undici dispatcher; the
-// undici Agent class is reached through the global dispatcher Node creates on its first fetch.
 async function getDispatcher() {
   if (!skipTls || fetchImpl !== globalThis.fetch) return undefined;
   if (dispatcher) return dispatcher;
@@ -113,13 +95,11 @@ function linkSignal(ctl, signal) {
 function netError(e, signal) {
   if (signal && signal.aborted) return Object.assign(err('aborted', 'cancelled'), { name: 'AbortError' });
   if (e && e.code && /^(auth|not-found|hash-mismatch|no-space|http-\d+|offline|aborted|range)$/.test(e.code)) return e;
-  if (e && e.code === 'ENOSPC') return err('no-space', 'the disk is full'); // (beta.12) a full disk isn't "RomM can't be reached"
+  if (e && e.code === 'ENOSPC') return err('no-space', 'the disk is full');
   const why = (e && e.cause && (e.cause.code || e.cause.message)) || (e && e.message) || 'network';
   return err('offline', 'server not reachable: ' + why);
 }
 
-// One API call: JSON in and out (or the raw bytes with as:'buffer'). Throws {code:'offline'|'aborted'} on network
-// trouble; an HTTP error comes back as {ok:false, status}.
 async function call(p, o = {}) {
   if (!base) throw err('no-server');
   if (!fetchImpl) fetchImpl = globalThis.fetch;
@@ -147,7 +127,6 @@ async function call(p, o = {}) {
   finally { clearTimeout(timer); unlink(); }
 }
 
-// ---------- pairing
 async function getDeviceId() {
   if (deviceId) return deviceId;
   const f = dataDir ? path.join(dataDir, 'romm-device.json') : null;
@@ -162,7 +141,6 @@ async function getDeviceId() {
 function clientVersion() { try { return require('../package.json').version; } catch { return '0'; } }
 function osName() { return process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : process.platform; }
 
-// The server's reason in an error answer: {"error":"slow_down"} (OAuth style) or {"detail":"slow_down"} (FastAPI).
 function reasonOf(j) {
   if (!j || typeof j !== 'object') return '';
   const d = j.detail;
@@ -191,7 +169,6 @@ async function pairStart(opts = {}) {
   return { ok: true, userCode: j.user_code, qrUrl: /^https?:\/\//i.test(vp) ? vp : base + (vp.startsWith('/') ? vp : '/' + vp), expiresAt: pair.expiresAt, interval: interval / 1000 };
 }
 
-// One poll, never sooner than the server's interval (pending answers carry wait: ms until the next poll is due).
 async function pairPoll() {
   const p = pair;
   if (!p) return { state: 'expired' };
@@ -217,7 +194,6 @@ async function pairPoll() {
   return { state: 'pending', wait: p.interval * timeScale };
 }
 
-// Polls until the pairing ends (or the signal stops it).
 async function pairWait(opts = {}) {
   for (;;) {
     if (opts.signal && opts.signal.aborted) return { state: 'cancelled' };
@@ -244,7 +220,6 @@ async function pairWithCode(code) {
   return { ok: true, token };
 }
 
-// A cheap check: the server's version (no sign-in needed) and one signed-in call.
 async function test() {
   if (!base) return { ok: false, error: 'no-server' };
   let version = null;
@@ -262,9 +237,6 @@ async function test() {
   } catch (e) { return { ok: false, version, error: e.code || 'offline' }; }
 }
 
-// ---------- RomM platform -> Blackstone console
-// RomM's own slugs (IGDB-style) and the usual folder names. Anything not here is matched against the consoles' ROM
-// folder names in systems.js; no match = skipped.
 const SLUGS = {
   gc: ['ngc', 'gamecube', 'gc', 'gcn', 'nintendo-gamecube'],
   wii: ['wii'],
@@ -318,7 +290,6 @@ function mapSlug(p) {
   return slugIndex.get(slug) || slugIndex.get(fsSlug) || folderIndex.get(normFolder(slug)) || folderIndex.get(normFolder(fsSlug)) || null;
 }
 
-// ---------- library
 const tsOf = s => { const t = Date.parse(s); return isFinite(t) ? t : 0; };
 
 function coverUrlOf(it) {
@@ -419,7 +390,6 @@ async function library(opts = {}) {
   return syncing;
 }
 
-// Every page of a platform's ROMs (after `since` when given), one after another.
 async function pages(p, since, signal, onPage) {
   for (let offset = 0, first = true; ; first = false) {
     const q = new URLSearchParams({
@@ -439,7 +409,6 @@ async function pages(p, since, signal, onPage) {
   }
 }
 
-// All ROM ids of a platform in one light request (RomM's rom_id_index); null when the server doesn't give it.
 async function idSweep(p, signal) {
   const q = new URLSearchParams({ platform_ids: String(p.id), limit: '1', offset: '0', with_char_index: 'false', with_filter_values: 'false', with_rom_id_index: 'true', with_total: 'false' });
   const r = await call('/api/roms?' + q, { timeout: T.page, signal });
@@ -531,7 +500,6 @@ async function sync(c, opts) {
   return out(c, { fetched, removed });
 }
 
-// ---------- covers
 function imageExt(buf) {
   if (!buf || buf.length < 12) return null;
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
@@ -559,7 +527,7 @@ async function covers(games, opts = {}) {
   let downloaded = 0, failed = 0, next = 0; const so = signOuts;
   const worker = async () => {
     while (next < todo.length) {
-      if ((opts.signal && opts.signal.aborted) || so !== signOuts) return; // (signed out meanwhile: no covers written back)
+      if ((opts.signal && opts.signal.aborted) || so !== signOuts) return;
       const g = todo[next++];
       try {
         const r = await call(g.coverUrl, { as: 'buffer', auth: false, timeout: T.cover, signal: opts.signal, maxBytes: COVER_MAX_BYTES });
@@ -582,7 +550,6 @@ async function covers(games, opts = {}) {
   return { paths, downloaded, failed };
 }
 
-// ---------- hashes
 let CRC_T = null;
 function crc32Table(buf, prev = 0) {
   if (!CRC_T) {
@@ -595,7 +562,6 @@ function crc32Table(buf, prev = 0) {
 }
 const crc32 = (buf, prev = 0) => (typeof zlib.crc32 === 'function' ? zlib.crc32(buf, prev) : crc32Table(buf, prev));
 
-// The strongest hash RomM gave for a file: sha1, else md5, else crc32 (one pass, one hash).
 const algoFor = want => (want && want.sha1 ? 'sha1' : want && want.md5 ? 'md5' : want && want.crc ? 'crc' : null);
 
 function hasher(algo) {
@@ -628,7 +594,6 @@ async function hashFile(file, algo, signal) {
   return h.result();
 }
 
-// ---------- zip (RomM sends a game made of several files as one zip)
 async function readAt(fh, pos, len) {
   const b = Buffer.alloc(len);
   let got = 0;
@@ -685,7 +650,6 @@ async function zipEntries(zipPath) {
   } finally { await fh.close(); }
 }
 
-// Unpacks into outDir (nothing outside it), hashing each file on the way. Returns [{name, file, size, algo, value}].
 async function unzip(zipPath, outDir, wantFor, onProgress, signal) {
   const list = await zipEntries(zipPath);
   const root = path.resolve(outDir);
@@ -720,7 +684,6 @@ async function unzip(zipPath, outDir, wantFor, onProgress, signal) {
   return outFiles;
 }
 
-// ---------- downloads
 function safeName(n) {
   let s = path.basename(String(n || '').replace(/\\/g, '/')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '');
   if (!s || s === '.' || s === '..') s = 'game';
@@ -729,7 +692,6 @@ function safeName(n) {
 
 async function sizeOf(f) { try { return (await fsp.stat(f)).size; } catch { return -1; } }
 
-// HEAD: the file's full size (when a resume asks for more than there is).
 async function headSize(url, signal) {
   try {
     const r = await call(url, { method: 'HEAD', signal, timeout: T.api, headers: { 'Accept-Encoding': 'identity' } });
@@ -737,7 +699,6 @@ async function headSize(url, signal) {
   } catch { return null; }
 }
 
-// Downloads url into `part`, carrying on from what's already there (Range). Resolves when the server's bytes are all in.
 async function fetchToPart(url, part, expect, onProgress, signal) {
   let have = await sizeOf(part);
   if (have < 0) have = 0;
@@ -848,7 +809,7 @@ async function doDownload(game, destDir, opts) {
   const final = path.join(destDir, multi ? name + '.zip' : name);
   const outDir = multi ? path.join(destDir, name) : null;
   if (!multi && game.size && await sizeOf(final) === game.size) return { file: final, files: [final], multi: false, already: true };
-  // (beta.12) a different file of yours with that name is never replaced: RomM's copy is saved beside it as "Name (RomM).ext"
+
   const altFinal = !multi ? path.join(destDir, path.basename(name, path.extname(name)) + ' (RomM)' + path.extname(name)) : null;
   if (altFinal && game.size && await sizeOf(altFinal) === game.size) return { file: altFinal, files: [altFinal], multi: false, already: true };
   if (multi) { const done = await multiDone(game, outDir); if (done) return { file: launchFile(done), dir: outDir, files: done.map(f => f.file), multi: true, extracted: true, already: true }; }
@@ -913,8 +874,6 @@ async function doDownload(game, destDir, opts) {
   return { file: launchFile(files), dir: outDir, files: files.map(f => f.file), multi: true, extracted: true, verified: files.some(f => byName.has(safeName(f.name).toLowerCase())) ? 'files' : 'zip', resumed };
 }
 
-// ---------- sign out
-// (beta.12) signOuts: a sync or cover download still running when you sign out mustn't write the library or covers back
 let signOuts = 0;
 async function forget() {
   signOuts++;

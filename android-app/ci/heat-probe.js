@@ -1,8 +1,5 @@
-﻿// Heat / efficiency probe (a developer tool, not part of the GitHub build): how much work each screen does while
-// nobody touches anything. Opens the pretend Thor (?fakeNative=1, with the bottom page in its preview frame and a
-// controller plugged in, like the built-in pad), leaves each place idle, then reads perf-meter.js on both screens.
-// It draws in software, so compare the counts (callbacks, draw calls, idle frames, animations), not the timings.
-// Usage: node ci/heat-probe.js <www dir> [out.json]
+﻿
+
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -11,7 +8,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), p = path.join(WWW, u === '/' ? 'index.html' : u);
   if (!p.startsWith(WWW)) { r.writeHead(403); return r.end(); }
   fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
-// the Thor's own controller is always there: a pad that's connected but untouched
+
 const PAD = `(() => { const pad = { id: 'Thor pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0],
   buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
   Navigator.prototype.getGamepads = function () { return [pad, null, null, null]; }; })();`;
@@ -31,14 +28,14 @@ server.listen(0, async () => {
       c.setupDone = true; await api.saveConfig(c); await api.scan(); });
     await page.goto(base + '&bottomPreview=1'); await page.bringToFront(); await page.waitForTimeout(7000);
     const bottom = () => page.frames().find(f => /bottom\.html/.test(f.url()));
-    // idle long enough for the meter (and any idle pause) to count it as idle, then measure a quiet stretch
+
     async function measure(name, settle = 6000, secs = 4000) {
       await page.waitForTimeout(settle);
       await page.evaluate(() => window.BS_METER && BS_METER.reset()); const fr = bottom(); if (fr) await fr.evaluate(() => window.BS_METER && BS_METER.reset()).catch(() => {});
       await page.waitForTimeout(secs);
       const top = await page.evaluate(() => window.BS_METER ? BS_METER.snap(true) : null);
       const bot = fr ? await fr.evaluate(() => window.BS_METER ? BS_METER.snap(true) : null).catch(() => null) : null;
-      // who asks for the frames (with TRACE=1): the first line of each caller's stack outside this probe
+
       if (process.env.TRACE) top.who = await page.evaluate(() => new Promise(done => { const seen = {}, r = window.requestAnimationFrame;
         window.requestAnimationFrame = function (fn) { const s = (new Error().stack || '').split('\n').slice(2, 4).map(l => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '')).join(' < '); seen[s] = (seen[s] || 0) + 1; return r.call(this, fn); };
         setTimeout(() => { window.requestAnimationFrame = r; done(seen); }, 500); }));

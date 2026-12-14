@@ -1,8 +1,3 @@
-// Runs ONE device-test pass on its own (a dev helper; web-device-test.js runs them all).
-//   cd android-app; node copy-web.js; node ci/run-pass.js look-sound-test.js [out-folder]
-// The pass file is one of ci/*.js that exports async ({ browser, base, check, newPage, OUT }). Same set-up as
-// web-device-test.js: a static server on www/, real controllers on this PC hidden (a resting stick otherwise moves the
-// pages), window.__padHold for pretend pads, the Thor-like 853x480 @2.25 touch page from newPage().
 'use strict';
 const path = require('path'), http = require('http'), fs = require('fs');
 const { chromium } = require('playwright');

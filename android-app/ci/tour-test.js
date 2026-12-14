@@ -1,8 +1,3 @@
-// Device test pass "tour" (beta.11), run by web-device-test.js: the shelf tour (renderer/tour.js) on the Windows page at
-// 1600 x 900. Settings → Shelf & museum → More options → Show the tour starts it (beta.14); it opens each screen in turn (Details, Inspect, the quick menu,
-// the Art Studio, Settings) with a spotlight and a card that stay on screen; Enter goes on, Esc ends it and closes
-// whatever it opened, and it's marked done. With a controller, A goes on and B ends it. An install set up before this
-// version doesn't get it on its own; the Android page never has it. Checks results, never speed. Screenshots: tour-*.png.
 'use strict';
 const path = require('path');
 
@@ -11,7 +6,7 @@ const STEPS = ['Welcome', 'Consoles', 'Your games', 'Find a game', 'Details', 'I
 module.exports = async function tourPass({ browser, base, check, OUT }) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   ctx.setDefaultTimeout(90000);
-  // a pretend controller the test presses (connected all along, as the shelf reads pads it saw from the start)
+
   await ctx.addInitScript(() => {
     const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })), axes: [0, 0, 0, 0] };
@@ -19,7 +14,7 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
     Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
     window.__press = async (i, ms = 120) => { pad.buttons[i].pressed = true; pad.buttons[i].value = 1; pad.timestamp++; await new Promise(r => setTimeout(r, ms)); pad.buttons[i].pressed = false; pad.buttons[i].value = 0; pad.timestamp++; await new Promise(r => setTimeout(r, 200)); };
   });
-  // (the spotlight's slide is switched off here: a busy machine measured it part-way)
+
   await ctx.addInitScript(() => { addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#bsTour .bt-spot{transition:none!important}'; document.head.appendChild(s); }); });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -30,13 +25,12 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
     await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && window.BS_TOUR && window.Setup, null, { timeout: 90000, polling: 250 });
     await page.waitForTimeout(2000);
     for (let i = 0; i < 6; i++) { if (await page.evaluate(() => { const g = Shelf._lib.cur(); return !!g && g.kind === 'rom'; })) break; await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700); }
-    // an install set up before this version: nothing on its own
+
     await page.waitForTimeout(6000);
     const auto = await page.evaluate(() => BS_TOUR.on());
 
-    // (counts the Inspect step's turns of the case)
     await page.evaluate(() => { window.__turns = 0; const o = Shelf._tour.inspectTurn; Shelf._tour.inspectTurn = () => { window.__turns++; o(); }; });
-    // Settings → Shelf & museum → More options → Show the tour (beta.14: the tour's row moved to the tab's More options page)
+
     const row = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), rowsOn = () => [...document.querySelectorAll('#bss .bss-row')];
       Setup.open({ page: 'shelf' }); for (let i = 0; i < 40 && !document.querySelector('#bss.on .bss-row'); i++) await w(150); await w(600);
       const mo = rowsOn().find(e => /^\s*More options/.test(e.textContent)); if (mo) mo.click();
@@ -45,7 +39,6 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
       const b = r && [...r.querySelectorAll('button, .btn, [role="button"]')].find(e => /Start/.test(e.textContent)); if (b && !(window.BS_TOUR && BS_TOUR.on())) b.click();
       for (let i = 0; i < 40 && !BS_TOUR.on(); i++) await w(150); return { more: !!mo, found: !!r, on: BS_TOUR.on(), settings: Settings.isOpen() }; });
 
-    // every step with Enter: its screen, the spotlight and the card on screen and apart
     const seen = [];
     for (let n = 0; n < 12 && row.on; n++) {
       await settled(); await page.waitForTimeout(700);
@@ -70,11 +63,10 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
       JSON.stringify({ off: seen.filter(s => !s.card || !s.apart).map(s => s.k), noSpot: seen.filter(s => !s.spot).map(s => s.k) }));
     check('Tour: Esc ends it, closes what it opened and remembers it was seen', !after.on && after.mode === 'browse' && !after.settings && !after.qm && after.done, JSON.stringify(after));
 
-    // with a controller: A goes on, B ends it (and nothing reaches the shelf meanwhile)
     const padRun = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); __plug(true); window.dispatchEvent(new Event('gamepadconnected')); await w(500);
       const g0 = Shelf._qs().g; BS_TOUR.start(); for (let i = 0; i < 40 && !BS_TOUR.on(); i++) await w(100); await w(1200);
       const k0 = BS_TOUR._step(); await __press(0); await w(1500); const k1 = BS_TOUR._step();
-      // the d-pad doesn't change step (it nudges Next); RB goes on, LB back
+
       await __press(15); await __press(13); await w(400); const kDir = BS_TOUR._step(), nudged = !!document.querySelector('#bsTour .bt-next.nudge');
       await __press(5); await w(1500); const k2 = BS_TOUR._step(); await __press(4); await w(1500); const k3 = BS_TOUR._step(); await __press(5); await w(1500);
       const glyphs = document.querySelectorAll('#bsTour .bt-keys .g, #bsTour .bt-acts .g').length;
@@ -85,7 +77,6 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
   } catch (e) { check('Tour pass ran to the end', false, e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); }
   await ctx.close();
 
-  // a new install: setup from Welcome to Open Blackstone (as ci/setup-test.js goes), then the tour starts on its own, once
   const fctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await fctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); } catch (e) {} });
   const fp = await fctx.newPage();
@@ -107,9 +98,7 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
       owedInSetup && on && first === 'Welcome' && cleared, JSON.stringify({ owedInSetup, on, first, cleared }));
   } catch (e) { check('Tour (new install) ran to the end', false, e && e.message); }
   await fctx.close();
-  // Blackstone closed straight after setup, before the tour came up: still owed (the page's own storage, which setup's save
-  // of the settings can't undo), so the next start brings it. (This test page keeps its settings in memory only, so the
-  // next start is a page with setup done and the tour owed.) After it ends, a later start doesn't bring it back
+
   const octx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await octx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); } catch (e) {}
     try { if (!sessionStorage.getItem('t-once')) { sessionStorage.setItem('t-once', '1'); localStorage.setItem('bs-tour-pending', '1'); } } catch (e) {} });
@@ -125,8 +114,6 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
   } catch (e) { check('Tour (owed) ran to the end', false, e && e.message); }
   await octx.close();
 
-  // (bug review) Settings closing with a classic page still over it (the phone companion's Play does that) takes the page
-  // too, so it can't stay over the shelf; Settings opened again straight away still closes
   const sctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await sctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); } catch (e) {} });
   const sp = await sctx.newPage();
@@ -143,8 +130,6 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
   } catch (e) { check('Settings close (classic page) ran to the end', false, e && e.message); }
   await sctx.close();
 
-  // (beta.12) RocketLauncher in Settings → Consoles (beta.14: Library › More options, page "more-consoles"): found (?rl=1, the pretend one), its switch, the front end; GameCube's page
-  // gets "Start games with" and the folder check once it's on; nothing at all when RocketLauncher isn't there
   const rlRows = async (q, on) => { const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
     await ctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); } catch (e) {} });
     const pg = await ctx.newPage(); let o = null;
@@ -163,7 +148,6 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
     rOn.gc && /^Start games with .*RocketLauncher/.test(rOn.gc[1] || '') && rOn.gc.some(n => /^RocketLauncher system name Nintendo GameCube/.test(n)) && rOn.gc.some(n => /^Games folder for RocketLauncher Matches/.test(n)) &&
     rOff && rOff.consoles && rOff.consoles.length === 1 && /Not found/.test(rOff.consoles[0]), JSON.stringify({ gc: rOn && rOn.gc, err: rOn && rOn.err, off: rOff }).slice(0, 700));
 
-  // the Android page: never
   const actx = await browser.newContext({ viewport: { width: 853, height: 480 }, deviceScaleFactor: 2.25, isMobile: true, hasTouch: true });
   const ap = await actx.newPage();
   try {
@@ -172,7 +156,7 @@ module.exports = async function tourPass({ browser, base, check, OUT }) {
     const a = await ap.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const started = BS_TOUR.start();
       const has = () => [...document.querySelectorAll('#bss .bss-row')].some(e => /Show the tour/.test(e.textContent));
       Setup.open({ page: 'shelf' }); for (let i = 0; i < 40 && !document.querySelector('#bss.on .bss-row'); i++) await w(150); await w(500); const row = has();
-      /* (beta.14: on Windows the row is on Shelf & museum's More options page; Android's tab may have none) */
+
       const mo = [...document.querySelectorAll('#bss .bss-row')].find(e => /^\s*More options/.test(e.textContent)); if (mo) { mo.click(); await w(1200); }
       return { started, row, more: !!mo, moreRow: has() }; });
     check('Tour: not on Android (no tour, no Show the tour row)', !a.started && !a.row && !a.moreRow, JSON.stringify(a));

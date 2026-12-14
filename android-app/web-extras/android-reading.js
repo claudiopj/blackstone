@@ -1,24 +1,7 @@
-/* Blackstone on Android (0.3.2): magazines & guides. Added to the Android build only by copy-web.js; the Windows build has
-   its own (main/archive.js, main/library.js, the finder in setup.js).
-   - The store: free scans of classic game magazines and strategy guides from the Internet Archive (archive.org), as a
-     cover grid laid out for the Thor's top screen. Ready-made shelves (Nintendo Power, EGM, GamePro… and strategy guides,
-     your consoles' first) and a search. Every cover says its year and the download size before you download. Only items
-     anyone may download are offered (lending-library / borrow-only items are left out and refused). Controller (d-pad,
-     A / B / X / Y, L / R) and touch (tap a cover to look at it, tap again or Download to get it) both work. Opened from
-     Settings → Magazines & guides, and from the museum's reading corner (X there).
-   - Downloads: native (ReadingStore.java), straight to a file, several ranged connections, resumable, cancellable,
-     two at a time. Saved in a "Blackstone Reading" folder beside the ROMs (Magazines/ and Guides/, a sub-folder per
-     series), or inside Blackstone when "Where box art is saved" says so or no folder can be written.
-   - The reading corner: window.blackstone.library / libraryCover / libraryPages for the museum (app.js reads them), from
-     "Blackstone Reading" and PC-style "Magazines" / "Guides" folders copied next to the ROMs, plus the app's own storage.
-     PDFs open in the museum's reader (pdf.js, which draws while the museum is paused under it); comic archives (.cbz)
-     are unpacked natively; a folder of page pictures is read as it is.
-   Performance: nothing runs while the shelf slides or the museum is being moved (idleTurn); the store has no animation
-   loop (progress comes from native events); covers load only near the screen (IntersectionObserver). */
 (function () {
   'use strict';
   const C = window.BS_ANDROID_CTX;
-  if (!C) return; // only with the Android adapter (on the device, or the ?fakeNative=1 pretend device)
+  if (!C) return;
   const { N, st, ready, gated, slowDown, idleTurn, fileUrl, pdfLib, toJpegB64, load, store, log, isNative } = C;
   const api = window.blackstone;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -33,7 +16,6 @@
   const fake = !isNative;
   if (fake) installFake();
 
-  // ---------- the Internet Archive's search (main/archive.js's query rules) ----------
   const RESTRICT = 'mediatype:texts AND NOT access-restricted-item:true AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary)';
   const fold = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '');
   function terms(text) {
@@ -68,16 +50,12 @@
   const docItem = d => ({ id: d.identifier, title: first(d.title || d.identifier).slice(0, 200), date: first(d.date || d.year).slice(0, 10), downloads: +d.downloads || 0,
     thumb: fake ? fakeThumb(d.identifier) : `https://archive.org/services/img/${encodeURIComponent(d.identifier)}` });
   const okId = id => /^[A-Za-z0-9._-]{1,100}$/.test(String(id || ''));
-  // "Game Informer Issue 150", "GamePro_June_1995" → the magazine's name (its series folder), as setup.js does on Windows
+
   const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|xmas|christmas|spring|summer|autumn|fall|winter|holiday';
   const seriesOf = t => { const s0 = String(t || '').replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
     const m = new RegExp(`^(.*?)(?:\\s*[-–:,]?\\s*(?:issue|vol\\.?|volume|no\\.?|number|#)\\s*\\d|\\s*[-–:,(]?\\s*\\b(?:${MONTH})\\b|\\s+\\d{1,4}\\b|\\s*\\(\\d{4})`, 'i').exec(s0);
     const s = (m ? m[1] : '').replace(/[\s\-–:,(]+$/, '').trim(); return s.length > 2 && s.length < 60 ? s : ''; };
 
-  // ---------- what an item offers, and how big it is (its metadata lists every file with its size) ----------
-  // On the Thor: one file to read, best first: the uploader's own PDF (several big ones = a bundle of issues), a comic
-  // archive (.cbz, or the uploader's own .zip of pages), the PDF the archive made from the scans, and last its smaller
-  // "text" PDF. Items with only page scans (no PDF at all) aren't offered here (hundreds of separate page requests).
   const isOrig = f => /original/.test(f.source || '');
   function planFiles(meta) {
     const files = (meta.files || []).filter(f => f && typeof f.name === 'string' && f.private !== 'true' && !f.name.split('/').some(p => p === '..' || p === '' || p === '.'))
@@ -92,7 +70,7 @@
     const L = [...orig, ...arch, ...derived, ...small].slice(0, 4);
     return L.length ? { type: 'file', files: L, size: L[0].size } : null;
   }
-  const checks = new Map(); // id → promise of { ok, type, files, size, title, date } | { ok: false, why: borrow | nofile | missing | busy | offline }
+  const checks = new Map();
   function check(id) {
     id = String(id); if (checks.has(id)) return checks.get(id);
     const p = (async () => {
@@ -110,15 +88,11 @@
   const whyText = c => c.why === 'borrow' ? 'Borrow-only on the Internet Archive' : c.why === 'nofile' ? 'Page scans only (no PDF)' : c.why === 'missing' ? 'No longer on the Internet Archive' : c.why === 'busy' ? 'archive.org is busy' : 'Offline';
   const dlUrl = (id, name) => `https://archive.org/download/${encodeURIComponent(id)}/${String(name).split('/').map(encodeURIComponent).join('/')}`;
 
-  // ---------- what's remembered (reading.json) ----------
-  // owned: archive item → the file it became; covers: a library item → its cover picture (app storage); pend: downloads
-  // not finished (shown as paused, carried on from where they got to); lib: the last look through the folders
   const db = { v: 1, owned: {}, covers: {}, pend: {}, lib: [] };
   const dbReady = ready.then(async () => { const d = await load('reading.json', null); if (d && typeof d === 'object') Object.assign(db, d); }).catch(() => {});
   let saveT = 0;
   function saveDb(soon) { clearTimeout(saveT); saveT = setTimeout(async () => { saveT = 0; await idleTurn(20000); store('reading.json', db); }, soon ? 300 : 2500); }
 
-  // ---------- where: "Blackstone Reading" beside the ROMs (the main ROMs folder, else the first games folder), or inside Blackstone ----------
   const ui = () => (st.config && st.config.ui) || {};
   function romTree() {
     const c = st.config || {}, rr = c.romRoot;
@@ -129,14 +103,12 @@
   function saveRoot() { const t = romTree(); return ui().artWhere === 'app' || !t ? { tree: '', where: 'app' } : { tree: t.tree, where: 'roms', path: t.path }; }
   const whereText = () => { const r = saveRoot(); return r.where === 'app' ? 'Inside Blackstone' : `${String(r.path).split('/').filter(Boolean).pop() || 'ROMs'}/Blackstone Reading`; };
 
-  // ---------- the reading corner's list: every magazine and guide on the device ----------
   const IMG = /\.(jpe?g|png|webp|gif)$/i, BOOK = /\.(pdf|cbz|zip)$/i, EXTS = ['pdf', 'cbz', 'zip', 'jpg', 'jpeg', 'png', 'webp', 'gif'];
   const titleOf = n => String(n).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
   const kindOf = n => /^magazines?$/i.test(n) ? 'magazine' : /^(strategy )?guides?$/i.test(n) ? 'guide' : null;
   const idOf = src => 'rd-' + hash(src);
   const lib = { items: new Map(), list: [], byFile: new Set(), at: 0, scanning: null, sig: '' };
-  // files of one Magazines / Guides folder → items: each PDF / archive is one; a folder holding page pictures is one
-  // (its name the title); folders above become the series ("Nintendo Power · 1992")
+
   function group(kind, files, out) {
     const pics = new Map();
     for (const f of files) {
@@ -158,14 +130,14 @@
       const kinds = [];
       for (const d of top) {
         if (/^blackstone reading$/i.test(d.name)) { try { for (const k of ((await N.listDirs({ uri: d.uri })) || {}).dirs || []) { const kk = kindOf(k.name); if (kk) kinds.push({ kind: kk, uri: k.uri }); } } catch {} }
-        else { const kk = kindOf(d.name); if (kk) kinds.push({ kind: kk, uri: d.uri }); } // PC-style "Magazines" / "Guides" copied next to the ROMs
+        else { const kk = kindOf(d.name); if (kk) kinds.push({ kind: kk, uri: d.uri }); }
       }
       for (const k of kinds) {
         let files = []; try { files = ((await N.listFiles({ uri: k.uri, exts: EXTS, depth: 3 })) || {}).files || []; } catch {}
         group(k.kind, files.map(f => ({ name: f.name, dir: f.dir || '', src: f.uri, size: f.size })), out);
       }
     }
-    try { // inside Blackstone (no writable games folder, or "Inside Blackstone")
+    try {
       const r = await N.readingLocal(), by = { magazine: [], guide: [] };
       for (const f of (r && r.files) || []) if (by[f.kind]) by[f.kind].push({ name: f.name, dir: f.dir || '', src: f.path, size: f.size });
       group('magazine', by.magazine, out); group('guide', by.guide, out);
@@ -180,7 +152,7 @@
   async function rescan() {
     if (lib.scanning) return lib.scanning;
     lib.scanning = (async () => {
-      await dbReady; await idleTurn(15000); // (beta.7: at most 15 s: listing folders is the native side's work, and it must not wait forever)
+      await dbReady; await idleTurn(15000);
       const items = await scanLib(), sig = items.map(i => i.id).join(',');
       lib.at = Date.now(); const changed = sig !== lib.sig; lib.sig = sig; adopt(items);
       if (changed) { db.lib = items; saveDb(); try { dispatchEvent(new CustomEvent('bs-library-changed')); } catch {} }
@@ -190,13 +162,13 @@
   }
   async function libraryList() {
     await dbReady;
-    if (!lib.at && !lib.list.length && Array.isArray(db.lib) && db.lib.length) { adopt(db.lib); lib.sig = db.lib.map(i => i.id).join(','); } // last time's list at once…
-    if (Date.now() - lib.at > 30000) { const p = rescan().catch(() => lib.list); if (!lib.list.length) await p; } // …and a fresh look in the background
+    if (!lib.at && !lib.list.length && Array.isArray(db.lib) && db.lib.length) { adopt(db.lib); lib.sig = db.lib.map(i => i.id).join(','); }
+    if (Date.now() - lib.at > 30000) { const p = rescan().catch(() => lib.list); if (!lib.list.length) await p; }
     return lib.list.map(pub);
   }
-  // what the page may load: a file of the app's own (Capacitor's local server), a picked folder's document (content://)
+
   const urlOfFile = p => !p ? null : fake ? fakeUrl(p) : fileUrl(p);
-  // (a content:// page gets '#p' so the reader's "?t=<size>" lands in the fragment, never in the document's address)
+
   const imgUrl = src => fake ? fakeUrl(src) : fileUrl(src) + (/^content:/.test(src) ? '#p' : '');
   const pdfUrl = src => fake ? fakePdfUrl(src) : fileUrl(src);
   const coverKey = it => (it.id + '-' + (it.size || 0)).replace(/[^A-Za-z0-9._-]/g, '_');
@@ -204,11 +176,11 @@
     await dbReady; const it = lib.items.get(String(id)); if (!it) return null;
     const back = side === 'back';
     if (it.type === 'dir') { const f = back ? it.files[it.files.length - 1] : it.files[0]; return f ? imgUrl(f) : null; }
-    if (back) return null; // (the back cover of a PDF or an archive would mean opening all of it)
+    if (back) return null;
     const have = db.covers[coverKey(it)]; if (have) return urlOfFile(have);
     return makeCover(it);
   }
-  // covers nobody made yet (a PDF or an archive copied over from the PC): one at a time, only in quiet moments
+
   const coverQ = []; let coverBusy = false;
   function makeCover(it) { return new Promise(res => { coverQ.push({ it, res }); pumpCovers(); }); }
   async function pumpCovers() {
@@ -232,7 +204,7 @@
       await idleTurn();
       const page = await doc.getPage(1), v0 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: 760 / Math.max(1, v0.height) });
       const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
-      const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // (drawn on the CPU: the graphics card stays the museum's)
+      const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: x, viewport: v }).promise; page.cleanup();
       const b64 = await toJpegB64(c); c.width = c.height = 0;
       const r = await N.readingCover({ name: key, b64 }); return r && r.ok ? r.file : null;
@@ -245,8 +217,7 @@
     const r = await N.readingZip({ src: it.src, key: 'p-' + coverKey(it) });
     return { type: 'images', urls: ((r && r.files) || []).map(urlOfFile) };
   }
-  // pdf.js: Capacitor's file server answers byte-range requests with the whole file, so a PDF from it is always read as one
-  // stream (the reader's own getDocument calls included)
+
   (function rangesOff() {
     let real = window.pdfjsLib;
     const wrap = L => {
@@ -263,11 +234,10 @@
     };
     try { Object.defineProperty(window, 'pdfjsLib', { configurable: true, enumerable: true, get: () => real, set: v => { real = wrap(v); } }); if (real) real = wrap(real); } catch {}
   })();
-  // a download is in place (or a file went): looked through again once things are quiet
+
   let rescanT = 0; function rescanSoon(ms) { clearTimeout(rescanT); rescanT = setTimeout(() => { lib.at = 0; rescan().then(() => { paintAll(); repaintSettings(); }).catch(() => {}); }, ms == null ? 600 : ms); }
   const ownedFile = id => { const o = db.owned[id]; if (!o || !o.file) return null; return !lib.at || lib.byFile.has(o.file) || (o.files > 1) ? o.file : null; };
 
-  // ---------- downloads: two at a time, each from where it got to ----------
   const DL_PAR = 2, dl = { jobs: new Map(), q: [], running: 0, legacy: [] };
   dbReady.then(() => { for (const [id, p] of Object.entries(db.pend || {})) if (okId(id) && p && !dl.jobs.has(id)) dl.jobs.set(id, Object.assign({ id, state: 'paused', bytes: 0, total: p.size || 0, err: 'Paused: press it to carry on' }, p)); });
   const active = () => [...dl.jobs.values()].filter(j => j.state === 'run' || j.state === 'queued').length;
@@ -305,7 +275,7 @@
       if (!last) throw new Error("The download didn't finish.");
       db.owned[j.id] = { kind: j.kind, title: j.title, file: last.file, name: last.name, saved: last.saved, size: base, files: got, at: Date.now() };
       delete db.pend[j.id];
-      if (!bundle) { // the archive's own picture of page 1 as the cover (never opening a 100 MB PDF just for that)
+      if (!bundle) {
         const key = coverKey({ id: idOf(last.file), size: last.size || base });
         try { const cv = await N.readingCover({ name: key, urls: [`https://archive.org/download/${encodeURIComponent(j.id)}/page/n0_w800.jpg`, `https://archive.org/services/img/${encodeURIComponent(j.id)}`] }); if (cv && cv.ok) db.covers[key] = cv.file; } catch {}
       }
@@ -325,7 +295,7 @@
     const j = dl.jobs.get(id); if (!j) return false;
     if (j.state === 'queued') { j.state = 'cancelled'; dl.q = dl.q.filter(x => x !== j); dl.jobs.delete(id); delete db.pend[id]; saveDb(); if (j.rej) j.rej(new Error('Cancelled.')); j.done = null; }
     else if (j.state === 'run') { j.cancel = true; if (j.nid) Promise.resolve(N.readingCancel({ id: j.nid })).catch(() => {}); }
-    else { dl.jobs.delete(id); delete db.pend[id]; saveDb(); } // a failed / paused one: forgotten (its half file goes with the next try)
+    else { dl.jobs.delete(id); delete db.pend[id]; saveDb(); }
     paintJob(j); repaintSettings(); return true;
   }
   const progressFns = [];
@@ -339,7 +309,6 @@
   let repT = 0;
   function repaintSettings() { if (repT) return; repT = setTimeout(() => { repT = 0; try { if (window.Settings && Settings.isOpen && Settings.isOpen() && Settings.active && Settings.active()) Settings.repaint(); } catch {} }, 900); }
 
-  // ---------- the shelves ----------
   const MAGS = [
     ['np', 'Nintendo Power', 'title:("nintendo power")', 'date asc'],
     ['egm', 'Electronic Gaming Monthly', 'title:("electronic gaming monthly") OR collection:(electronic-gaming-monthly)', 'date asc'],
@@ -373,7 +342,6 @@
       ...cons.slice(0, 10).map(conShelf).map(s => mine.length ? s : Object.assign(s, { group: 'Guides by console' }))];
   }
 
-  // ---------- the store screen ----------
   const COLS = 6;
   const U = { open: false, el: null, zone: 'grid', list: [], si: 0, ri: 0, hi: 1, kind: 'magazine', text: '', plain: false, items: [], cur: 0, page: 0, total: 0, more: false,
     loading: false, err: '', gen: 0, osk: false, ok: [0, 0], from: '', onClose: null, msgT: 0, fullT: 0, io: null, cards: [], checking: 0 };
@@ -401,7 +369,7 @@
     Object.assign(U, { el, rail: q('.brd-rail'), grid: q('.brd-grid'), wrap: q('.brd-wrap'), empty: q('.brd-empty'), moreEl: q('.brd-more'), stitle: q('.brd-stitle'), count: q('.brd-count'),
       itB: q('.brd-it b'), itS: q('.brd-it span'), act: q('.brd-act'), msg: q('.brd-msg'), input: q('.brd-input'), oskEl: q('.brd-osk'), xHint: q('.brd-hint[data-k="x"]') });
     U.heads = HEAD.map(h => q(`[data-h="${h}"]`));
-    // touch / mouse
+
     q('.brd-back').onclick = () => close();
     U.heads[2].onclick = () => setKind('magazine', true); U.heads[3].onclick = () => setKind('guide', true);
     U.act.onclick = () => { wake(); primary(); };
@@ -416,10 +384,10 @@
     el.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     U.oskEl.addEventListener('click', e => { const b = e.target.closest('.brd-key'); if (!b) return; e.preventDefault(); wake(); U.ok = [+b.dataset.r, +b.dataset.c]; press(); paintOsk(); });
     U.io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const x of es) if (x.isIntersecting) { const img = x.target; U.io.unobserve(img); if (img.dataset.src) img.src = img.dataset.src; } }, { root: U.wrap, rootMargin: '500px 0px' }) : null;
-    // keys (and Android's back button, which arrives as Escape): taken before the shelf / Settings / museum see them
+
     addEventListener('keydown', e => {
       if (!U.open) return;
-      if (document.activeElement === U.input && !U.osk) { // typing with Android's own keyboard (the field was tapped)
+      if (document.activeElement === U.input && !U.osk) {
         e.stopImmediatePropagation();
         if (e.key === 'Enter') { e.preventDefault(); U.input.blur(); search(U.input.value); }
         else if (e.key === 'Escape' || e.key === 'ArrowDown') { e.preventDefault(); U.input.blur(); setZone(U.items.length ? 'grid' : 'rail'); }
@@ -427,7 +395,7 @@
       }
       const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', y: 'y', Y: 'y', x: 'x', X: 'x', PageUp: 'lb', PageDown: 'rb', q: 'lb', e: 'rb', '/': 'y' }[e.key];
       e.preventDefault(); e.stopImmediatePropagation(); wake();
-      if (U.osk && !/^Arrow/.test(e.key)) { // a keyboard plugged in while the on-screen one is up: typed straight in
+      if (U.osk && !/^Arrow/.test(e.key)) {
         if (e.key === 'Enter') search(U.text);
         else if (e.key === 'Backspace') { U.text = U.text.slice(0, -1); U.input.value = U.text; paintOsk(); }
         else if (e.key === 'Escape') { U.osk = false; paintOsk(); }
@@ -446,12 +414,12 @@
     U.list = shelves(); renderRail();
     const want = o.shelf ? U.list.findIndex(s => s.id === o.shelf) : U.list.findIndex(s => s.kind === U.kind && !s.search);
     U.el.classList.add('on'); document.body.classList.add('brd-open');
-    clearTimeout(U.fullT); U.fullT = setTimeout(() => { if (U.open) document.body.classList.add('brd-full'); }, 260); // after the fade in: nothing behind it is drawn
+    clearTimeout(U.fullT); U.fullT = setTimeout(() => { if (U.open) document.body.classList.add('brd-full'); }, 260);
     if (U.from === 'museum') try { Museum.setPaused(true, 'store'); } catch {}
     pad.primed = false; held.clear(); U.osk = false; paintOsk();
     pickShelf(want < 0 ? 2 : want, true); U.ri = U.si; U.zone = 'grid';
     paintKinds(); paintFocus();
-    rescan().catch(() => {}); // "Saved" marks for what's on the device
+    rescan().catch(() => {});
     snd('panel');
     return true;
   }
@@ -461,7 +429,7 @@
     clearTimeout(U.fullT); document.body.classList.remove('brd-full', 'brd-open'); U.el.classList.remove('on');
     if (U.from === 'museum') try { Museum.setPaused(false, 'store'); } catch {}
     const cb = U.onClose; U.onClose = null;
-    setTimeout(() => { if (!U.open) { U.grid.textContent = ''; U.cards = []; } }, 400); // its pictures go once it has faded out
+    setTimeout(() => { if (!U.open) { U.grid.textContent = ''; U.cards = []; } }, 400);
     if (cb) setTimeout(() => { try { cb(); } catch (e) { console.warn('reading: back', e); } }, 0);
   }
   function say(m, bad) { if (!U.el) return; clearTimeout(U.msgT); U.msg.textContent = m; U.msg.classList.toggle('bad', !!bad); U.msg.classList.add('on'); U.msgT = setTimeout(() => U.msg.classList.remove('on'), 3200); }
@@ -480,7 +448,7 @@
     if (s.kind && !s.search) U.kind = s.kind;
     paintKinds(); clearTimeout(U.pickT);
     reset(); U.stitle.textContent = s.search ? (U.text ? `“${U.text}”` : 'Search') : s.name;
-    if (now) loadMore(); else U.pickT = setTimeout(loadMore, 220); // (moving down the rail doesn't ask archive.org for every shelf passed)
+    if (now) loadMore(); else U.pickT = setTimeout(loadMore, 220);
   }
   function reset() { U.gen++; U.items = []; U.cur = 0; U.page = 0; U.total = 0; U.more = true; U.err = ''; U.plain = false; U.loading = false; U.grid.textContent = ''; U.cards = []; U.wrap.scrollTop = 0; paintStatus(); paintInfo(); }
   async function loadMore() {
@@ -499,7 +467,7 @@
       add.forEach(x => { x.kind = s.search ? U.kind : s.kind; x.series = s.search ? (x.kind === 'magazine' ? seriesOf(x.title) : '') : (s.series || (s.kind === 'magazine' ? seriesOf(x.title) : '')); });
       U.page = p; U.total = r.total; U.more = add.length > 0 && p * ROWS < r.total && p < 20;
       U.items.push(...add); appendCards(add);
-      if (U.toGrid && U.items.length && U.zone === 'rail') { U.zone = 'grid'; paintFocus(true); } U.toGrid = false; // (a search just made: its covers take the cursor)
+      if (U.toGrid && U.items.length && U.zone === 'rail') { U.zone = 'grid'; paintFocus(true); } U.toGrid = false;
       checkSoon();
     } catch (e) { if (gen === U.gen) { U.err = (e && e.message) || "archive.org didn't answer"; U.more = false; } }
     finally { if (gen === U.gen) { U.loading = false; paintStatus(); paintInfo(); } }
@@ -524,7 +492,6 @@
     else if (user && !shelf().search) { const i = U.list.findIndex(s => s.kind === k && !s.search && !s.mine); if (i >= 0) { U.ri = i; pickShelf(i, true); } }
   }
 
-  // ---------- the cover grid ----------
   function appendCards(list, replace) {
     if (replace) { U.grid.textContent = ''; U.cards = []; }
     const frag = document.createDocumentFragment(), start = U.cards.length;
@@ -547,7 +514,7 @@
     if (j && j.state === 'queued') return { k: 'queued' };
     if ((j && j.state === 'done') || ownedFile(it.id)) return { k: 'owned' };
     if (j && (j.state === 'failed' || j.state === 'paused')) return { k: 'failed', err: j.err };
-    if (c && !c.ok) return c.retry ? { k: 'checking' } : { k: 'no', why: whyText(c) }; // (busy / offline: asked again, still downloadable)
+    if (c && !c.ok) return c.retry ? { k: 'checking' } : { k: 'no', why: whyText(c) };
     return { k: c ? 'ok' : 'checking' };
   }
   function kindLabel(c) { return !c || !c.ok ? '' : c.type === 'bundle' ? `${c.files.length} PDFs` : (c.files[0].ext || 'pdf').toUpperCase(); }
@@ -562,14 +529,14 @@
     if (i === U.cur) paintInfo();
   }
   function paintJob(j) { if (!U.open) return; U.items.forEach((it, i) => { if (it.id === j.id) paintCard(i); }); if (shelf() && shelf().mine && j.state !== 'run') { const n = mineItems().length; if (n !== U.items.length) { reset(); loadMore(); } } paintRailSubs(); }
-  // the sizes: each result's file list, the ones nearest the cursor first, four at a time
+
   function checkSoon() {
     const gen = U.gen;
     const next = () => { let best = -1, bd = 1e9; U.items.forEach((it, i) => { if (!it.c && !it.asking) { const d = Math.abs(i - U.cur); if (d < bd) { bd = d; best = i; } } }); return best; };
     const worker = async () => { for (;;) { if (gen !== U.gen || !U.open) return; const i = next(); if (i < 0) return; const it = U.items[i]; it.asking = true;
       let c; try { c = await check(it.id); } catch { c = { ok: false, why: 'offline', retry: true }; } it.asking = false; if (gen !== U.gen) return;
       it.c = c; if (c.ok && !it.date && c.date) it.date = c.date; paintCard(i);
-      if (c.retry && (it.tries = (it.tries || 0) + 1) < 3) { await sleep(5000); if (gen === U.gen && U.open) { it.c = null; checkSoon(); } return; } } }; // (busy or offline: asked again a couple of times)
+      if (c.retry && (it.tries = (it.tries || 0) + 1) < 3) { await sleep(5000); if (gen === U.gen && U.open) { it.c = null; checkSoon(); } return; } } };
     while (U.checking < 4) { U.checking++; worker().finally(() => { U.checking--; }); }
   }
   function paintStatus() {
@@ -602,7 +569,7 @@
     else if (st_.k === 'failed') { line = st_.err || 'Paused'; btn = 'Try again'; U.xHint.hidden = false; }
     else if (st_.k === 'no') { line = `${st_.why}: it can't be downloaded`; btn = ''; }
     else if (st_.k === 'checking') { btn = 'Download'; line += '  ·  checking the size…'; }
-    else { btn = `Download · ${fmtSize(c.size)}`; if (c && c.size >= 300 * 1048576) line += `  ·  Large: needs ${fmtSize(c.size)} of free space`; } // (beta.11) big files say so
+    else { btn = `Download · ${fmtSize(c.size)}`; if (c && c.size >= 300 * 1048576) line += `  ·  Large: needs ${fmtSize(c.size)} of free space`; }
     U.itS.textContent = line; U.act.hidden = !btn; U.act.textContent = btn; U.act.className = 'brd-act' + (cls ? ' ' + cls : '');
   }
   function paintFocus(quiet) {
@@ -621,7 +588,7 @@
     if (U.more && !U.loading && i >= U.items.length - COLS * 2) loadMore();
   }
   function setZone(z) { U.zone = z; if (z === 'grid' && !U.items.length) U.zone = 'rail'; paintFocus(); }
-  // A (or the big button): download / cancel / try again
+
   function primary() {
     const it = U.items[U.cur]; if (!it) return; const s = stateOf(it);
     if (s.k === 'run' || s.k === 'queued') { cancelJob(it.id); snd('back'); return; }
@@ -631,7 +598,6 @@
     download(it, it.kind || U.kind, it.series); snd('open'); say(`Downloading: ${it.title}`);
   }
 
-  // ---------- the on-screen keyboard (a controller; a finger on the search box gets Android's own) ----------
   const KEYS = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', "'"], ['z', 'x', 'c', 'v', 'b', 'n', 'm', '-', '&', '.'],
     [['space', 'Space'], ['del', '⌫'], ['clear', 'Clear'], ['go', 'Search']]];
   function openOsk() { U.osk = true; U.ok = [1, 0]; U.input.blur(); paintOsk(); snd('panel'); }
@@ -662,10 +628,9 @@
     U.ok = [r, c]; paintOsk(); snd('tick', { dir: 1 });
   }
 
-  // ---------- one input for keys, the controller and the hint buttons ----------
   function act(a, rep) {
     if (!U.open) return;
-    if (document.activeElement === U.input) { U.input.blur(); if (a === 'b') { setZone(U.items.length ? 'grid' : 'rail'); return; } } // the controller after typing with a finger
+    if (document.activeElement === U.input) { U.input.blur(); if (a === 'b') { setZone(U.items.length ? 'grid' : 'rail'); return; } }
     if (U.osk) {
       if (/^(up|down|left|right)$/.test(a)) return oskMove(a);
       if (a === 'a') return press();
@@ -700,16 +665,16 @@
       if (a === 'a') { const h = HEAD[U.hi]; if (h === 'back') close(); else if (h === 'search') openOsk(); else setKind(h, true); }
     }
   }
-  // the controller: app.js hands it over through BS_MODAL while the store is up (the studio's way)
+
   const pad = { primed: false }, held = new Map();
   const BTN = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }, REP = /^(up|down|left|right)$/;
   function modal(gp, t) {
-    try { if (window.Shelf && Shelf.padBlocked && Shelf.padBlocked()) return false; } catch {} // the dimmed screen wakes up first
+    try { if (window.Shelf && Shelf.padBlocked && Shelf.padBlocked()) return false; } catch {}
     const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), ax = gp.axes || [], on = new Set();
     for (const [i, a] of Object.entries(BTN)) if (B(+i)) on.add(a);
     const x = ax[0] || 0, y = ax[1] || 0, v = Math.abs(y) >= Math.abs(x);
     if (v && y < -0.55) on.add('up'); if (v && y > 0.55) on.add('down'); if (!v && x < -0.55) on.add('left'); if (!v && x > 0.55) on.add('right');
-    if (!pad.primed) { pad.primed = true; for (const a of on) held.set(a, Infinity); return true; } // the press that opened it doesn't act here
+    if (!pad.primed) { pad.primed = true; for (const a of on) held.set(a, Infinity); return true; }
     for (const a of [...held.keys()]) if (!on.has(a)) held.delete(a);
     for (const a of on) { const h = held.get(a);
       if (h === undefined) { held.set(a, t + 380); wake(); act(a, false); }
@@ -718,7 +683,6 @@
   }
   function paintAll() { if (!U.open) return; U.items.forEach((_, i) => paintCard(i)); paintStatus(); paintInfo(); }
 
-  // ---------- Settings → Magazines & guides on Android (the PC's folder rows don't apply here) ----------
   const libSub = () => { const m = lib.list.filter(i => i.kind === 'magazine').length, g = lib.list.length - m;
     return { text: (lib.scanning && !lib.at ? 'Looking…' : `${m} magazine${m === 1 ? '' : 's'} · ${g} guide${g === 1 ? '' : 's'}`) + ' · ' + whereText() }; };
   const storeSub = () => { const n = active(); if (!n) return null; const run = [...dl.jobs.values()].filter(j => j.state === 'run'), b = run.reduce((a, j) => a + (j.bytes || 0), 0), t = run.reduce((a, j) => a + (j.total || 0), 0);
@@ -741,7 +705,6 @@
   const prevPatch = window.BS_SETTINGS_PATCH;
   window.BS_SETTINGS_PATCH = (sections, h) => { let s = sections; if (typeof prevPatch === 'function') { try { s = prevPatch(sections, h) || sections; } catch (e) { console.error('settings patch', e); } } return patchReading(s); };
 
-  // ---------- window.blackstone: the reading corner's calls, and the Windows finder's (setup.js) backed by the store ----------
   Object.assign(api, {
     library: () => libraryList(),
     libraryCover: (id, side) => libraryCover(id, side),
@@ -761,34 +724,32 @@
     onArchiveProgress: fn => { if (typeof fn === 'function') progressFns.push(fn); },
     archiveCancel: async id => cancelJob(String(id || ''))
   });
-  for (const k of ['readingOld', 'readingImport', 'readingImportStop', 'onReadingImport']) delete api[k]; // (the PC's "bring them over from an earlier folder")
+  for (const k of ['readingOld', 'readingImport', 'readingImportStop', 'onReadingImport']) delete api[k];
 
-  // ---------- the ways in, once every script is there ----------
   const hook = () => {
-    // Settings → Magazines & guides → the store row opens the "reading" classic page: the store instead (Settings is
-    // paused underneath, and comes back at the same row when the store closes)
+
     const S = window.Setup;
     if (S && typeof S.openLegacy === 'function' && !S.__bsReading) { const ol = S.openLegacy;
       S.openLegacy = function (page, o) { if (page === 'reading') { open({ from: 'settings', onClose: o && o.back }); return; } return ol.apply(this, arguments); }; S.__bsReading = true; }
-    // the museum's reading corner (X there) mounts the PC finder in a side panel: the store instead
+
     const IA = window.BlackstoneIA;
     if (IA && typeof IA.mount === 'function' && !IA.__bsReading) { const m0 = IA.mount;
       IA.mount = function (el, kind) { if (el && el.closest && el.closest('#musFind')) { open({ from: 'museum', kind, onClose: () => { const b = document.querySelector('#musFind .mf-close'); if (b) b.click(); } }); return; } return m0.apply(this, arguments); };
       IA.running = () => active(); IA.__bsReading = true; }
-    // the controller while the store is up (whatever else reads it through BS_MODAL keeps it otherwise)
+
     const prev = window.BS_MODAL;
     window.BS_MODAL = (gp, t) => U.open ? modal(gp, t) : (typeof prev === 'function' ? prev(gp, t) : false);
   };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', hook); else hook();
 
   window.BS_READING = { open, close, isOpen: () => U.open, rescan: () => { lib.at = 0; return rescan().then(l => l.map(pub)); },
-  // (beta.7) for the device test's diagnosis: where the scan looks, what that folder lists, and the scan's own state
+
   diag: async () => { const t = romTree(); let top = null; try { top = t ? (((await N.listDirs({ uri: t.tree })) || {}).dirs || []).map(d => d.name) : null; } catch (e) { top = 'error: ' + (e && e.message); }
     return { tree: t ? { path: t.path, tree: String(t.tree).slice(0, 90) } : null, top, list: lib.list.length, at: lib.at, scanning: !!lib.scanning, artWhere: ui().artWhere || '' }; },
     state: () => ({ zone: U.zone, shelf: shelf() && shelf().id, cur: U.cur, items: U.items.length, kind: U.kind, text: U.text, osk: U.osk, loading: U.loading, err: U.err, head: HEAD[U.hi], rail: U.list[U.ri] && U.list[U.ri].id,
       jobs: [...dl.jobs.values()].map(j => ({ id: j.id, state: j.state, bytes: j.bytes, total: j.total, err: j.err })) }),
     where: () => saveRoot(), _db: () => JSON.parse(JSON.stringify(db)),
-    // tests: draw page n of a library item the way the museum's reader does (libraryPages → pdf.js / a picture) → { w, h, ink }
+
     _renderPage: async (id, n) => {
       const src = await libraryPages(id), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
       if (src.type === 'pdf') { const L = await pdfLib(); const doc = await L.getDocument({ url: src.url, isEvalSupported: false }).promise;
@@ -797,14 +758,13 @@
       const d = x.getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) ink++;
       return { type: src.type, w: c.width, h: c.height, ink: +(ink / (d.length / 16)).toFixed(3) }; } };
 
-  // ---------- the pretend device (?fakeNative=1): a small Internet Archive and a reading folder, deterministic ----------
   function fakeThumb(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return '__art/' + (h % 4) + '.jpg?ia=' + encodeURIComponent(id); }
   function fakeUrl(p) { p = String(p); if (/^(__art\/|blob:|data:)/.test(p)) return p; let h = 0; for (const ch of p) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return '__art/' + (h % 4) + '.jpg?f=' + h; }
   function fakePdfUrl(src) { const F = window.__fakeReading; if (F.blobs[src]) return F.blobs[src];
     const n = /GamePro/.test(src) ? 2 : 3; return (F.blobs[src] = URL.createObjectURL(new Blob([F.pdf(n)], { type: 'application/pdf' }))); }
   function installFake() {
     const F = window.__fakeReading = { search: [], meta: [], dl: [], saved: [], cancelled: [], covers: [], zips: [], lat: 120, listeners: [], blobs: {}, fs: null };
-    const pdf = n => { // a real n-page PDF (a coloured block on each page)
+    const pdf = n => {
       const objs = [null, '<< /Type /Catalog /Pages 2 0 R >>', ''], kids = [];
       for (let i = 0; i < n; i++) { const p = 3 + i * 2, s = `${(.25 + .25 * i).toFixed(2)} .35 .55 rg 20 20 260 380 re f`; kids.push(p + ' 0 R');
         objs[p] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 420] /Contents ${p + 1} 0 R >>`; objs[p + 1] = `<< /Length ${s.length} >>\nstream\n${s}\nendstream`; }
@@ -814,8 +774,7 @@
       const x = out.length;
       return out + `xref\n0 ${objs.length}\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`; };
     F.pdf = pdf;
-    // the reading files "on the SD card" (kept like the pretend ROM folders): a PC-style Magazines folder copied over
-    // with one PDF, and a Guides folder holding an issue as page pictures
+
     const seed = ['primary:ROMs/Magazines/GamePro/GamePro 1994-05.pdf', 'primary:ROMs/Guides/Mario Guide/001.jpg', 'primary:ROMs/Guides/Mario Guide/002.jpg', 'primary:ROMs/Guides/Mario Guide/003.jpg'];
     try { F.fs = JSON.parse(localStorage.getItem('fake:reading') || 'null'); } catch {}
     if (!Array.isArray(F.fs)) F.fs = seed.map(p => ({ p, size: 3e6 }));
@@ -823,8 +782,7 @@
     const idOfTree = t => decodeURIComponent((/\/document\/([^/]+)/.exec(t) || /\/tree\/([^/]+)/.exec(t) || [])[1] || '');
     const treeOnly = t => String(t).replace(/\/document\/.*$/, '');
     const isReading = id => /\/(Blackstone Reading|Magazines|Guides)(\/|$)/.test(id);
-    // the archive: shelves answer with a few issues each; "zelda" finds a guide (PDF), a comic (CBZ), a borrow-only one
-    // and one with page scans only; nothing else is found
+
     const CAT = { 'fk-zelda-guide': ['The Legend of Zelda Official Strategy Guide', '1998-11', 'pdf', 42e6], 'fk-zelda-comic': ['Zelda Comic Collection', '1990', 'cbz', 18e6],
       'fk-zelda-lend': ['Zelda Player\'s Guide (Lending Library)', '1993', 'lend', 30e6], 'fk-zelda-scan': ['Zelda Scans', '1991', 'scan', 0] };
     const shelfDocs = q => { let h = 0; for (const ch of q) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const n = /nintendo power/.test(q) ? 14 : 8, tag = /nintendo power/.test(q) ? 'np' : 's' + (h % 997);
@@ -865,7 +823,7 @@
       return { kind: m[1] === 'Guides' ? 'guide' : 'magazine', dir: m[2] || '', name: m[3] || '', path: x.p, size: x.size, mtime: 1.7e12 }; }).filter(f => f.name) });
     N.readingCover = async o => { F.covers.push({ name: o.name, urls: o.urls || null, drawn: !!o.b64 }); return { ok: true, file: fakeThumb(o.name) }; };
     N.readingZip = async o => { F.zips.push({ src: o.src, first: !!o.first }); return { files: o.first ? ['__art/2.jpg?z=' + encodeURIComponent(o.key)] : ['__art/0.jpg?p=1', '__art/1.jpg?p=2', '__art/2.jpg?p=3'] }; };
-    // folder listings that reach the reading folders come from this pretend store (the ROM folders stay the adapter's)
+
     const ld0 = N.listDirs, lf0 = N.listFiles;
     N.listDirs = async o => {
       const r = await ld0.call(N, o), id = idOfTree(o.uri), kids = new Set(((r && r.dirs) || []).map(d => d.name)), out = ((r && r.dirs) || []).slice();

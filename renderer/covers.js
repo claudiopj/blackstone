@@ -1,5 +1,5 @@
-// Placeholder box art, drawn when a game has no cover image yet.
-// Exposes window.Covers.{front, back, hash, hsl}.
+
+
 (function(){
 "use strict";
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -68,14 +68,14 @@ function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+
 function wrapLines(ctx,text,maxW){const words=text.split(" ");const lines=[];let cur="";for(const w of words){const t=cur?cur+" "+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t}if(cur)lines.push(cur);return lines}
 const KINDS=["platform","party","race","rpg","flight","action","puzzle","sports","horror"];
 const cache=new Map();
-// generated covers are ~50 KB each: keep the most recent 240, not every game ever scrolled past
-function capCache(k,v){cache.delete(k);cache.set(k,v);if(cache.size>240){const k0=cache.keys().next().value,u=cache.get(k0);cache.delete(k0);if(/^blob:/.test(u))setTimeout(()=>{if(!document.querySelector(`img[src="${u}"],[style*="${u}"]`))URL.revokeObjectURL(u) /* also CSS backgrounds (Details hero, Inspect disc top) */},30000)}}
-// The JPEG encode (most of a generated cover's cost) runs in a worker for the shelf: the canvas is drawn here, copied
-// to an ImageBitmap and encoded off the main thread into a blob: URL that goes into the same cache. front()/back() stay
-// Canvases here are read back (encoded / sampled), so they live in memory (willReadFrequently): a GPU canvas made every
-// read wait for the graphics chip, a long stall per cover on a phone.
-// synchronous for every other caller (a cover still being encoded is finished here). blob: URLs are revoked a while after
-// they fall out of the LRU, and never while an <img> shows one. No worker/OffscreenCanvas → the old toDataURL path.
+
+function capCache(k,v){cache.delete(k);cache.set(k,v);if(cache.size>240){const k0=cache.keys().next().value,u=cache.get(k0);cache.delete(k0);if(/^blob:/.test(u))setTimeout(()=>{if(!document.querySelector(`img[src="${u}"],[style*="${u}"]`))URL.revokeObjectURL(u) },30000)}}
+
+
+
+
+
+
 let encW=null,encId=0;const encCb=new Map(),pend=new Map();
 function encoder(){
   if(encW!==null)return encW;
@@ -92,11 +92,11 @@ function encodeAsync(key,c){
   const job={c};pend.set(key,job);
   job.p=createImageBitmap(c).then(bm=>new Promise(res=>{const id=++encId;encCb.set(id,res);w.postMessage({id,bm},[bm])})).catch(()=>null).then(blob=>{
     if(pend.get(key)===job){pend.delete(key);capCache(key,blob?URL.createObjectURL(blob):c.toDataURL("image/jpeg",.86))}
-    return cache.get(key)||null; // a sync caller may have finished it first (or it was evicted meanwhile: null → caller redraws)
+    return cache.get(key)||null;
   });
   return job.p;
 }
-// sync callers asking for a cover that is still in the worker: encode the already-drawn canvas here
+
 function pending(key){const j=pend.get(key);if(!j)return null;pend.delete(key);const u=j.c.toDataURL("image/jpeg",.86);capCache(key,u);return u}
 function band(ctx,W,Hh,style,right){
   if(!style.band)return 0;const bandH=Math.round(Hh*.085);
@@ -105,18 +105,18 @@ function band(ctx,W,Hh,style,right){
   if(right){ctx.textAlign="right";ctx.font=`500 ${bandH*.3}px Lexend, sans-serif`;ctx.fillText(right,W*.95,bandH/2)}
   return bandH;
 }
-// game: {title, seed, hue, kind?, region?}
-// the region is drawn in the band, so it is part of the key: a USA and a EUR copy of one game each get their own cover
+
+
 const fkey=(style,game)=>style.id+"|f|"+game.title+"|"+(game.region||"");
 function front(style,game){
   const key=fkey(style,game);if(cache.has(key))return cache.get(key);
   const url=pending(key)||c2url(drawFront(style,game));capCache(key,url);return url;
 }
 const c2url=c=>c.toDataURL("image/jpeg",.86);
-// same cover as front(), as a Promise of its URL; the encode happens in the worker
+
 function frontAsync(style,game){
   const key=fkey(style,game);if(cache.has(key))return Promise.resolve(cache.get(key));
-  if(pend.has(key))return pend.get(key).p.then(u=>u||front(style,game)); // (it resolves null if the cover was dropped from the cache meanwhile: draw it again, as the first caller does)
+  if(pend.has(key))return pend.get(key).p.then(u=>u||front(style,game));
   return encodeAsync(key,drawFront(style,game)).then(u=>u||front(style,game));
 }
 function drawFront(style,game){
@@ -134,14 +134,14 @@ function drawFront(style,game){
     const tg=ctx.createLinearGradient(0,yy-size,0,yy);tg.addColorStop(0,"#ffffff");tg.addColorStop(1,hsl(game.hue+50,95,78));ctx.fillStyle=tg;ctx.fillText(l,W/2,yy)});
   return c;
 }
-// lines: array of [label, value] shown on the back
+
 const bkey=(style,game)=>style.id+"|b|"+game.title;
 function back(style,game,lines,blurb){
   const key=bkey(style,game);if(cache.has(key))return cache.get(key);
   const url=pending(key)||c2url(drawBack(style,game,lines,blurb));capCache(key,url);return url;
 }
-// (beta.9) the same back as a Promise of its URL: drawn here, the JPEG encode (most of the 10–90 ms) in the worker, so a
-// back made ahead of a flip (or during one) never holds up the shelf
+
+
 function backAsync(style,game,lines,blurb){
   const key=bkey(style,game);if(cache.has(key))return Promise.resolve(cache.get(key));
   if(pend.has(key))return pend.get(key).p.then(u=>u||back(style,game,lines,blurb));
@@ -154,15 +154,15 @@ function drawBack(style,game,lines,blurb){
   const bandH=band(ctx,W,Hh,style,"");
   ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.font=`22px "${FONTS[game.seed%FONTS.length]}", Lexend, sans-serif`;
   wrapLines(ctx,game.title.toUpperCase(),W*.88).slice(0,2).forEach((l,i)=>ctx.fillText(l,W*.06,bandH+40+i*26));
-  // (beta.14) a wide or square box (SNES, N64, DS, 3DS, Game Boy) has a short back: one row of three shots, so the text still fits
+
   const short=Hh<W*1.15,shotW=short?W*.28:W*.42,shotH=shotW*.6,top=bandH+(short?80:90);
   (short?[[W*.06,top],[W*.36,top],[W*.66,top]]:[[W*.06,top],[W*.52,top],[W*.06,top+shotH+10],[W*.52,top+shotH+10]]).forEach(([sx,sy],i)=>{drawScene(ctx,sx,sy,shotW,shotH,{hue:game.hue+i*35},r,KINDS[(game.seed>>>i)%KINDS.length]);ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=2;ctx.strokeRect(sx,sy,shotW,shotH)});
   let y=short?top+shotH+34:top+shotH*2+44;ctx.font="13px Lexend, sans-serif";
-  if(blurb){ctx.fillStyle="rgba(255,255,255,.9)";const bl=wrapLines(ctx,blurb,W*.88).slice(0,6);bl.forEach(l=>{if(y>Hh-14)return;ctx.fillText(l,W*.06,y);y+=17});y+=10} /* (beta.14) a short back (a wide or square box) stops at its last whole line, no line cut in half */
+  if(blurb){ctx.fillStyle="rgba(255,255,255,.9)";const bl=wrapLines(ctx,blurb,W*.88).slice(0,6);bl.forEach(l=>{if(y>Hh-14)return;ctx.fillText(l,W*.06,y);y+=17});y+=10}
   (lines||[]).forEach(([k,v])=>{if(y>Hh-40)return;ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillText(k,W*.06,y);ctx.fillStyle="#fff";const vv=wrapLines(ctx,String(v),W*.6)[0]||"";ctx.fillText(vv,W*.34,y);y+=22});
   return c;
 }
-// A cover built around a program's own icon (Stremio, Dolphin…): dark tinted sleeve, the icon large, the name below.
+
 const iconCache=new Map();
 function iconFront(style,game,iconUrl){
   const key=style.id+"|i|"+game.title+"|"+iconUrl;if(iconCache.has(key))return iconCache.get(key);
@@ -170,7 +170,7 @@ function iconFront(style,game,iconUrl){
     const im=new Image();im.crossOrigin="anonymous";
     im.onload=()=>{
       const W=420,Hh=Math.round(W/style.ratio),c=document.createElement("canvas");c.width=W;c.height=Hh;const ctx=c.getContext("2d",{willReadFrequently:true});
-      // average icon colour for the tint
+
       const t=document.createElement("canvas");t.width=t.height=8;const tx=t.getContext("2d",{willReadFrequently:true});tx.drawImage(im,0,0,8,8);const d=tx.getImageData(0,0,8,8).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4){if(d[i+3]<40)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++}
       if(n){r/=n;g/=n;b/=n}else{r=g=b=90}
       const bg=ctx.createLinearGradient(0,0,0,Hh);bg.addColorStop(0,`rgb(${r*.35|0},${g*.35|0},${b*.35|0})`);bg.addColorStop(1,`rgb(${r*.12|0},${g*.12|0},${b*.12|0})`);ctx.fillStyle=bg;ctx.fillRect(0,0,W,Hh);
@@ -181,17 +181,17 @@ function iconFront(style,game,iconUrl){
       ctx.textAlign="center";ctx.textBaseline="alphabetic";let fs=W*.1;ctx.font=`700 ${fs}px Lexend, sans-serif`;while(ctx.measureText(game.title).width>W*.86&&fs>14){fs*=.94;ctx.font=`700 ${fs}px Lexend, sans-serif`}
       ctx.fillStyle="rgba(255,255,255,.96)";ctx.fillText(game.title,W/2,Hh*.84);
       ctx.fillStyle="rgba(255,255,255,.45)";ctx.font=`500 ${W*.04}px Lexend, sans-serif`;ctx.fillText((game.kind==="emulator"?"EMULATOR":"APP").toUpperCase(),W/2,Hh*.84+W*.07);
-      // encoded off the screen's thread (a JPEG encode here took tens of ms); kept as a blob: address for the session
+
       const w=encoder();if(!w){resolve(c.toDataURL("image/jpeg",.9));return}
-      createImageBitmap(c).then(bm=>new Promise(res=>{const id=++encId;encCb.set(id,res);w.postMessage({id,bm},[bm])})).then(blob=>{const u=blob?URL.createObjectURL(blob):c.toDataURL("image/jpeg",.9);c.width=c.height=0;resolve(u)},()=>resolve(c.toDataURL("image/jpeg",.9))); /* worker trouble: encode here instead */
+      createImageBitmap(c).then(bm=>new Promise(res=>{const id=++encId;encCb.set(id,res);w.postMessage({id,bm},[bm])})).then(blob=>{const u=blob?URL.createObjectURL(blob):c.toDataURL("image/jpeg",.9);c.width=c.height=0;resolve(u)},()=>resolve(c.toDataURL("image/jpeg",.9)));
     };
     im.onerror=()=>resolve(null);im.src=iconUrl;
   });
   iconCache.set(key,p);return p;
 }
-// "Surprise me" tile: a holographic card with a big question mark, in the shelf's case style
+
 const randomCache=new Map();
-// drawn once ever and kept (it used to be drawn for every shelf at every start: ~40 ms each, all on the first frame)
+
 function randomFront(style){
   if(randomCache.has(style.id))return randomCache.get(style.id);
   const rk="rnd:1:"+[style.id,style.ratio,style.caseColor,style.band&&style.band.bg,style.band&&style.band.fg,style.band&&style.band.label].join("|");
@@ -207,10 +207,10 @@ function randomFront(style){
   ctx.fillStyle="rgba(255,255,255,.96)";ctx.font=`700 ${W*.1}px Lexend, sans-serif`;ctx.textBaseline="alphabetic";ctx.fillText("Surprise me",W/2,Hh*.84);
   ctx.fillStyle="rgba(255,255,255,.45)";ctx.font=`500 ${W*.04}px Lexend, sans-serif`;ctx.fillText("SHUFFLE",W/2,Hh*.84+W*.07);
   const url=c.toDataURL("image/jpeg",.92);randomCache.set(style.id,url);
-  try{if(!document.fonts||document.fonts.check(`700 ${W*.1}px Lexend`))localStorage.setItem(rk,url)}catch{} // only kept once the real font is in (not a stand-in)
+  try{if(!document.fonts||document.fonts.check(`700 ${W*.1}px Lexend`))localStorage.setItem(rk,url)}catch{}
   return url;
 }
-// the "Add games" tile on an empty console shelf: a plain dashed slot with a plus, made once per console look
+
 const setupCache=new Map();
 function setupFront(style){
   if(setupCache.has(style.id))return setupCache.get(style.id);

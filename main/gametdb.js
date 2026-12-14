@@ -1,15 +1,15 @@
-// GameTDB (gametdb.com) for Switch and 3DS: which GameTDB id a game is, by its title. GameTDB keeps a full cover scan
-// (back | spine | front) for most boxed games, and the automatic art check cuts a real spine and back out of it when
-// no other source has one. (GameCube / Wii discs carry their GameTDB id in their header: covers.discId does those.)
-// The database (Switch ~4 MB, 3DS ~6 MB zipped) is fetched at most once a week; only the boxed games' ids, titles and
-// regions are kept (data\boxart-cache\gametdb-<console>.json). Switch 2 isn't on GameTDB yet.
+
+
+
+
+
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
 const DB = { sw: { zip: 'https://www.gametdb.com/switchtdb.zip', art: 'switch', types: /^Switch$/ }, n3ds: { zip: 'https://www.gametdb.com/3dstdb.zip', art: '3ds', types: /^(3DS|New3DS)$/ } };
 const WEEK = 7 * 864e5, V = 1;
-// a GameTDB region → the art regions its scans are filed under, best first
+
 const REG = { 'NTSC-U': ['US'], 'PAL': ['EN', 'AU', 'FR', 'DE', 'ES', 'IT', 'NL'], 'NTSC-J': ['JA'], 'KOR': ['KO'], 'ALL': ['US', 'EN'] };
 
 let dir = null, log = () => {}, download = null, norm = s => String(s || '').toLowerCase();
@@ -17,7 +17,7 @@ const mem = new Map(), flight = new Map();
 function init(o) { dir = o.dir; log = o.log || log; download = o.download; norm = o.norm || norm; }
 const has = sysId => !!DB[sysId];
 
-// the one .xml inside the zip (stored or deflated), or null
+
 function xmlOf(buf, inflate) {
   let eocd = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) return null;
@@ -33,10 +33,10 @@ function xmlOf(buf, inflate) {
   }
   return null;
 }
-// (perf) the same, read and unpacked off the main thread (the weekly refresh unpacked tens of MB of XML on it)
+
 const inflateRawAsync = raw => new Promise((ok, no) => zlib.inflateRaw(raw, { maxOutputLength: 256 << 20 }, (e, b) => e ? no(e) : ok(b)));
 async function xmlOfFile(file) { return xmlOf(await fs.promises.readFile(file), inflateRawAsync); }
-// { "<normalised English title>": [[id, region], …] } for the boxed games
+
 function parse(xml, types) {
   const map = Object.create(null); let n = 0;
   const re = /<game name="[^"]*">([\s\S]*?)<\/game>/g; let m;
@@ -53,14 +53,14 @@ function parse(xml, types) {
   return { map, n };
 }
 function file(sysId) { return dir ? path.join(dir, `gametdb-${sysId}.json`) : null; }
-// the console's title map, fetched when missing or a week old (an old one is still used if the fetch fails)
+
 function index(sysId) { if (flight.has(sysId)) return flight.get(sysId); const p = index0(sysId).finally(() => flight.delete(sysId)); flight.set(sysId, p); return p; }
 async function index0(sysId) {
   const db = DB[sysId]; if (!db || !dir) return null;
   let cur = mem.get(sysId);
   if (!cur) { try { const j = JSON.parse(fs.readFileSync(file(sysId), 'utf8')); if (j && j.v === V && j.map) cur = j; } catch {} if (cur) mem.set(sysId, cur); }
   if (cur && Date.now() - cur.at < WEEK) return cur.map;
-  if (cur && cur.tried && Date.now() - cur.tried < 864e5) return cur.map; // a failed fetch: tried again tomorrow
+  if (cur && cur.tried && Date.now() - cur.tried < 864e5) return cur.map;
   const tmp = path.join(dir, `.gametdb-${sysId}-${process.pid}.zip`);
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -77,8 +77,8 @@ async function index0(sysId) {
     mem.set(sysId, { v: V, at: 0, tried: Date.now(), map: {} }); return {};
   } finally { fs.promises.unlink(tmp).catch(() => {}); }
 }
-// The full-cover addresses for a game, best first: [{ url, id, region }]. names: the game's names (covers.lookupNames),
-// matched exactly. prefer: the art regions chosen in Settings ('US', 'EN', 'JA'…), first where that release exists.
+
+
 async function fullCovers(sysId, names, prefer = []) {
   const db = DB[sysId]; if (!db) return [];
   const map = await index(sysId); if (!map) return [];

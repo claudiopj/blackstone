@@ -1,11 +1,6 @@
-// (beta.12, Windows) RocketLauncher, the launcher HyperSpin uses: found on this PC, its systems and their ROM folders read
-// from its own settings, the command line built for one game, and the first error of a run read back from its log.
-// Plan and research: docs/ROCKETLAUNCHER-PLAN.md. Nothing here starts a process: main.js does, through launcher.js.
 'use strict';
 const fs = require('fs'), path = require('path');
 
-// HyperSpin's usual system names for Blackstone's consoles (then matched against RocketLauncher's own folder names, which
-// win: a setup can name a system its own way). Several names: the first is the usual one.
 const NAMES = {
   nes: ['Nintendo Entertainment System'], snes: ['Super Nintendo Entertainment System'], n64: ['Nintendo 64'],
   gb: ['Nintendo Game Boy'], gbc: ['Nintendo Game Boy Color'], gba: ['Nintendo Game Boy Advance'], nds: ['Nintendo DS'],
@@ -20,7 +15,6 @@ const NAMES = {
 const key = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const exists = async f => { try { await fs.promises.access(f); return true; } catch { return false; } };
 
-// an .ini as { section: { key: value } } (keys as written; values trimmed). RocketLauncher's files can be UTF-16
 async function readIni(file) {
   let b; try { b = await fs.promises.readFile(file); } catch { return null; }
   const t = (b[0] === 0xff && b[1] === 0xfe) ? b.toString('utf16le') : b.toString('utf8').replace(/^﻿/, '');
@@ -33,14 +27,13 @@ async function readIni(file) {
 const sectionOf = (ini, name) => { if (!ini) return null; const k = Object.keys(ini).find(s => s.toLowerCase() === name.toLowerCase()); return k ? ini[k] : null; };
 const valOf = (sec, name) => { if (!sec) return ''; const k = Object.keys(sec).find(s => s.toLowerCase() === name.toLowerCase()); return k ? sec[k] : ''; };
 
-// RocketLauncher.exe on this PC: the usual HyperSpin places on each drive, and HyperSpin's own setting for it
 async function find() {
   const drives = []; for (let c = 67; c <= 90; c++) { const d = String.fromCharCode(c) + ':\\'; if (await exists(d)) drives.push(d); }
   const tries = [];
   for (const d of drives) {
     tries.push(path.join(d, 'HyperSpin', 'RocketLauncher', 'RocketLauncher.exe'), path.join(d, 'RocketLauncher', 'RocketLauncher.exe'),
       path.join(d, 'Games', 'HyperSpin', 'RocketLauncher', 'RocketLauncher.exe'), path.join(d, 'Emulation', 'RocketLauncher', 'RocketLauncher.exe'));
-    // HyperSpin's Settings\Settings.ini → [Main] Hyperlaunch_Path (RocketLauncher's folder, often relative to HyperSpin's)
+
     const hs = path.join(d, 'HyperSpin'), ini = await readIni(path.join(hs, 'Settings', 'Settings.ini'));
     const p = valOf(sectionOf(ini, 'Main'), 'Hyperlaunch_Path'); if (p) tries.unshift(path.join(path.resolve(hs, p), 'RocketLauncher.exe'));
   }
@@ -48,8 +41,6 @@ async function find() {
   return '';
 }
 
-// its systems: one folder each under Settings\, with the ROM folders and default emulator from that folder's
-// Emulators.ini. A system without a Default_Emulator isn't set up in RocketLauncherUI yet (ready: false)
 let sysCache = { exe: '', at: 0, list: [] };
 async function systems(exe, fresh) {
   if (!exe) return [];
@@ -58,23 +49,19 @@ async function systems(exe, fresh) {
   let ents = []; try { ents = await fs.promises.readdir(sdir, { withFileTypes: true }); } catch {}
   for (const e of ents) { if (!e.isDirectory() || /^global$/i.test(e.name)) continue;
     const ini = await readIni(path.join(sdir, e.name, 'Emulators.ini')), roms = sectionOf(ini, 'ROMS');
-    const romPaths = String(valOf(roms, 'Rom_Path') || '').split('|').map(s => s.trim()).filter(Boolean).map(p => path.resolve(dir, p.replace(/[\\/]/g, path.sep))); /* (beta.12) RocketLauncher's own \ separators read on any system (the tests run on Linux too) */
+    const romPaths = String(valOf(roms, 'Rom_Path') || '').split('|').map(s => s.trim()).filter(Boolean).map(p => path.resolve(dir, p.replace(/[\\/]/g, path.sep)));
     const emu = valOf(roms, 'Default_Emulator');
     list.push({ name: e.name, romPaths, defaultEmu: emu, ready: !!emu }); }
   list.sort((a, b) => a.name.localeCompare(b.name));
   sysCache = { exe, at: Date.now(), list }; return list;
 }
 
-// the system name for a console: RocketLauncher's own folder that matches one of the usual names, else the usual name
 function nameFor(consoleId, list) {
   const want = (NAMES[consoleId] || []).map(key), hit = (list || []).find(s => want.includes(key(s.name)));
   return hit ? hit.name : (NAMES[consoleId] || [''])[0];
 }
 const usualName = consoleId => (NAMES[consoleId] || [''])[0];
 
-// -s system, -r the game: its name without the extension when it sits in one of the system's ROM folders (what
-// RocketLauncher's 7z extraction and MultiGame need), else its full path (RocketLauncher takes that too); -p the front
-// end's plugin when one is set. Never -f: RocketLauncher would hide, move or restore that window (Blackstone's)
 function argsFor({ system, file, list, plugin }) {
   const sys = (list || []).find(s => key(s.name) === key(system));
   const dir = path.resolve(path.dirname(String(file))).toLowerCase();
@@ -85,7 +72,6 @@ function argsFor({ system, file, list, plugin }) {
   return { args: a, inRoms, ready: sys ? sys.ready : null, known: !!sys };
 }
 
-// the first error RocketLauncher wrote during a run (it always exits "normally", so its log is the only way to know)
 async function lastError(exe, sinceMs) {
   const f = path.join(path.dirname(exe || ''), 'RocketLauncher.log');
   let st; try { st = await fs.promises.stat(f); } catch { return ''; }
@@ -96,7 +82,6 @@ async function lastError(exe, sinceMs) {
   return line ? line.split('|').slice(3).join('|').trim().slice(0, 200) : '';
 }
 
-// is this console started through RocketLauncher? (Windows, found, and the mode or the console's own choice)
 function useFor(consoleId, cfg) {
   if (process.platform !== 'win32') return false;
   const r = (cfg && cfg.rocket) || {}, sc = (cfg && cfg.systems && cfg.systems[consoleId]) || {};

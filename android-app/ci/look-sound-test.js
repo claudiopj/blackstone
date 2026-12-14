@@ -1,8 +1,3 @@
-// Device test pass (beta.14, Windows), run by web-device-test.js: themes and sounds, kept simple.
-//   The quick menu's Look & sound shows every theme (the same list as Settings) and every sound (the built-in ones, your
-//   custom sounds, Off). Settings > Sound is plain rows: Sound, Sound per console (a console gets its own), Custom sounds
-//   (add from a folder, files or a ZIP). Settings > Look > Theme: up / down go past the row; A (Enter) opens the grid,
-//   the D-pad moves a line inside it, B (Esc) closes it. The old Themes and Sound pages are gone.
 'use strict';
 const path = require('path');
 
@@ -15,7 +10,6 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
     await page.waitForTimeout(2500);
     const w = ms => page.waitForTimeout(ms);
 
-    // ---- the quick menu: every theme, every sound ----
     const qm = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms));
       Shelf.quickMenu(); await w(800);
@@ -30,7 +24,6 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
       qm.tiles > 20 && qm.tiles === settingsTiles && ['Aero', 'Melody', 'Music box', 'Disc-era', 'Handheld', 'Living room', 'Off'].every(s => qm.sounds.includes(s)) && qm.sounds[qm.sounds.length - 1] === 'Off'
         && !qm.oldLink && qm.themesPage === 'undefined' && qm.setPages === 'undefined', JSON.stringify({ ...qm, settingsTiles }));
 
-    // ---- Settings > Look > Theme: the grid opens with A ----
     const st = () => page.evaluate(() => ({ row: ((document.querySelector('#bss .bss-row.cur .nm') || {}).textContent || ''), grid: document.querySelector('.bss-root').classList.contains('tgrid'), theme: ((document.querySelector('#bss .bss-tile.on span') || {}).textContent || '') }));
     const key = async k => { await page.keyboard.press(k); await w(350); };
     for (let i = 0; i < 8 && (await st()).row !== 'Theme'; i++) await key((await st()).row ? 'ArrowDown' : 'ArrowRight');
@@ -42,7 +35,6 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
       JSON.stringify({ g0, g1, g2, g3, g4, g5, g6 }));
     await page.evaluate(() => window.Settings && Settings.close && Settings.close()); await w(700);
 
-    // ---- (beta.14) IGDB in Accounts & services: its row, and its page (Client ID, Client Secret, Test, the Twitch link) ----
     const ig = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), names = () => [...document.querySelectorAll('#bss .bss-row .nm')].map(e => e.textContent);
       Setup.open({ page: 'acct' }); await w(1500); const out = { acct: names() };
       const row = [...document.querySelectorAll('#bss .bss-row')].find(r => ((r.querySelector('.nm') || {}).textContent || '') === 'IGDB'); if (row) { row.click(); await w(900); }
@@ -50,7 +42,6 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
     check('Settings › Accounts & services: IGDB has its row and page (Client ID, Client Secret, Test, the steps to a free key from Twitch\'s developer console)',
       ig.acct.includes('IGDB') && ['Client ID', 'Client Secret', 'Test the key', '1. Open Twitch\'s developer console'].every(n => ig.page.includes(n)), JSON.stringify(ig));
 
-    // ---- (beta.14) Video previews live in Settings › Look (an old "previews" link lands there too) ----
     const pvl = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
       Setup.open({ page: 'previews' }); await w(1500);
       const out = { title: (document.querySelector('#bss .bss-title') || {}).textContent, rows: [...document.querySelectorAll('#bss .bss-row .nm')].map(e => e.textContent) };
@@ -58,7 +49,6 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
     check('Settings: Video previews are on the Look tab (Play previews, Previews by console), and the old previews link opens it',
       pvl.title === 'Look' && pvl.rows.includes('Play previews') && pvl.rows.includes('Theme'), JSON.stringify(pvl));
 
-    // ---- Settings > Sound: plain rows; a console gets its own sound; custom sounds ----
     const snd = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), names = () => [...document.querySelectorAll('#bss .bss-row .nm')].map(e => e.textContent);
       const row = n => [...document.querySelectorAll('#bss .bss-row')].find(r => ((r.querySelector('.nm') || {}).textContent || '') === n);
@@ -66,7 +56,7 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
       const out = { rows: names(), drawn: !!document.querySelector('#bss .bss-root.cpage') };
       row('Sound per console').click(); await w(900); out.consoles = names();
       const gc = [...document.querySelectorAll('#bss .bss-row')].find(r => /^GameCube$/.test(((r.querySelector('.nm') || {}).textContent || '')));
-      for (let k = 0; k < 2 && gc; k++) { const b = gc.getBoundingClientRect(); gc.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.right - 6, clientY: b.top + b.height / 2 })); await w(700); } /* (Same as everywhere → Aero → Melody) */
+      for (let k = 0; k < 2 && gc; k++) { const b = gc.getBoundingClientRect(); gc.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.right - 6, clientY: b.top + b.height / 2 })); await w(700); }
       out.byShelf = (await window.blackstone.getConfig()).config.ui.soundByShelf || {};
       out.gcText = gc ? gc.innerText.replace(/\n+/g, ' | ') : '';
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(700);
@@ -80,7 +70,7 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
       snd.consoles.includes('GameCube') && snd.byShelf.gc === 'melody' && /Melody/.test(snd.gcText), JSON.stringify({ consoles: snd.consoles.slice(0, 6), byShelf: snd.byShelf, gc: snd.gcText }));
     check('Custom sounds: add from a folder, files or a ZIP; the ones you added are listed',
       ['Add from a folder', 'Add from files', 'Add from a ZIP'].every(n => snd.custom.includes(n)), JSON.stringify(snd.custom));
-    // ---- (beta.14) Keep themes moving while you scroll: on by default on Windows (no hold while sliding); Pause brings it back ----
+
     const keep = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), f = document.getElementById('themeFx'), out = {};
       const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
@@ -93,7 +83,7 @@ module.exports = async function lookSoundPass({ browser, base, check, newPage, O
       const pause = document.querySelector('.qm-opt[data-k="fxkeep"][data-v="off"]'); if (pause) { pause.click(); await w(400); }
       for (let i = 0; i < 4 && Shelf._qs().open; i++) { key('Escape'); await w(600); } out.qmClosed = !Shelf._qs().open; out.mode = Shelf.getMode();
       out.saved = (await window.blackstone.getConfig()).config.ui.themeKeepMoving;
-      Shelf.setTheme('rain'); await w(1500); /* (the menu's Esc put the saved theme back) */
+      Shelf.setTheme('rain'); await w(1500);
       out.pausedHold = await slide();
       Setup.open({ page: 'display' }); await w(1500);
       out.row = [...document.querySelectorAll('#bss .bss-row .nm')].some(e => e.textContent === 'Keep themes moving while you scroll');

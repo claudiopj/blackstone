@@ -1,12 +1,3 @@
-// (beta.12, Linux Game Mode) Blackstone's own file and folder browser. In Steam's Game Mode the desktop's file dialog can't be
-// used with a controller (and may not appear at all), so main.js (openDialog) sends 'pick:open' and this answers with the
-// chosen path, or nothing when cancelled. Controller, keyboard, mouse and touch:
-//   up / down (d-pad, stick, arrows) move · A / Enter opens a folder or picks a file · B / Backspace goes up a folder
-//   (at a place's own folder: back to the places) · Y / Space uses the folder you're in (folder picks) · Start / Esc cancels
-//   left / right switch between the places and the folder
-// While it's open nothing else hears the keys or the controller (window.BS_PICK.isOpen(), checked by the shelf's and
-// Settings' controller loops). Its controller loop runs only while it's open; a press is acted on when it's let go of, so
-// the screen underneath never gets the end of it.
 'use strict';
 (() => {
   let api = window.blackstone || {};
@@ -21,7 +12,7 @@
     const body = $('div', 'bsp-body', box); $('div', 'bsp-places', body); $('div', 'bsp-list', body);
     $('div', 'bsp-hints', box);
     el.addEventListener('click', e => {
-      const pl = e.target.closest('.bsp-place'); if (pl) { S.psel = +pl.dataset.i; S.side = 'list'; go(S.places[S.psel].path); return; } // (the folder's list is where you are next)
+      const pl = e.target.closest('.bsp-place'); if (pl) { S.psel = +pl.dataset.i; S.side = 'list'; go(S.places[S.psel].path); return; }
       const it = e.target.closest('.bsp-item'); if (it) { S.side = 'list'; S.sel = +it.dataset.i; paintSel(); choose(); return; }
       const h = e.target.closest('[data-act]'); if (h) act(h.dataset.act);
     });
@@ -31,15 +22,15 @@
   const shown = () => S.list.filter(x => x.d || want(x.n));
   async function go(dir) {
     const id = S.id; let r; try { r = await api.fsList(dir, { folder: S.folder, exts: S.exts }); } catch (e) { r = { dir, parent: '', entries: [], error: String(e && e.message || e) }; }
-    if (!S.open || S.id !== id) return; // (closed, or another pick, meanwhile)
+    if (!S.open || S.id !== id) return;
     S.dir = r.dir; S.parent = r.parent; S.list = r.entries || []; S.more = +r.more || 0; S.err = r.error || ''; S.sel = 0; paint();
   }
   function paint() {
     const e = build();
     e.querySelector('.bsp-title').textContent = S.title || (S.folder ? 'Choose a folder' : 'Choose a file');
-    e.querySelector('.bsp-path').textContent = '‎' + S.dir + '‎'; // (the marks keep the slashes where they belong in the right-aligned path)
+    e.querySelector('.bsp-path').textContent = '‎' + S.dir + '‎';
     const pl = e.querySelector('.bsp-places'); pl.innerHTML = '';
-    let here = -1, hl = -1; S.places.forEach((p, i) => { if ((S.dir === p.path || S.dir.startsWith(p.path.replace(/\/$/, '') + '/')) && p.path.length > hl) { here = i; hl = p.path.length; } }); // (the closest one: Emulation, not also Home)
+    let here = -1, hl = -1; S.places.forEach((p, i) => { if ((S.dir === p.path || S.dir.startsWith(p.path.replace(/\/$/, '') + '/')) && p.path.length > hl) { here = i; hl = p.path.length; } });
     S.places.forEach((p, i) => { const b = $('button', 'bsp-place' + (i === here ? ' here' : ''), pl); b.type = 'button'; b.dataset.i = i; b.textContent = p.label; });
     const L = e.querySelector('.bsp-list'); L.innerHTML = '';
     const items = shown();
@@ -80,7 +71,7 @@
     if (el) el.classList.remove('on');
     api.pickDone(S.id, p || '');
   }
-  // the controller, only while open: acted on when a button is let go of (nothing underneath sees its end)
+
   const confirmB = () => (window.BS_PAD && Number.isInteger(BS_PAD.confirm) ? BS_PAD.confirm : 0), backB = () => (window.BS_PAD && Number.isInteger(BS_PAD.back) ? BS_PAD.back : 1);
   function poll(t) {
     S.raf = 0; if (!S.open) return; S.raf = requestAnimationFrame(poll);
@@ -88,14 +79,14 @@
     const B = i => pads.some(g => g.buttons[i] && g.buttons[i].pressed), ax = (i, s) => pads.some(g => (g.axes[i] || 0) * s > .6);
     const now = { a: B(confirmB()), b: B(backB()), y: B(3), st: B(9), u: B(12) || ax(1, -1), d: B(13) || ax(1, 1), l: B(14) || ax(0, -1), r: B(15) || ax(0, 1), lb: B(4), rb: B(5) };
     if (Object.values(now).some(Boolean)) document.body.classList.add('pad-input');
-    for (const k in now) if (now[k] && !S.prev[k]) S.down[k] = true; // (a press that began while it's open)
+    for (const k in now) if (now[k] && !S.prev[k]) S.down[k] = true;
     const rel = k => { if (S.down[k] && S.prev[k] && !now[k]) { S.down[k] = false; return true; } return false; }, dirKey = k => { if (now[k] && !S.prev[k]) { S.held[k] = t + 380; return true; } if (now[k] && t > (S.held[k] || 0)) { S.held[k] = t + 90; return true; } return false; };
     if (dirKey('u')) move(-1); if (dirKey('d')) move(1); if (dirKey('lb')) move(-10); if (dirKey('rb')) move(10);
     if (now.l && !S.prev.l) { S.side = 'places'; paintSel(); } if (now.r && !S.prev.r && S.side === 'places') { S.side = 'list'; paintSel(); }
     if (rel('a')) choose(); else if (rel('b')) up(); else if (rel('y')) act('use'); else if (rel('st')) done('');
     S.prev = now;
   }
-  // the keyboard: ahead of everything (this file loads right after perf.js), and nothing else hears it while open
+
   addEventListener('keydown', e => {
     if (!S.open) return; e.preventDefault(); e.stopImmediatePropagation(); document.body.classList.remove('pad-input');
     const k = e.key;
@@ -106,12 +97,12 @@
   addEventListener('keyup', e => { if (S.open) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   const hook = () => { api = window.blackstone || api; if (api.onPickOpen && !hook.done) { hook.done = true; api.onPickOpen(openPick); } };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', hook, { once: true }); else hook();
-  hook(); // (Electron's preload: already there)
+  hook();
   async function openPick(d) {
-    if (!d) return; if (S.open) done(''); // (one at a time: a new ask ends the old one)
-    Object.assign(S, { open: true, id: d.id, folder: !!d.folder, exts: Array.isArray(d.exts) ? d.exts : [], title: d.title || '', side: 'list', psel: 0, prev: { a: true, b: true, y: true, st: true }, down: {}, held: {} }); // (a button acts only when pressed and let go while it's open: the press that opened it isn't taken)
+    if (!d) return; if (S.open) done('');
+    Object.assign(S, { open: true, id: d.id, folder: !!d.folder, exts: Array.isArray(d.exts) ? d.exts : [], title: d.title || '', side: 'list', psel: 0, prev: { a: true, b: true, y: true, st: true }, down: {}, held: {} });
     const id = d.id; let places = []; try { places = await api.fsPlaces(); } catch {}
-    if (!S.open || S.id !== id) return; // (cancelled, or another pick asked, while the places came: nothing left showing)
+    if (!S.open || S.id !== id) return;
     S.places = places; build().classList.add('on');
     let start = d.start || ''; if (start && !d.folder && /\.[^/]+$/.test(start)) start = start.replace(/\/[^/]*$/, '');
     await go(start || (S.places[0] && S.places[0].path) || '');

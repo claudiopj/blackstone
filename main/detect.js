@@ -1,15 +1,15 @@
-// Auto-detect emulators, ROM folders, Steam and media apps.
+
 const path = require('path');
 const { execFile } = require('child_process');
 const { CONSOLES, APPS, SEARCH_ROOTS, ROM_ROOT_NAMES } = require('./systems');
 const { expand, isFile, isDir, readDir, findFile, appRoot } = require('./paths');
 
-// (1.82) Each folder searched is listed once, two folders deep, and every console and app looks its program names up in
-// that list: the same answer as findFile (the first match, breadth first), without walking the Desktop, Downloads and
-// Documents again for each of a dozen consoles while the setup window waits.
-// (beta.12, Linux) what a folder entry really is: Flatpak puts its programs in exports/bin as links (org.libretro.RetroArch
-// -> ../app/...), EmuDeck links folders too; a link was neither a file nor a folder here, so every Flatpak emulator was
-// missed. Windows keeps its own answer (junctions aren't followed there)
+
+
+
+
+
+
 const LINKS = process.platform !== 'win32';
 function kind(full, ent) {
   if (ent.isFile()) return 'file'; if (ent.isDirectory()) return 'dir';
@@ -35,15 +35,15 @@ function makeIndex() {
 function findIn(index, dir, exeNames) {
   const m = index(dir); let best = null;
   for (const n of exeNames) {
-    if (n.startsWith('re:')) { // (Linux) a pattern, for versioned AppImage names: "re:^duckstation.*\.appimage$"
+    if (n.startsWith('re:')) {
       const re = new RegExp(n.slice(3), 'i');
       for (const [k, h] of m) if (re.test(k) && (!best || h.seq < best.seq)) best = h;
       continue; }
     const h = m.get(n.toLowerCase()); if (h && (!best || h.seq < best.seq)) best = h; }
   return best ? best.full : null;
 }
-// (Linux) SD cards and USB drives: /run/media/<user>/<card> (SteamOS, most desktops), /run/media/mmcblk0p1 (older SteamOS),
-// /media/<user>/<card> (Ubuntu). Each card, and its Emulation and retrodeck folders, is searched like the home folder.
+
+
 function mediaRoots() {
   if (process.platform !== 'linux') return [];
   const out = [], user = require('os').userInfo().username;
@@ -61,7 +61,7 @@ function findExe(folders, exeNames, index = makeIndex()) {
     const hit = findIn(index, dir, exeNames);
     if (hit) return hit;
   }
-  // Portable copies in common places (e.g. Desktop\Emulators\Dolphin-x64\Dolphin.exe)
+
   for (const root of searchRoots()) {
     if (!isDir(root)) continue;
     const hit = findIn(index, root, exeNames);
@@ -70,7 +70,7 @@ function findExe(folders, exeNames, index = makeIndex()) {
   return null;
 }
 
-// Look for "<root>\ROMS\<system>" style folders.
+
 function findRomDirs(sys) {
   const found = new Set();
   const roots = [appRoot(), ...searchRoots()];
@@ -82,7 +82,7 @@ function findRomDirs(sys) {
     }
     for (const c of candidates) {
       for (const ent of readDir(c)) {
-        if (kind(path.join(c, ent.name), ent) === 'dir' && sys.romFolderNames.includes(ent.name.toLowerCase())) found.add(path.join(c, ent.name)); // (a linked folder counts: EmuDeck's roms on an SD card)
+        if (kind(path.join(c, ent.name), ent) === 'dir' && sys.romFolderNames.includes(ent.name.toLowerCase())) found.add(path.join(c, ent.name));
       }
     }
   }
@@ -101,7 +101,7 @@ function regQuery(key, value) {
 }
 
 async function findSteam() {
-  // (Linux) Steam's own folder (the one with steamapps): native, the Steam Deck's, or the Flatpak's
+
   if (process.platform === 'linux') {
     for (const p of ['%HOME%/.steam/steam', '%HOME%/.local/share/Steam', '%HOME%/.var/app/com.valvesoftware.Steam/.local/share/Steam'].map(expand))
       if (isDir(path.join(p, 'steamapps'))) { try { return require('fs').realpathSync(p); } catch { return p; } }
@@ -123,7 +123,7 @@ async function detectAll() {
   return { systems, apps, steam: { path: await findSteam() }, appRoot: appRoot() };
 }
 
-// one console's emulator and games folders (a console added in an update, found once as setup would have)
+
 function detectSystem(id) { const s = CONSOLES.find(c => c.id === id); return s ? { emulator: findExe(s.emulatorFolders, s.exeNames), romDirs: findRomDirs(s) } : null; }
 
 module.exports = { detectAll, detectSystem, findSteam };

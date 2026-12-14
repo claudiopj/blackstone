@@ -1,7 +1,3 @@
-// Device test (beta.12): Reduce motion. With the system's animation effects off (Windows 11's switch, "Adjust for best
-// performance", debloat tools: Chromium reports prefers-reduced-motion), the shelf used to jump from game to game.
-// Now Blackstone's own setting decides: Off (the default) keeps every effect whatever the system says, Follow the system
-// tones down only when the system asks, On tones down; the shelf slides from game to game in every one of them.
 'use strict';
 module.exports = async function motionPass({ browser, base, check }) {
   const errors = [], o = {};
@@ -13,13 +9,13 @@ module.exports = async function motionPass({ browser, base, check }) {
     await page.waitForTimeout(1500); return { ctx, page };
   };
   try {
-    // the system asks for reduced motion
+
     let { ctx, page } = await open('reduce');
     o.off = await st(page);
-    // the shelf really moves: mid-slide, the selected case sits between where it was and where it lands
+
     o.moving = await page.evaluate(async () => { const box = () => { const s = document.querySelector('#app .slot.sel'); return s ? s.getBoundingClientRect().left : null; };
       const sel0 = document.querySelector('#app .slot.sel'), x0 = sel0 && sel0.getBoundingClientRect().left;
-      // (every frame and every 25 ms for 2 s, not one look at 90 ms: on a slow machine the slide may not have started by then)
+
       dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       const xs = [], t0 = performance.now(), look = () => { if (sel0) xs.push(sel0.getBoundingClientRect().left); };
       const iv = setInterval(look, 25); await new Promise(r => { const f = () => { look(); if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); }); clearInterval(iv);
@@ -29,7 +25,7 @@ module.exports = async function motionPass({ browser, base, check }) {
     await page.evaluate(() => Shelf.applyUi({ reduceMotion: true })); await page.waitForTimeout(200); o.on = await st(page);
     await page.evaluate(() => Shelf.applyUi({ reduceMotion: false })); await page.waitForTimeout(200); o.back = await st(page);
     await ctx.close();
-    // the system doesn't ask: Follow the system keeps every effect
+
     ({ ctx, page } = await open('no-preference'));
     await page.evaluate(() => Shelf.applyUi({ reduceMotion: 'system' })); await page.waitForTimeout(200); o.followNo = await st(page);
     await ctx.close();

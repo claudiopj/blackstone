@@ -1,12 +1,10 @@
-/* The handheld Art Studio (android-studio.js; Android build only). Laid out for the 1440 x 810 Android page: text never
-   under 14 px, every touch target at least 48 px. Moving around only changes transforms, opacity and a few classes. */
+
 #bsStudio{--acc:#9d8cff;--ink:#f3f5fb;--dim:rgba(243,245,251,.66);--faint:rgba(243,245,251,.42);--line:rgba(255,255,255,.1);--ok:#5fe0a0;
   position:fixed;inset:0;z-index:60;color:var(--ink);font-family:'Mona Sans',system-ui,sans-serif;
   background:radial-gradient(70% 60% at 18% 0%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%),#07080e;
   opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s;-webkit-user-select:none;user-select:none;touch-action:none}
 #bsStudio.on{opacity:1;visibility:visible;transition:opacity .22s ease,visibility 0s}
-/* a screen of its own: once it has faded in, the shelf and everything else under it is skipped (no styling, layout or
-   drawing; its layout is kept, so coming back is cheap). android-studio.js sets bst-full after the fade in. */
+
 body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):not(script):not(style):not(link){content-visibility:hidden}
 #bsStudio.fresh *{transition:none!important}
 #bsStudio button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -14,7 +12,7 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 #bsStudio kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:14px;background:rgba(255,255,255,.14);
   font:700 14px/1 'Mona Sans',sans-serif;color:#fff;margin-right:9px}
 
-/* header: back, which game, and a line that says what just happened */
+
 .bst-head{position:absolute;left:28px;right:28px;top:20px;height:68px;display:flex;align-items:center;gap:18px}
 .bst-back{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);flex:none}
 .bst-back:active{background:rgba(255,255,255,.16)}
@@ -26,10 +24,10 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 .bst-msg.on{opacity:1;transform:none}
 .bst-msg.bad{background:rgba(255,110,110,.2)}
 
-/* body: the part rows (left) and the preview (right) */
+
 .bst-body{position:absolute;left:28px;right:28px;top:104px;bottom:78px}
 .bst-rows{position:absolute;left:0;top:0;bottom:0;right:404px}
-/* (beta.11) the rows are moved up to keep the open one in view (a shorter page): nothing shows over the header */
+
 .bst-rows.lift{overflow:hidden}
 .bst-row{position:absolute;left:0;right:0;top:0;height:80px;border-radius:22px;background:rgba(255,255,255,.035);border:1px solid var(--line);
   overflow:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),height .3s cubic-bezier(.2,.8,.2,1),background .2s}
@@ -50,18 +48,18 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 .bst-mini.none{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 6px,transparent 6px 12px)!important}
 .bst-row.on .bst-mini{display:none}
 
-/* a row's versions: one track that slides (and, for the small rows, is drawn at a smaller scale) */
+
 .bst-strip{position:absolute;left:172px;right:12px;top:0;bottom:0;overflow:hidden}
 .bst-track{position:absolute;left:10px;top:10px;height:242px;transform-origin:0 0;transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform}
 .bst-track.drag{transition:none}
-/* the tall row's last visible card fades out at the edge: there's more to the right */
+
 .bst-row.on .bst-strip::after{content:"";position:absolute;right:0;top:0;bottom:0;width:46px;background:linear-gradient(90deg,transparent,#11121a);pointer-events:none}
 .bst-row:not(.on) .bst-track{top:6px}
 .bst-card{position:absolute;left:0;top:0;height:242px;border-radius:16px;background:rgba(255,255,255,.05);padding:8px;display:flex;flex-direction:column;gap:8px;transition:opacity .18s,background .18s}
-/* (0.3.5) which one is under the cursor, at a glance: the others in the row step back */
+
 .bst-row.on .bst-card:not(.cur){opacity:.5}
 .bst-row.on .bst-card.cur{background:rgba(255,255,255,.13)}
-/* a set: its front, with its disc tucked in the corner; a look: its name, big */
+
 .bst-card .dsc{position:absolute;right:6px;bottom:6px;width:62px;height:62px;border-radius:50%;background:#222 center/cover no-repeat;box-shadow:0 4px 12px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.18);opacity:0;transition:opacity .25s}
 .bst-card .dsc.on{opacity:1}
 .bst-card.look .im{background:rgba(255,255,255,.06)}
@@ -70,7 +68,7 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 .bst-card .im img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;opacity:0;transition:opacity .25s}
 .bst-card .im img.on{opacity:1}
 .bst-card.disc .im img,.bst-bigin.disc img{height:100%;max-height:100%;width:auto;aspect-ratio:1;object-fit:cover;border-radius:50%}
-/* (beta.12) a console whose games come on a cartridge, a UMD or a floppy: its pictures shown whole, never cut into a disc's circle */
+
 #bsStudio.bst-cart .bst-mini.disc{width:58px;height:70px;border-radius:8px;background-color:transparent;background-size:contain}
 #bsStudio.bst-cart .bst-row:not(.on) .bst-mini.disc{width:42px;height:50px}
 #bsStudio.bst-cart .bst-card.disc .im img,#bsStudio.bst-cart .bst-bigin.disc img{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:auto;object-fit:contain;border-radius:6px}
@@ -99,12 +97,10 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 .bst-note{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);font-size:17px;color:var(--dim);opacity:0;pointer-events:none}
 .bst-note.on{opacity:1}
 .bst-strip.wait .bst-note{color:var(--faint)}
-/* (an empty row's note sits after its action cards) */
+
 .bst-strip .bst-note.on{left:200px}
 
-/* (0.3.5) the full set: the case turned so its front and spine show, the disc out beside it, with the version under the
-   cursor put in. It turns to the back or the spine for those rows; the disc comes forward for the disc. Transitions only:
-   still whenever the cursor is. */
+
 .bst-pv{position:absolute;right:0;top:0;bottom:0;width:380px;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:22px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .bst-set{position:relative;flex:1;min-height:0;display:grid;place-items:center;perspective:1100px;--cw:192px;--ch:270px;--cd:20px;--cc:#1b1c22;--dd:calc(var(--ch)*.6)}
 .bst-box{position:relative;z-index:1;width:var(--cw);height:var(--ch);transform-style:preserve-3d;transform:translateX(-28px) rotateY(26deg);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
@@ -131,10 +127,9 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 .bst-use kbd{background:rgba(0,0,0,.2)!important;color:#0b0b14!important}
 .bst-use.inuse{background:color-mix(in srgb,var(--ok) 22%,transparent)!important;color:var(--ok)!important}
 .bst-use:disabled:not(.inuse){opacity:.5}
-/* (0.3.5) the set column stays with the bottom screen on too (0.3.4 hid it): the whole set at a glance up here */
 
-/* (0.3.4) the console-OS look (as Settings): a flat surface, the system font, square-ish corners, a solid white ring on
-   the version under the cursor (no glow); the console's own colour stays on the row's edge and the small labels */
+
+
 #bsStudio{background:#141518;font-family:Roboto,'Segoe UI',system-ui,sans-serif}
 #bsStudio kbd{border-radius:6px;font-family:Roboto,'Segoe UI',system-ui,sans-serif}
 #bsStudio .bst-back{border-radius:8px}
@@ -149,7 +144,7 @@ body.bst-full>:not(#bsStudio):not(#thorHud):not(#bsDim):not(#bsBottomPreview):no
 #bsStudio .bst-use{border-radius:8px;background:#eceef2!important;color:#111216!important}
 #bsStudio .bst-hint{border-radius:8px}
 
-/* footer: the buttons, which are also touch targets */
+
 .bst-foot{position:absolute;left:28px;right:28px;bottom:14px;height:52px;display:flex;align-items:center;gap:10px}
 .bst-hint{height:52px;display:flex;align-items:center;padding:0 18px 0 12px;border-radius:26px;background:rgba(255,255,255,.06);font-size:17px!important;color:var(--dim)!important;transition:opacity .2s}
 .bst-hint:active{background:rgba(255,255,255,.14)}

@@ -1,11 +1,3 @@
-// Definitions for every shelf the launcher knows about.
-// Paths may use %ENV% variables and {app} (the folder Blackstone lives in).
-// Game launch options use {rom} for the game file; edit them later in Settings.
-// coverSeconds: the longest Blackstone's black loading screen stays on top while the emulator opens (it lifts as soon
-// as the game's window is fullscreen), hiding its window until then (0 = off).
-// Dolphin: -b closes Dolphin when the game stops, -C overrides a setting for this launch only.
-
-// (beta.11) VisualBoyAdvance-M, for the Game Boy shelves (before CONSOLES: the retro rows below use it)
 const VBA = ['visualboyadvance-m.exe', 're:^visualboyadvance[^\\\\]*\\.exe$'], VBA_DIRS = ['{app}\\VisualBoyAdvance-M', '{app}\\visualboyadvance-m', '%ProgramFiles%\\VisualBoyAdvance-M'];
 const CONSOLES = [
   {
@@ -33,21 +25,20 @@ const CONSOLES = [
     exeNames: ['Cemu.exe', 'cemu.exe'],
     emulatorFolders: ['{app}\\Cemu', '{app}\\cemu', '%LOCALAPPDATA%\\Programs\\Cemu', '%ProgramFiles%\\Cemu', '%APPDATA%\\Cemu'],
     romFolderNames: ['wii u', 'wiiu', 'wii-u', 'cemu'],
-    // .wua (Cemu's one-file archive, best), .wud / .wux disc images, or an extracted game folder (code\<name>.rpx,
-    // with meta\meta.xml giving the title). -f fullscreen, -g the game.
-    extensions: ['wua', 'wud', 'wux', 'rpx', 'tmd'], deep: true, // tmd: NUS-format folders (title.tmd + .app files), which Cemu opens directly
+
+    extensions: ['wua', 'wud', 'wux', 'rpx', 'tmd'], deep: true,
     gameArgs: '-f -g "{rom}"',
     emulatorArgs: '',
     coverSeconds: 5
   },
   {
     id: 'sw', name: 'Switch', emulatorName: 'Eden',
-    exeNames: ['eden.exe', 'Eden.exe', 'citron.exe', 'Citron.exe', 'Ryujinx.exe', 'ryujinx.exe'], // (beta.8: Citron and Ryujinx too; Ryujinx gets its own options at launch)
+    exeNames: ['eden.exe', 'Eden.exe', 'citron.exe', 'Citron.exe', 'Ryujinx.exe', 'ryujinx.exe'],
     emulatorFolders: ['{app}\\Eden', '%LOCALAPPDATA%\\Programs\\Eden', '%ProgramFiles%\\Eden', '%APPDATA%\\Eden', '{app}\\Citron', '%LOCALAPPDATA%\\Programs\\Citron', '{app}\\Ryujinx', '%LOCALAPPDATA%\\Programs\\Ryujinx'],
     romFolderNames: ['switch', 'nsw', 'ns'],
-    // (beta.14, #29) no .nca: those are the pieces inside an installed or unpacked game (hundreds per game), never a game to start
+
     extensions: ['nsp', 'xci', 'nro'],
-    // Eden comes from the yuzu family: -f = fullscreen, -g = game file.
+
     gameArgs: '-f -g "{rom}"',
     emulatorArgs: '',
     coverSeconds: 6
@@ -57,9 +48,7 @@ const CONSOLES = [
     exeNames: ['eglantine.exe', 'Eglantine.exe'],
     emulatorFolders: ['{app}\\Switch 2 emu', '{app}\\Eglantine', '{app}\\Switch 2', '%LOCALAPPDATA%\\Programs\\Eglantine', '%ProgramFiles%\\Eglantine'],
     romFolderNames: ['switch 2', 'switch2', 'nsw2', 'ns2'],
-    // Eglantine is an Eden fork (same -f / -g). Games are mostly unpacked folders (exefs\main + romfs, often as base\ and
-    // updates\<version>\): main\nx2.js finds them, names them and picks the newest update to boot. .nsp / .xci / .nup
-    // (the newer builds' packed format) work too. Play asks which build to use (people keep several forks).
+
     extensions: ['nsp', 'xci', 'nup'], deep: true, hint: 'unpacked game folders (exefs + romfs), or .nsp / .xci / .nup',
     gameArgs: '-f -g "{rom}"',
     emulatorArgs: '',
@@ -81,7 +70,7 @@ const CONSOLES = [
     emulatorFolders: ['{app}\\PCSX2', '{app}\\pcsx2', '%ProgramFiles%\\PCSX2', '%ProgramFiles%\\PCSX2 1.7.0'],
     romFolderNames: ['ps2', 'playstation 2', 'pcsx2'],
     extensions: ['iso', 'chd', 'cso', 'zso', 'gz', 'bin'],
-    // -batch: close PCSX2 when the game closes; -nogui: no main window in between
+
     gameArgs: '-fullscreen -nogui -batch -- "{rom}"',
     emulatorArgs: '',
     coverSeconds: 4
@@ -91,10 +80,9 @@ const CONSOLES = [
     exeNames: ['rpcs3.exe', 'RPCS3.exe'],
     emulatorFolders: ['{app}\\RPCS3', '{app}\\rpcs3', '%ProgramFiles%\\RPCS3', '%LOCALAPPDATA%\\RPCS3'],
     romFolderNames: ['ps3', 'playstation 3', 'rpcs3'],
-    // PS3 games are folders: disc games  <Game>\PS3_GAME\USRDIR\EBOOT.BIN, digital ones  dev_hdd0\game\NPUB12345\USRDIR\EBOOT.BIN;
-    // the scanner reads PARAM.SFO next to USRDIR for the title (and skips installed patches). Newer RPCS3 builds also boot .iso.
-    extensions: ['bin', 'iso'], gameFile: 'eboot.bin', alsoFiles: ['iso'], hint: 'game folders with EBOOT.BIN, or .iso', // hint: what Settings says goes in the games folder (any .bin is not a game here)
-    // --no-gui: straight into the game, no game list; --fullscreen: only used together with --no-gui
+
+    extensions: ['bin', 'iso'], gameFile: 'eboot.bin', alsoFiles: ['iso'], hint: 'game folders with EBOOT.BIN, or .iso',
+
     gameArgs: '--no-gui --fullscreen "{rom}"',
     emulatorArgs: '',
     coverSeconds: 6
@@ -104,7 +92,7 @@ const CONSOLES = [
     exeNames: ['shadPS4.exe', 'shadps4.exe', 'shadPS4-qt.exe'],
     emulatorFolders: ['{app}\\shadPS4', '{app}\\shadps4', '{app}\\ShadPS4', '%LOCALAPPDATA%\\shadPS4', '%ProgramFiles%\\shadPS4'],
     romFolderNames: ['ps4', 'playstation 4', 'shadps4'],
-    // PS4 games are folders (CUSAxxxxx\eboot.bin); the scanner looks for eboot.bin and reads sce_sys\param.sfo for the title
+
     extensions: ['bin', 'pkg'], gameFile: 'eboot.bin', hint: 'game folders with eboot.bin, or .pkg',
     gameArgs: '-f true -g "{rom}"',
     emulatorArgs: '',
@@ -113,11 +101,10 @@ const CONSOLES = [
   {
     id: 'ps5', name: 'PS5', emulatorName: 'Kyty',
     exeNames: ['kyty_emulator.exe'],
-    // the KytyJets fork first (Kytyps5\KytyJets\KytyPS5-U59-Windows-x64\…), then any other Kyty build
+
     emulatorFolders: ['{app}\\Kytyps5\\KytyJets', '{app}\\KytyJets', '{app}\\Kytyps5', '{app}\\Kyty', '{app}\\KytyPS5', '%LOCALAPPDATA%\\Kyty', '%ProgramFiles%\\Kyty'],
     romFolderNames: ['ps5', 'playstation 5', 'kyty'],
-    // PS5 games are folders (PPSAxxxxx\eboot.bin with sce_sys\param.json); main/kyty.js adds the Kyty launcher's
-    // settings, the game's patch file and the build's preset, and hands the emulator the game's folder
+
     extensions: ['bin'], gameFile: 'eboot.bin', hint: 'game folders with eboot.bin',
     gameArgs: '--game "{rom}"',
     emulatorArgs: '',
@@ -128,15 +115,14 @@ const CONSOLES = [
     exeNames: ['xenia_canary.exe', 'xenia.exe', 'xenia_canary_netplay.exe'],
     emulatorFolders: ['{app}\\Xenia', '{app}\\Xenia\\Emulators\\Xenia Canary', '{app}\\xenia', '{app}\\xenia_canary', '{app}\\Xenia Canary', '%ProgramFiles%\\Xenia'],
     romFolderNames: ['xbox 360', 'xbox360', 'x360', 'xenia'],
-    // disc images, XBLA / extracted games (default.xex inside a folder; the folder's name is the title), .zar archives
+
     extensions: ['iso', 'xex', 'zar'],
     gameArgs: '--fullscreen=true "{rom}"',
     emulatorArgs: '',
     coverSeconds: 6
   },
   {
-    // (beta.14, issue #38) the original Xbox, in xemu: -dvd_path loads the disc, -full-screen starts full screen. xemu reads
-    // XISO images (its own BIOS, MCPX boot ROM and hard disk image are set in xemu once)
+
     id: 'xbox', name: 'Xbox', emulatorName: 'xemu',
     exeNames: ['xemu.exe'],
     emulatorFolders: ['{app}\\xemu', '{app}\\Xemu', '{app}\\Emulators\\xemu', '%LOCALAPPDATA%\\Programs\\xemu', '%ProgramFiles%\\xemu', '%LOCALAPPDATA%\\xemu', '%APPDATA%\\xemu'],
@@ -151,22 +137,16 @@ const CONSOLES = [
     exeNames: ['azahar.exe', 'azahar-qt.exe', 'lime3ds.exe', 'lime3ds-gui.exe', 'citra-qt.exe'],
     emulatorFolders: ['{app}\\Azahar', '{app}\\azahar', '%ProgramFiles%\\Azahar', '%LOCALAPPDATA%\\Programs\\Azahar', '%LOCALAPPDATA%\\Azahar', '%APPDATA%\\Azahar', '{app}\\Citra', '%LOCALAPPDATA%\\Citra\\nightly', '%LOCALAPPDATA%\\Citra\\canary', '{app}\\Lime3DS'],
     romFolderNames: ['3ds', 'n3ds', 'nintendo 3ds', 'azahar', 'citra'],
-    // decrypted game images (.3ds/.cci/.cxi), homebrew (.3dsx), Azahar's compressed versions (.z*) and .cia installers
-    // (Blackstone installs a .cia into Azahar the first time it's played, then boots the installed game)
+
     extensions: ['3ds', 'cci', 'cxi', '3dsx', 'zcci', 'zcxi', 'z3dsx', 'cia'],
-    // Azahar (Citra's successor): -f fullscreen, the game file last
+
     gameArgs: '-f "{rom}"',
     emulatorArgs: '',
     coverSeconds: 4
   },
-  // ---------- (beta.6) retro and handheld shelves: RetroArch for all of them (raCore: its core for this console; the
-  // launch builds `-f -L <RetroArch>\cores\<core>_libretro.dll "{rom}"` whenever the emulator is retroarch.exe), or the
-  // standalone emulator named first. Launch options checked against the real programs (2026-11): DuckStation
-  // -fullscreen -batch -nogui -- ; mGBA -f ; melonDS -f ; RMG --fullscreen --quit-after-emulation --nogui ; BlastEm -f
-  // (toggles fullscreen). Their cases and media are in renderer/systems-extra.js.
+
   ...retro([
-    // (beta.11) DuckStation's program has had several names (…-Release.exe, …-ReleaseLTCG.exe, ARM64 builds): any
-    // duckstation*.exe is found; DeSmuME (DS) and VisualBoyAdvance-M (GB, GBC, GBA) are found too (main.js ALT_ARGS)
+
     ['psx', 'PlayStation', 'DuckStation', ['duckstation-qt-x64-ReleaseLTCG.exe', 'duckstation-qt-x64-ReleaseLTCG-SSE2.exe', 'duckstation-qt.exe', 're:^duckstation[^\\\\]*\\.exe$'], ['{app}\\DuckStation', '{app}\\duckstation', '{app}\\duckstation-windows-x64-release', '%LOCALAPPDATA%\\Programs\\DuckStation', '%ProgramFiles%\\DuckStation'],
       ['psx', 'ps1', 'playstation', 'playstation 1'], ['cue', 'chd', 'm3u', 'pbp', 'iso', 'ecm', 'mds', 'img', 'ccd'], '-fullscreen -batch -nogui -- "{rom}"', 'swanstation', true],
     ['nes', 'NES', 'RetroArch', [], [], ['nes', 'famicom', 'nintendo entertainment system'], ['nes', 'fds', 'unf', 'unif', 'zip', '7z'], '', 'mesen'],
@@ -180,10 +160,9 @@ const CONSOLES = [
     ['megadrive', 'Mega Drive', 'RetroArch', ['blastem.exe'], ['{app}\\BlastEm', '{app}\\blastem'], ['megadrive', 'genesis', 'mega drive', 'md'], ['md', 'gen', 'smd', 'bin', 'zip', '7z'], '-f "{rom}"', 'genesis_plus_gx'],
     ['mastersystem', 'Master System', 'RetroArch', [], [], ['mastersystem', 'master system', 'sms'], ['sms', 'zip', '7z'], '', 'genesis_plus_gx'],
     ['gamegear', 'Game Gear', 'RetroArch', [], [], ['gamegear', 'game gear', 'gg'], ['gg', 'zip', '7z'], '', 'genesis_plus_gx'],
-    // Flycast 2.7 has no fullscreen option to pass: the Dreamcast starts in RetroArch's Flycast core unless Flycast itself is chosen
+
     ['dreamcast', 'Dreamcast', 'RetroArch', ['flycast.exe'], ['{app}\\Flycast', '{app}\\flycast'], ['dreamcast', 'dc'], ['chd', 'gdi', 'cdi', 'cue', 'm3u'], '"{rom}"', 'flycast'],
-    // (beta.7) wave 2: RetroArch only. Arcade and Neo Geo games are zips named by their set ("sf2.zip"): the shelf shows the
-    // FinalBurn Neo game name for them (main/arcadenames.js). DOS games are zips (or .dosz) that DOSBox Pure starts directly.
+
     ['saturn', 'Saturn', 'RetroArch', [], [], ['saturn', 'sega saturn', 'ss'], ['cue', 'chd', 'ccd', 'm3u', 'iso', 'mds'], '', 'mednafen_saturn'],
     ['pcengine', 'TurboGrafx-16', 'RetroArch', [], [], ['pcengine', 'pce', 'tg16', 'turbografx', 'turbografx16', 'turbografx-16', 'pcenginecd', 'tg-cd'], ['pce', 'sgx', 'cue', 'chd', 'ccd', 'm3u', 'zip', '7z'], '', 'mednafen_pce_fast'],
     ['neogeo', 'Neo Geo', 'RetroArch', [], [], ['neogeo', 'neo geo', 'neo-geo'], ['zip', '7z'], '', 'fbneo'],
@@ -196,9 +175,7 @@ const CONSOLES = [
     ['dos', 'DOS', 'RetroArch', [], [], ['dos', 'msdos', 'ms-dos', 'pc dos'], ['zip', 'dosz'], '', 'dosbox_pure'],
   ])
 ];
-// (beta.6) one retro shelf: [id, name, emulator name, standalone exe names, its folders, ROM folder names, extensions,
-// standalone launch options, RetroArch core, standalone first?]. RetroArch's usual homes are searched for every one of them;
-// a shelf whose standalone emulator is the better choice (DuckStation, melonDS) looks for it first.
+
 function retro(rows) {
   const RA_EXE = ['retroarch.exe'];
   const RA_DIRS = ['{app}\\RetroArch', '{app}\\RetroArch-Win64', 'C:\\RetroArch-Win64', 'C:\\RetroArch', '%APPDATA%\\RetroArch', '%ProgramFiles%\\RetroArch', '%ProgramFiles%\\RetroArch-Win64',
@@ -208,7 +185,7 @@ function retro(rows) {
     exeNames: standaloneFirst ? [...exes, ...RA_EXE] : [...RA_EXE, ...exes],
     emulatorFolders: standaloneFirst ? [...dirs, ...RA_DIRS] : [...RA_DIRS, ...dirs],
     romFolderNames, extensions,
-    gameArgs: args || '"{rom}"', // (the standalone's options; RetroArch gets its own, see main.js retroArgs)
+    gameArgs: args || '"{rom}"',
     emulatorArgs: '',
     coverSeconds: 4
   }));
@@ -227,8 +204,6 @@ const APPS = [
   }
 ];
 
-// Extra places to look for portable emulators and ROM folders. (1.82) Windows 11 with OneDrive backup moves the Desktop and
-// Documents into the OneDrive folder (%OneDrive%; a place whose variable isn't set is simply skipped).
 const SEARCH_ROOTS = [
   '{app}', '{app}\\Emulators',
   '%USERPROFILE%\\Desktop', '%OneDrive%\\Desktop', '%USERPROFILE%\\Emulators', '%USERPROFILE%\\Downloads',
@@ -237,11 +212,6 @@ const SEARCH_ROOTS = [
 ];
 const ROM_ROOT_NAMES = ['roms', 'games', 'isos'];
 
-// ---------- (Linux) where emulators live there: installed programs (/usr/bin), Flatpaks (each one exports a launcher
-// named after its id, e.g. /var/lib/flatpak/exports/bin/org.DolphinEmu.dolphin-emu, so it's found and started like any
-// program) and AppImages (versioned names: "re:" entries are patterns). EmuDeck keeps AppImages in ~/Applications and ROMs
-// in ~/Emulation/roms/<system>, RetroDECK in ~/retrodeck/roms; SD cards are added by detect.js (/run/media/…).
-// Only applied on Linux: Windows keeps the tables above exactly as they are.
 const LINUX_DIRS = ['{app}', '{app}/Emulators', '%HOME%/Applications', '%HOME%/.local/bin', '%HOME%/.local/share/flatpak/exports/bin',
   '/var/lib/flatpak/exports/bin', '/usr/bin', '/usr/games', '/usr/local/bin', '/opt', '%HOME%/Emulation/tools', '%HOME%/Desktop', '%HOME%/Downloads'];
 const LINUX_RA = ['retroarch', 'org.libretro.RetroArch', 're:^retroarch.*\\.appimage$'];
@@ -250,20 +220,20 @@ const LINUX_EMU = {
   gc: ['dolphin-emu', 'org.DolphinEmu.dolphin-emu', 're:^dolphin.*\\.appimage$'],
   wii: ['dolphin-emu', 'org.DolphinEmu.dolphin-emu', 're:^dolphin.*\\.appimage$'],
   wiiu: ['cemu', 'info.cemu.Cemu', 're:^cemu.*\\.appimage$'],
-  sw: ['eden', 're:^eden.*\\.appimage$', 'citron', 're:^citron.*\\.appimage$', 'Ryujinx', 'ryujinx', 'org.ryujinx.Ryujinx', 're:^(ryujinx|ryubing).*\\.appimage$'], // (beta.8: EmuDeck installs Citron or Ryujinx)
+  sw: ['eden', 're:^eden.*\\.appimage$', 'citron', 're:^citron.*\\.appimage$', 'Ryujinx', 'ryujinx', 'org.ryujinx.Ryujinx', 're:^(ryujinx|ryubing).*\\.appimage$'],
   sw2: ['eglantine', 're:^eglantine.*\\.appimage$'],
   psp: ['PPSSPPSDL', 'PPSSPPQt', 'ppsspp', 'org.ppsspp.PPSSPP', 're:^ppsspp.*\\.appimage$'],
   ps2: ['pcsx2-qt', 'net.pcsx2.PCSX2', 're:^pcsx2.*\\.appimage$'],
   ps3: ['rpcs3', 'net.rpcs3.RPCS3', 're:^rpcs3.*\\.appimage$'],
   ps4: ['shadps4', 'net.shadps4.shadPS4', 're:^shadps4.*\\.appimage$'],
-  ps5: [], x360: [], // (Kyty and Xenia: Windows only)
+  ps5: [], x360: [],
   xbox: ['xemu', 'app.xemu.xemu', 're:^xemu.*\\.appimage$'],
   n3ds: ['azahar', 'org.azahar_emu.Azahar', 're:^azahar.*\\.appimage$', 'lime3ds', 'citra-qt'],
   psx: ['duckstation-qt', 'org.duckstation.DuckStation', 're:^duckstation.*\\.appimage$'],
   n64: ['RMG', 'com.github.Rosalie241.RMG', 're:^rmg.*\\.appimage$'],
   gba: ['mgba-qt', 'mgba', 'io.mgba.mGBA', 're:^mgba.*\\.appimage$', 'visualboyadvance-m', 'com.vba_m.visualboyadvance-m', 're:^visualboyadvance.*\\.appimage$'],
-  gb: ['mgba-qt', 'mgba', 'io.mgba.mGBA', 'visualboyadvance-m', 'com.vba_m.visualboyadvance-m'], gbc: ['mgba-qt', 'mgba', 'io.mgba.mGBA', 'visualboyadvance-m', 'com.vba_m.visualboyadvance-m'], // (beta.11)
-  nds: ['melonDS', 'net.kuribo64.melonDS', 're:^melonds.*\\.appimage$', 'desmume', 'org.desmume.DeSmuME'], // (beta.11: DeSmuME too)
+  gb: ['mgba-qt', 'mgba', 'io.mgba.mGBA', 'visualboyadvance-m', 'com.vba_m.visualboyadvance-m'], gbc: ['mgba-qt', 'mgba', 'io.mgba.mGBA', 'visualboyadvance-m', 'com.vba_m.visualboyadvance-m'],
+  nds: ['melonDS', 'net.kuribo64.melonDS', 're:^melonds.*\\.appimage$', 'desmume', 'org.desmume.DeSmuME'],
   megadrive: ['blastem'],
   dreamcast: ['flycast', 'org.flycast.Flycast', 're:^flycast.*\\.appimage$'],
 };

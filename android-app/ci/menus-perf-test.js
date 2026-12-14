@@ -1,10 +1,3 @@
-// Device test pass (beta.14 perf, Windows): menu work that should not repeat.
-//   1. The Art Studio picker doesn't ask main for a part's list again while that part's thumbnails are still on their way
-//      (settings.js loadCands / candAsk): going back to the games list and into the same game asks once, not twice.
-//      Another part and back still asks again (main stopped the first part's downloads), and every card gets its picture.
-//   2. Settings with no controller connected doesn't poll every frame (settings.js slowPoll): while it sits idle, its
-//      poll asks for at most a dozen frames a second; a controller turning up is read again every frame.
-// Counts only (no timing thresholds): the page draws in software.
 'use strict';
 module.exports = async function menusPerfPass({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -25,18 +18,17 @@ module.exports = async function menusPerfPass({ browser, base, check }) {
     await w(1500);
     await page.evaluate(() => { const a = window.blackstone, f = a.artCandidates; window.__asks = []; a.artCandidates = q => { window.__sys = q.systemId; window.__asks.push(q.part); return f(q); }; });
     for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await w(400); }
-    // (the console's id, from the Art Studio opened on the game in front)
+
     await page.evaluate(() => Shelf._tour.artStudio());
     await page.waitForFunction(() => document.querySelectorAll('#bss .bsa-part').length > 3, null, { timeout: 30000, polling: 200 }); await w(600);
     await page.evaluate(() => Settings.close()); await w(900);
 
-    // 2. idle Settings, no controller: the poll's frames over 2 s
     await page.evaluate(() => Setup.open()); await w(1500);
     o.poll = await page.evaluate(async () => { window.__rafBy = { poll: 0 }; await new Promise(r => setTimeout(r, 2000)); const n = window.__rafBy.poll; window.__rafBy = null; return n; });
-    // a controller turns up: read again every frame
+
     o.padPoll = await page.evaluate(async () => {
       const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
-      /* (on the instance: the phone remote, companion/tv-input.js, wraps navigator.getGamepads there) */
+
       const own = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
       const ev = new Event('gamepadconnected'); ev.gamepad = pad; window.dispatchEvent(ev);
@@ -45,7 +37,6 @@ module.exports = async function menusPerfPass({ browser, base, check }) {
       return n; });
     await page.evaluate(() => Settings.close()); await w(900);
 
-    // 1. the console's games, into a game, back, into the same game again; then Back and Front again
     await page.evaluate(() => { window.__asks.length = 0; Setup.open({ page: 'artstudio', systemId: window.__sys }); }); await w(1800);
     await page.keyboard.press('ArrowDown'); await w(300);
     await page.keyboard.press('Enter'); await w(1200); o.first = (await page.evaluate(() => window.__asks.slice()));
@@ -53,7 +44,7 @@ module.exports = async function menusPerfPass({ browser, base, check }) {
     await page.keyboard.press('Enter'); await w(1200); o.again = (await page.evaluate(() => window.__asks.slice()));
     const part = re => page.evaluate(s => { const b = [...document.querySelectorAll('#bss .bsa-part')].find(e => new RegExp(s, 'i').test(e.textContent)); if (b) b.click(); return !!b; }, re);
     await part('^\\s*back'); await w(600); await part('^\\s*front'); await w(600); o.toggle = await page.evaluate(() => window.__asks.slice());
-    /* (a card can show a still placeholder for a moment: the first ask's "stopped" note for it can land after the new list) */
+
     await page.waitForFunction(() => { const c = document.querySelectorAll('#bss .bsa-card .in:not(.act)').length; return c > 0 && document.querySelectorAll('#bss .bsa-card .in:not(.act) .im img').length === c; }, null, { timeout: 20000, polling: 250 }).catch(() => {});
     o.cards = await page.evaluate(() => ({ cards: document.querySelectorAll('#bss .bsa-card .in:not(.act)').length, img: document.querySelectorAll('#bss .bsa-card .in:not(.act) .im img').length, wait: document.querySelectorAll('#bss .bsa-card .bsa-ph.wait').length }));
     await page.evaluate(() => Settings.close()); await w(600);

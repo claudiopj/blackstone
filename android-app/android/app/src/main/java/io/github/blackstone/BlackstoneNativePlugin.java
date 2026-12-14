@@ -56,37 +56,26 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Blackstone's Android side: the few things the shared UI can't do from a web page.
- * pickFolder (Storage Access Framework, permission kept across restarts), listFiles (fast recursive listing of a picked
- * folder), apps / activities (which emulators are installed), launch (start an emulator with a game), readText /
- * writeText (settings in the app's private storage), and a "resume" event when the player comes back from a game.
- */
 @CapacitorPlugin(name = "BlackstoneNative")
 public class BlackstoneNativePlugin extends Plugin {
-    // (beta.12) the plugin's threads are shut down with the activity (handleOnDestroy); work handed to them after that is
-    // dropped instead of throwing on the plugin's thread (the page that asked is gone, nobody waits for the answer)
+
     private static final RejectedExecutionHandler DROP = new ThreadPoolExecutor.DiscardPolicy();
     private final ExecutorService io = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(), Executors.defaultThreadFactory(), DROP);
-    // box art downloads get their own threads, so a slow server never holds up a folder scan (io) or the page. Six: the
-    // page asks for up to four pictures at once (each source has its own limit there) plus a lookup or a name list, and
-    // most of a download is waiting on the network. Background priority: they never compete with the shelf's frames
+
     private final ExecutorService net = new ThreadPoolExecutor(6, 6, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(), r -> {
         Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "blackstone-net");
         t.setDaemon(true);
         return t;
     }, DROP);
-    // ...but at most two pictures are decoded and scaled at once (the CPU- and memory-heavy part: a big full wrap can
-    // take tens of MB while it is cut), whatever number are downloading
+
     private final Semaphore decodeGate = new Semaphore(2);
     private static final Set<String> SKIP_DIRS = new HashSet<>(java.util.Arrays.asList("dlc", "update", "updates", "patches", "mods", "sce_sys", "sce_module", "blackstone art"));
 
-    // ---------- folders ----------
     @PluginMethod
     public void pickFolder(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        // no folder picker on the device: the picker never opens, so its callback never runs and the call is answered here
+
         try { startActivityForResult(call, i, "folderPicked"); }
         catch (ActivityNotFoundException e) { call.reject("No folder picker is installed on this device"); }
     }
@@ -97,44 +86,42 @@ public class BlackstoneNativePlugin extends Plugin {
         Intent data = result.getData();
         if (data == null || data.getData() == null) { JSObject r = new JSObject(); r.put("canceled", true); call.resolve(r); return; }
         Uri tree = data.getData();
-        // read + write, so the same pick works for an art & manuals folder Blackstone saves into (read only if write isn't offered)
+
         ContentResolver cr = getContext().getContentResolver();
-        // (beta.10) whether Android kept the permission is said back (persisted): without it the folder reads today but not
-        // after a restart, and the page tells the player so instead of the pick quietly "working"
+
         boolean kept = false; String why = "";
         try { cr.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); kept = true; }
         catch (SecurityException e) { try { cr.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION); kept = true; } catch (SecurityException e2) { why = String.valueOf(e2.getMessage()); } }
         JSObject r = new JSObject();
         r.put("uri", tree.toString());
         r.put("persisted", kept); if (!kept) r.put("persistError", why);
-        // (beta.8) a picker that hands back a plain document link instead of a folder tree (some makers' pickers) threw
-        // here and left the folder step waiting forever: it's answered as a cancel instead
+
         try { r.put("docId", DocumentsContract.getTreeDocumentId(tree)); }
         catch (IllegalArgumentException e) { JSObject c = new JSObject(); c.put("canceled", true); c.put("error", "not a folder"); call.resolve(c); return; }
         call.resolve(r);
     }
 
     @PluginMethod
-    public void fontScale(PluginCall call) { // (beta.11) Android's own font size (Settings → Display → Font size): 1 is normal → { scale }
+    public void fontScale(PluginCall call) {
         float s = 1f;
         try { s = getContext().getResources().getConfiguration().fontScale; } catch (Exception e) { s = 1f; }
         JSObject r = new JSObject(); r.put("scale", (double) s); call.resolve(r);
     }
 
     @PluginMethod
-    public void folderAccess(PluginCall call) { // the folders Blackstone can still read (permissions survive reboots, not uninstalls)
+    public void folderAccess(PluginCall call) {
         JSArray a = new JSArray();
         for (android.content.UriPermission p : getContext().getContentResolver().getPersistedUriPermissions()) if (p.isReadPermission()) a.put(p.getUri().toString());
         JSObject r = new JSObject(); r.put("uris", a); call.resolve(r);
     }
 
     @PluginMethod
-    public void releaseFolder(PluginCall call) { // (beta.10) a folder removed in Settings: its lasting permission given back { uri } → { released }
+    public void releaseFolder(PluginCall call) {
         String s = call.getString("uri", "");
         boolean done = false;
         if (s != null && !s.isEmpty()) {
             ContentResolver cr = getContext().getContentResolver();
-            for (android.content.UriPermission p : cr.getPersistedUriPermissions()) { // (only a grant that's really there: anything else would throw)
+            for (android.content.UriPermission p : cr.getPersistedUriPermissions()) {
                 if (!s.equals(p.getUri().toString())) continue;
                 int flags = (p.isReadPermission() ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0) | (p.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
                 if (flags == 0) continue;
@@ -145,7 +132,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void openUrl(PluginCall call) { // (beta.10) Settings' "Open site" links: an https address in the device's browser (nothing else is opened)
+    public void openUrl(PluginCall call) {
         String s = call.getString("url", "");
         Uri u = Uri.parse(s == null ? "" : s.trim());
         if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null || u.getHost().isEmpty()) { call.reject("Only https links can be opened"); return; }
@@ -169,17 +156,16 @@ public class BlackstoneNativePlugin extends Plugin {
                 String[] cols = { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                         DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED };
                 JSArray out = new JSArray();
-                ArrayDeque<String[]> todo = new ArrayDeque<>(); // { docId, relative dir, depth }
-                todo.add(new String[] { startId(tree), "", "0" }); // the picked folder, or one of its sub folders (…/tree/X/document/Y)
+                ArrayDeque<String[]> todo = new ArrayDeque<>();
+                todo.add(new String[] { startId(tree), "", "0" });
                 int dirs = 0;
                 while (!todo.isEmpty() && dirs < 5000) {
-                    stepAside(); // (beta.12) a game started meanwhile: the scan waits for Blackstone to be back
+                    stepAside();
                     String[] d = todo.poll(); dirs++;
                     int depth = Integer.parseInt(d[2]);
                     Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, d[0]);
                     try (Cursor c = cr.query(kids, cols, null, null, null)) {
-                        // the picked folder itself can't be listed (SD card out, not mounted yet): an error, not "no games",
-                        // so the page keeps the games it had there instead of saving an empty shelf
+
                         if (c == null && dirs == 1) throw new IOException("The folder can't be reached");
                         if (c == null) continue;
                         while (c.moveToNext()) {
@@ -206,9 +192,6 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // A folder inside a picked one is addressed as ".../tree/<picked>/document/<sub folder>": Android's permission for the
-    // picked folder covers everything under it, so one pick of the main ROMs folder is enough for every console in it.
-    // → the folder to start from: that sub folder's id, or the picked folder itself
     private static String startId(Uri u) {
         List<String> seg = u.getPathSegments();
         if (seg.size() >= 4 && "tree".equals(seg.get(0)) && "document".equals(seg.get(2))) return seg.get(3);
@@ -216,7 +199,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void listDirs(PluginCall call) { // the folders directly inside a picked folder (or a sub folder of it) → { dirs: [{ name, docId, uri }] }
+    public void listDirs(PluginCall call) {
         final String treeStr = call.getString("uri");
         if (treeStr == null) { call.reject("No folder given"); return; }
         io.execute(() -> {
@@ -239,9 +222,8 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // ---------- installed apps ----------
     @PluginMethod
-    public void apps(PluginCall call) { // every app with a launcher icon: { pkg, label }
+    public void apps(PluginCall call) {
         PackageManager pm = getContext().getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
@@ -254,14 +236,12 @@ public class BlackstoneNativePlugin extends Plugin {
         JSObject r = new JSObject(); r.put("apps", a); call.resolve(r);
     }
 
-    // (beta.12) the bottom screen's Apps tab: small icons for some apps, { pkgs: [..] (40 at most), size } → { icons: { pkg: data URL } }.
-    // Drawn on a background thread at the size asked for (a PNG of a few KB each); an app that has gone is simply left out
     @PluginMethod
     public void appIcons(PluginCall call) {
         final JSArray pkgs = call.getArray("pkgs", new JSArray());
         final int size = Math.max(32, Math.min(192, call.getInt("size", 96)));
         if (net.isShutdown()) { call.reject("Closing"); return; }
-        net.execute(() -> { // (the background-priority pool: never behind a trailer copy on previewIo)
+        net.execute(() -> {
             JSObject icons = new JSObject();
             PackageManager pm = getContext().getPackageManager();
             for (int n = 0; n < pkgs.length() && n < 40; n++) {
@@ -281,8 +261,6 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // (beta.12) one of Android's own settings pages, from the bottom screen's Apps tab: wifi, bluetooth, display, sound
-    // (anything else: the main Settings screen)
     @PluginMethod
     public void openSettingsPage(PluginCall call) {
         String page = call.getString("page", ""), a;
@@ -301,7 +279,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void activities(PluginCall call) { // an app's activities (exported only), to find its game-start screen
+    public void activities(PluginCall call) {
         String pkg = call.getString("pkg");
         try {
             PackageInfo pi = getContext().getPackageManager().getPackageInfo(pkg, PackageManager.GET_ACTIVITIES);
@@ -312,7 +290,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void chooseApp(PluginCall call) { // a plain Android list (d-pad and touch friendly): items [{ pkg, label }] → { pkg } or { canceled }
+    public void chooseApp(PluginCall call) {
         JSArray items = call.getArray("items", new JSArray());
         final String[] labels = new String[items.length()], pkgs = new String[items.length()];
         for (int n = 0; n < items.length(); n++) { JSONObject o = items.optJSONObject(n); labels[n] = o == null ? "?" : o.optString("label", o.optString("pkg")); pkgs[n] = o == null ? "" : o.optString("pkg"); }
@@ -323,11 +301,10 @@ public class BlackstoneNativePlugin extends Plugin {
             .show());
     }
 
-    // ---------- launching ----------
     @PluginMethod
     public void launch(PluginCall call) {
         String pkg = call.getString("pkg"), activity = call.getString("activity"), action = call.getString("action"), category = call.getString("category"), data = call.getString("data");
-        keepBottom = Boolean.TRUE.equals(call.getBoolean("keepBottom", false)); // (beta.12: a game that doesn't use the bottom screen leaves Blackstone's up)
+        keepBottom = Boolean.TRUE.equals(call.getBoolean("keepBottom", false));
         if (pkg == null) { call.reject("No emulator set"); return; }
         Intent i;
         if (activity != null && !activity.isEmpty()) { i = new Intent(); i.setClassName(pkg, activity); }
@@ -345,8 +322,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 else i.putExtra(k, String.valueOf(v));
             }
         } catch (JSONException e) { call.reject("Bad launch settings: " + e.getMessage()); return; }
-        // read access for every content:// the emulator is handed (data or extras), through ClipData so the intent's own
-        // data stays exactly what the emulator expects
+
         JSArray grants = call.getArray("grant", new JSArray());
         try {
             ClipData clip = null;
@@ -362,16 +338,12 @@ public class BlackstoneNativePlugin extends Plugin {
             if ("clearTask".equals(f)) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
             if ("clearTop".equals(f)) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         }
-        // always a task of its own: Blackstone is a singleTask Home app, so an emulator started inside its task (an explicit
-        // activity without "clearTask") could be closed when Home is pressed
+
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        // a game (handed over as data or extras) also starts that task afresh: with NEW_TASK alone, an emulator still in the
-        // background from an earlier game (Home pressed during it) is just brought back, and the new game never starts,
-        // because Android doesn't compare extras. Opening an app or an emulator on its own keeps its task as it was
+
         boolean game = (data != null && !data.isEmpty()) || extras.length() > 0;
         if (game) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        // (beta.13) which screen: "bottom" opens it on the Thor's second display (Blackstone's page steps aside there and the
-        // shelf on top keeps running); "top" asks for the main display. Android 8+ only (setLaunchDisplayId)
+
         String screenWanted = call.getString("screen", "");
         boolean toBottom = "bottom".equals(screenWanted);
         android.os.Bundle opts = null;
@@ -382,7 +354,7 @@ public class BlackstoneNativePlugin extends Plugin {
         }
         try {
             sideApp = toBottom; sideAt = toBottom ? android.os.SystemClock.uptimeMillis() : 0;
-            launchedAt = toBottom ? 0 : android.os.SystemClock.uptimeMillis(); // (beta.12: the pause that follows is the game taking over, see stepAside)
+            launchedAt = toBottom ? 0 : android.os.SystemClock.uptimeMillis();
             if (toBottom && bottom != null) bottom.stepAway();
             if (opts != null) getActivity().startActivity(i, opts); else getActivity().startActivity(i);
             call.resolve();
@@ -392,11 +364,9 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private void backFromAway() { if (sideApp) { sideApp = false; if (bottom != null) bottom.comeBack(); } }
 
-    // (beta.13) the top screen's "Bring Blackstone back" while an app is open on the bottom screen
     @PluginMethod
     public void bottomBack(PluginCall call) { sideApp = false; if (bottom != null) bottom.comeBack(); call.resolve(); }
 
-    // (beta.13) the bottom screen's Apps tab, held: Android's own "App info" page for that app
     @PluginMethod
     public void appInfo(PluginCall call) {
         String pkg = call.getString("pkg", "");
@@ -405,8 +375,6 @@ public class BlackstoneNativePlugin extends Plugin {
         catch (ActivityNotFoundException e) { call.reject("App info couldn't be opened"); }
     }
 
-    // (beta.13) Settings' Paste key: the text on Android's clipboard (an API key copied in a browser), or "" when there's
-    // none. Android 10+ lets only the app in front read it, which Blackstone is while its keyboard is up.
     @PluginMethod
     public void clipRead(PluginCall call) {
         getActivity().runOnUiThread(() -> {
@@ -421,16 +389,15 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // ---------- the Home screen (Blackstone as the Thor's launcher, and the way back out) ----------
     private Intent homeIntent() { return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME); }
 
     @PluginMethod
-    public void homeStatus(PluginCall call) { // { isDefault, current: { pkg, label }, launchers: [{ pkg, label }] }
+    public void homeStatus(PluginCall call) {
         PackageManager pm = getContext().getPackageManager();
         String me = getContext().getPackageName();
         JSObject r = new JSObject();
         ResolveInfo def = pm.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY);
-        // with no default chosen Android answers with its own "choose an app" screen (package "android"): no current launcher
+
         String cur = def != null && def.activityInfo != null && !"android".equals(def.activityInfo.packageName) ? def.activityInfo.packageName : null;
         r.put("isDefault", me.equals(cur));
         if (cur != null) { JSObject c = new JSObject(); c.put("pkg", cur); c.put("label", String.valueOf(def.loadLabel(pm))); r.put("current", c); }
@@ -445,7 +412,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void openHomeSettings(PluginCall call) { // Android's own "Home app" chooser (apps may not make themselves the default)
+    public void openHomeSettings(PluginCall call) {
         String[] actions = { android.provider.Settings.ACTION_HOME_SETTINGS, android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, android.provider.Settings.ACTION_SETTINGS };
         for (String a : actions) {
             try { getActivity().startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); return; }
@@ -461,7 +428,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void launchHome(PluginCall call) { // open another launcher (Cocoon, the stock one…) by package
+    public void launchHome(PluginCall call) {
         String pkg = call.getString("pkg");
         Intent i = homeIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (pkg != null) i.setPackage(pkg);
@@ -472,16 +439,12 @@ public class BlackstoneNativePlugin extends Plugin {
     @PluginMethod
     public void closeApp(PluginCall call) { call.resolve(); getActivity().runOnUiThread(() -> getActivity().finishAndRemoveTask()); }
 
-    // the Home key while Blackstone is the Home app (or a launcher shortcut) arrives here as a new intent
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) notifyListeners("home", new JSObject());
     }
 
-    // ---------- magazines & guides (0.3.2): the Internet Archive store's downloads and the reading corner (ReadingStore) ----------
-    // (beta.10) made in load() (the plugin's own thread, before any call): no lock needed, so a reading call never waits
-    // behind anything else that locks the plugin
     private volatile ReadingStore readingStore;
 
     private ReadingStore reading() {
@@ -489,10 +452,10 @@ public class BlackstoneNativePlugin extends Plugin {
         if (s == null) { synchronized (readingLock) { if (readingStore == null) readingStore = new ReadingStore(getContext(), userAgent(), (e, o) -> notifyListeners(e, o)); s = readingStore; } }
         return s;
     }
-    private final Object readingLock = new Object(); // (only if load() couldn't make it: a short lock of its own)
+    private final Object readingLock = new Object();
 
     @PluginMethod
-    public void readingDownload(PluginCall call) { reading().download(call); } // progress: "readingProgress" events { id, bytes, total, conns }
+    public void readingDownload(PluginCall call) { reading().download(call); }
 
     @PluginMethod
     public void readingCancel(PluginCall call) { reading().cancel(call); }
@@ -506,25 +469,18 @@ public class BlackstoneNativePlugin extends Plugin {
     @PluginMethod
     public void readingZip(PluginCall call) { reading().zip(call); }
 
-    // ---------- box art (downloaded here, never by the page: no CORS, never on the UI thread) ----------
-    // The original picture is saved in a "Blackstone Art" folder inside the games folder the player picked (so it stays with
-    // the games, like the covers folder on Windows); if Android only gave read access there, in the app's own storage.
-    // A display-size copy (about 512 px tall) always goes to the app's own storage: that's what the shelf shows, so a
-    // 3000 px scan never has to be decoded while the cases slide.
     private static final String ART_DIR = "Blackstone Art";
-    // game manuals (0.3.0): page pictures in a "Blackstone Manuals" folder beside the games (read: also the PC's "covers" and
-    // "manuals" folders copied over with the games)
+
     private static final String MANUAL_DIR = "Blackstone Manuals";
     private static String folderFor(String f) { return "covers".equals(f) ? "covers" : "manuals".equals(f) ? MANUAL_DIR : "pcmanuals".equals(f) ? "manuals" : ART_DIR; }
     private static final Pattern PNG_HREF = Pattern.compile("href=\"([^\"]+?\\.png)\"", Pattern.CASE_INSENSITIVE);
-    // fetchArt's "is a newer picture there?" check and its write, and saveArt's write, one at a time: a picture picked in
-    // Art Studio while a background download finishes is never written over by it (always taken before artDirLock)
+
     private final Object artFileLock = new Object();
-    private final Object artDirLock = new Object(); // two downloads must not both create "Blackstone Art" (Android would make "Blackstone Art (1)")
-    private final java.util.Map<String, String> artDirs = new java.util.HashMap<>(); // tree|sub → folder id (only touched under artDirLock)
+    private final Object artDirLock = new Object();
+    private final java.util.Map<String, String> artDirs = new java.util.HashMap<>();
     private String ua = null;
 
-    private String userAgent() { // one descriptive User-Agent, as the Windows build sends (GameTDB and the others like to know who's calling)
+    private String userAgent() {
         if (ua != null) return ua;
         String v = "0";
         try { v = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName; } catch (Exception ignored) {}
@@ -534,16 +490,14 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private static final class Got { int status; byte[] body; String type; }
 
-    // GET with timeouts, following redirects by hand (HttpURLConnection won't follow http <-> https on its own)
     private Got httpGet(String url, JSObject headers, int maxBytes) throws IOException {
         String u = url;
         final String host0 = new URL(url).getHost();
         for (int hop = 0; hop < 6; hop++) {
-            // (beta.10) the caller's headers (a SteamGridDB key, say) go only to the host they were meant for, and an
-            // https request never follows a redirect down to plain http
+
             if (hop > 0) { URL nu = new URL(u); if (!nu.getHost().equalsIgnoreCase(host0)) headers = null; if ("http".equals(nu.getProtocol()) && url.startsWith("https:")) throw new IOException("Refused a redirect from https to http"); }
             HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
-            boolean reuse = false; // answered and read to the end: the connection stays open for the next request (keep-alive)
+            boolean reuse = false;
             try {
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(15000);
@@ -560,22 +514,20 @@ public class BlackstoneNativePlugin extends Plugin {
                 }
                 Got g = new Got(); g.status = code; g.type = c.getContentType();
                 if (code >= 200 && code < 300) {
-                    if (c.getContentLengthLong() > maxBytes) throw new TooBig(); // (beta.10) said up front: not downloaded at all (API 24)
+                    if (c.getContentLengthLong() > maxBytes) throw new TooBig();
                     try (InputStream in = new BufferedInputStream(c.getInputStream())) { g.body = readAll(in, maxBytes); }
                     reuse = true;
-                } else reuse = drain(c); // a 404 (GameTDB's region guesses, mostly) is read out too, so it doesn't cost a new connection
+                } else reuse = drain(c);
                 return g;
-            } finally { if (!reuse) c.disconnect(); } // (a failed or half-read answer: its connection is closed, never reused)
+            } finally { if (!reuse) c.disconnect(); }
         }
         throw new IOException("Too many redirects");
     }
 
-    // the rest of a small answer (an error page, a redirect) read and closed → true when it was read to the end, so its
-    // connection goes back to the pool and the next request to that server skips a new TLS handshake. A big one is dropped
     private static boolean drain(HttpURLConnection c) {
         InputStream in;
         try { in = c.getErrorStream(); if (in == null) in = c.getInputStream(); } catch (Exception e) { return false; }
-        if (in == null) return true; // no body at all
+        if (in == null) return true;
         try {
             byte[] buf = new byte[8192]; int total = 0, n;
             while ((n = in.read(buf)) > 0) { total += n; if (total > 256 * 1024) return false; }
@@ -584,8 +536,6 @@ public class BlackstoneNativePlugin extends Plugin {
         finally { try { in.close(); } catch (IOException ignored) {} }
     }
 
-    // (beta.10) a file over the size limit: not "busy" (tried again every start, the whole 80 MB each time) but there and
-    // too big, which the callers answer as missing (toobig)
     static final class TooBig extends IOException { TooBig() { super("File too large"); } }
 
     private static byte[] readAll(InputStream in, int maxBytes) throws IOException {
@@ -602,7 +552,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void artIndex(PluginCall call) { // a libretro thumbnails folder page → { status, names: [file names without .png] }
+    public void artIndex(PluginCall call) {
         final String url = call.getString("url");
         if (url == null) { call.reject("No address"); return; }
         net.execute(() -> {
@@ -614,7 +564,7 @@ public class BlackstoneNativePlugin extends Plugin {
                     while (m.find()) {
                         try { String h = m.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("&#039;", "'").replace("&apos;", "'").replace("&quot;", "\"");
                             String n = URLDecoder.decode(h.replace("+", "%2B"), "UTF-8"); names.put(n.substring(0, n.length() - 4)); }
-                        catch (Exception ignored) {} // one odd link: skip it
+                        catch (Exception ignored) {}
                     }
                 }
                 JSObject r = new JSObject(); r.put("status", g.status); r.put("names", names); call.resolve(r);
@@ -623,14 +573,12 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void httpText(PluginCall call) { // a small text / JSON answer (SteamGridDB's search, ScreenScraper's lookups with ss) → { status, text }
+    public void httpText(PluginCall call) {
         final String url = call.getString("url");
         final JSObject headers = call.getObject("headers", new JSObject());
         final boolean ss = call.getBoolean("ss", false), igdb = call.getBoolean("igdb", false), ra = call.getBoolean("ra", false);
-        final String body = call.getString("body", null); // (0.3.1) a POST (IGDB's queries)
-        // (beta.12) contentType: the POST body's type (text/plain unless the page says otherwise). romm: a call to the saved
-        // RomM server, its sign-in added here from the saved settings (only for that server's addresses; auth false: none),
-        // and an error answer's body handed back too (RomM's pairing says "pending" / "slow_down" in a 400's body)
+        final String body = call.getString("body", null);
+
         final String ctype = call.getString("contentType", "text/plain");
         final boolean romm = call.getBoolean("romm", false), rommAuth = call.getBoolean("auth", true);
         if (url == null) { call.reject("No address"); return; }
@@ -643,11 +591,11 @@ public class BlackstoneNativePlugin extends Plugin {
                     String tok = rommAuth ? rommToken(url) : null;
                     if (tok != null) h.put("Authorization", "Bearer " + tok);
                     g = body != null ? httpPost(url, h, body, ctype == null ? "text/plain" : ctype, 4 * 1024 * 1024, true) : httpGet(url, h, 32 * 1024 * 1024);
-                } else if (ra) { // (0.3.5) RetroAchievements: the username + web API key are added here, from the saved settings
+                } else if (ra) {
                     String signed = raSign(url);
                     if (signed == null) { JSObject r = new JSObject(); r.put("status", 401); r.put("text", ""); call.resolve(r); return; }
                     g = httpGet(signed, headers, 8 * 1024 * 1024);
-                } else if (igdb) { // IGDB: the Twitch sign-in is added here, from the saved settings (the page never sees the secret)
+                } else if (igdb) {
                     String[] k = igdbKeys();
                     if (k == null) { JSObject r = new JSObject(); r.put("status", 401); r.put("text", ""); call.resolve(r); return; }
                     g = null;
@@ -656,18 +604,15 @@ public class BlackstoneNativePlugin extends Plugin {
                         if (tok == null) { JSObject r = new JSObject(); r.put("status", 401); r.put("text", ""); call.resolve(r); return; }
                         JSObject h = new JSObject(); h.put("Client-ID", k[0]); h.put("Authorization", "Bearer " + tok); h.put("Accept", "application/json");
                         g = httpPost(url, h, body == null ? "" : body, "text/plain", 4 * 1024 * 1024);
-                        if (g.status != 401) break; // a refused token (revoked, expired early): a fresh one, once
+                        if (g.status != 401) break;
                     }
                 } else if (body != null) g = httpPost(url, headers, body, ctype == null ? "text/plain" : ctype, 4 * 1024 * 1024);
                 else g = httpGet(ss ? ssSign(url) : url, headers, 4 * 1024 * 1024);
                 JSObject r = new JSObject(); r.put("status", g.status); r.put("text", g.body == null ? "" : new String(g.body, StandardCharsets.UTF_8)); call.resolve(r);
-            } catch (Exception e) { call.reject(ss || igdb || ra ? "Offline or blocked" : "Offline or blocked: " + e.getMessage()); } // (an error can echo the address; RomM's never carry the sign-in)
+            } catch (Exception e) { call.reject(ss || igdb || ra ? "Offline or blocked" : "Offline or blocked: " + e.getMessage()); }
         });
     }
 
-    // (0.3.5) a RetroAchievements Web API address with the saved account added (z = username, y = web API key), or null
-    // when it isn't set up (the page honours "Show achievements" itself, so Test still works with it off). Only ever for
-    // retroachievements.org's API: the key goes nowhere else, and the page never builds, logs or keeps an address with it
     private String raSign(String url) {
         if (url == null || !url.startsWith("https://retroachievements.org/API/")) return null;
         try {
@@ -683,9 +628,6 @@ public class BlackstoneNativePlugin extends Plugin {
         } catch (Exception e) { return null; }
     }
 
-    // (0.3.5) RetroAchievements' own hash of a few games (RaHash.java: cartridge consoles, arcade names), read on a
-    // low-priority thread of its own so a folder scan or a download never waits on it, and the file never crosses the
-    // bridge. { items: [{ uri, kind, name, exts }] } → { hashes: [32 hex characters, or "" when it couldn't be made] }
     private final ExecutorService hashPool = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(), r -> {
         Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "blackstone-rahash");
         t.setDaemon(true);
@@ -701,23 +643,21 @@ public class BlackstoneNativePlugin extends Plugin {
                 ContentResolver cr = getContext().getContentResolver();
                 int count = items == null ? 0 : items.length();
                 for (int i = 0; i < count; i++) {
-                    stepAside(); // (beta.12) never hashing while a game runs
+                    stepAside();
                     String h = null;
                     try {
                         JSONObject it = items.getJSONObject(i);
                         h = RaHash.of(cr, it.optString("uri", ""), it.optString("kind", ""), it.optString("name", ""), it.optJSONArray("exts"));
-                    } catch (Exception | OutOfMemoryError e) { h = null; } // unreadable, gone, not that kind of file: no hash (titles still match)
+                    } catch (Exception | OutOfMemoryError e) { h = null; }
                     out.put(h == null ? "" : h);
                 }
-            } catch (Throwable t) { /* answer with what was made */ }
+            } catch (Throwable t) {  }
             JSObject r = new JSObject(); r.put("hashes", out); call.resolve(r);
         });
     }
 
-    // a POST with a small body (no redirects: the APIs that take one answer directly)
     private Got httpPost(String url, JSObject headers, String body, String type, int maxBytes) throws IOException { return httpPost(url, headers, body, type, maxBytes, false); }
 
-    // errBody (beta.12, RomM): an error answer's body is read too (up to 256 KB), not just its status
     private Got httpPost(String url, JSObject headers, String body, String type, int maxBytes, boolean errBody) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
@@ -739,7 +679,6 @@ public class BlackstoneNativePlugin extends Plugin {
         } finally { c.disconnect(); }
     }
 
-    // IGDB (0.3.1): { client id, secret } from the saved settings (Settings → Accounts & services), or null when not set up
     private String[] igdbKeys() {
         try {
             File f = fileFor("config.json");
@@ -754,10 +693,9 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     private String igdbTok = null, igdbTokFor = null; private long igdbTokUntil = 0;
-    // (beta.10) the token's own lock: it's held across the sign-in request, which must never block the plugin's thread
-    // (reading(), lbIndex and the rest lock the plugin itself; a slow Twitch answer used to hold them all up)
+
     private final Object tokenLock = new Object();
-    // a Twitch app token for IGDB (client credentials; it lasts about two months), kept in memory for this run
+
     private String igdbToken(String[] k, boolean fresh) {
         synchronized (tokenLock) {
             if (!fresh && igdbTok != null && k[0].equals(igdbTokFor) && System.currentTimeMillis() < igdbTokUntil) return igdbTok;
@@ -773,11 +711,6 @@ public class BlackstoneNativePlugin extends Plugin {
         }
     }
 
-    // ScreenScraper's sign-in, added to one of its addresses at the moment of the request, from the saved settings: the page
-    // never builds, logs or keeps an address with the password in it (or passes one through the bridge, which logs calls in
-    // debug builds). Not a ScreenScraper https address: left as it is
-    // (beta.10) Blackstone's own ScreenScraper developer login, when this build has one: assets/ss-dev.json { "devId", "devPass" }
-    // (outside the web page's folder, so the page can't read it; never in git, the .gitignore lists it). Read once; null: none
     private String[] ssOwn = null; private boolean ssOwnRead = false;
     private synchronized String[] readSsOwnDev() {
         if (ssOwnRead) return ssOwn; ssOwnRead = true;
@@ -788,7 +721,7 @@ public class BlackstoneNativePlugin extends Plugin {
         } catch (Exception e) { ssOwn = null; }
         return ssOwn;
     }
-    // whether this build has its own developer login (yes / no only, never the values), for Settings' wording
+
     @PluginMethod
     public void ssOwnDev(PluginCall call) { JSObject r = new JSObject(); r.put("has", readSsOwnDev() != null); call.resolve(r); }
 
@@ -804,7 +737,7 @@ public class BlackstoneNativePlugin extends Plugin {
             JSONObject keys = new JSONObject(text).optJSONObject("keys");
             if (keys == null) return url;
             String user = keys.optString("ssUser", "").trim(), pass = keys.optString("ssPass", ""), devId = keys.optString("ssDevId", "").trim(), devPass = keys.optString("ssDevPass", "");
-            if (devId.isEmpty()) { String[] own = readSsOwnDev(); if (own != null) { devId = own[0]; devPass = own[1]; } } // (beta.10) Blackstone's own, when this build has one
+            if (devId.isEmpty()) { String[] own = readSsOwnDev(); if (own != null) { devId = own[0]; devPass = own[1]; } }
             StringBuilder b = new StringBuilder(url);
             char sep = url.indexOf('?') >= 0 ? '&' : '?';
             String[][] add = { { "softname", "Blackstone" }, { "ssid", user }, { "sspassword", pass }, { "devid", devId }, { "devpassword", devId.isEmpty() ? "" : devPass } };
@@ -818,7 +751,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void discId(PluginCall call) { // GameCube / Wii disc id from the image header (GameTDB names its art by it) → { id } or {}
+    public void discId(PluginCall call) {
         final String uri = call.getString("uri");
         if (uri == null) { call.reject("No file"); return; }
         net.execute(() -> {
@@ -827,18 +760,17 @@ public class BlackstoneNativePlugin extends Plugin {
                 byte[] h = new byte[0x8010]; int off = 0, n;
                 while (in != null && off < h.length && (n = in.read(h, off, h.length - off)) > 0) off += n;
                 String magic = latin1(h, off, 0, 4);
-                // plain images keep the id at 0; RVZ / WIA keep a copy of the header at 0x58, CISO the disc from 0x8000, WBFS from 0x200
+
                 int at = ("RVZ\u0001".equals(magic) || "WIA\u0001".equals(magic)) ? 0x58 : "CISO".equals(magic) ? 0x8000 : "WBFS".equals(magic) ? 0x200 : 0;
                 String id = latin1(h, off, at, 6);
                 if (id.matches("[A-Z][A-Z0-9]{5}")) r.put("id", id);
-            } catch (Exception ignored) {} // unreadable or compressed (GCZ): no id, the other sources still try
+            } catch (Exception ignored) {}
             call.resolve(r);
         });
     }
 
     private static String latin1(byte[] b, int len, int at, int n) { return at + n <= len ? new String(b, at, n, StandardCharsets.ISO_8859_1) : ""; }
 
-    // the child of parentId called name (a folder when dir), or null
     private String findChild(ContentResolver cr, Uri tree, String parentId, String name, boolean dir) {
         String[] cols = { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE };
         try (Cursor c = cr.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId), cols, null, null, null)) {
@@ -851,15 +783,13 @@ public class BlackstoneNativePlugin extends Plugin {
         return null;
     }
 
-    // "Blackstone Art" (and its sub folder, when one is asked for) in the picked games folder; created when make is true
     private String artDirId(ContentResolver cr, Uri tree, String sub, boolean make) throws IOException { return artDirId(cr, tree, ART_DIR, sub, make); }
 
-    // folder: "Blackstone Art", or (read only) the Windows build's "covers" folder beside the games
     private String artDirId(ContentResolver cr, Uri tree, String folder, String sub, boolean make) throws IOException {
         synchronized (artDirLock) {
             String cacheKey = tree + "|" + (sub == null ? "" : sub) + (ART_DIR.equals(folder) ? "" : "|" + folder), known = artDirs.get(cacheKey);
             if (known != null) return known;
-            String id = startId(tree); // "Blackstone Art" goes inside the console's own folder, also when that's a sub folder of the pick
+            String id = startId(tree);
             String[] path = (sub == null || sub.isEmpty()) ? new String[] { folder } : new String[] { folder, safeName(sub) };
             for (String part : path) {
                 String kid = findChild(cr, tree, id, part, true);
@@ -879,8 +809,8 @@ public class BlackstoneNativePlugin extends Plugin {
     private void forgetArtDir(Uri tree, String folder, String sub) { synchronized (artDirLock) { artDirs.remove(tree + "|" + (sub == null ? "" : sub) + (ART_DIR.equals(folder) ? "" : "|" + folder)); } }
 
     @PluginMethod
-    public void artList(PluginCall call) { // the pictures already in a games folder's "Blackstone Art" → { exists, files: [{ name, uri }] }
-        // (folder: "covers" lists the Windows build's art folder instead, so art scraped on the PC and copied over is used)
+    public void artList(PluginCall call) {
+
         final String treeStr = call.getString("tree"), sub = call.getString("sub", ""), folder = folderFor(call.getString("folder", ""));
         if (treeStr == null || treeStr.isEmpty()) { call.reject("No folder given"); return; }
         io.execute(() -> {
@@ -904,7 +834,6 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // a picture's bytes decoded at a fraction of their size (inSampleSize): about maxH tall (and minW wide), or a bit more
     private static Bitmap decodeAbout(byte[] body, int maxH, int minW) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(body, 0, body.length, o);
@@ -916,7 +845,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return bmp;
     }
 
-    // the same, but no side over maxSide (a huge scan or a camera photo is halved until it fits: memory stays small)
     private static Bitmap decodeAtMost(byte[] body, int maxSide) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(body, 0, body.length, o);
@@ -928,15 +856,12 @@ public class BlackstoneNativePlugin extends Plugin {
         return bmp;
     }
 
-    // the display copy: about maxH tall, JPEG (PNG when it has see-through parts, like a disc) in files/art/<key>/ → its
-    // absolute path
     private String writeDisplay(byte[] body, String key, String name, int maxH) throws IOException {
         decodeGate.acquireUninterruptibly();
         try { return writeBitmap(decodeAbout(body, maxH, 64), new File(getContext().getFilesDir(), "art/" + safeName(key)), name, maxH); }
         finally { decodeGate.release(); }
     }
 
-    // bmp scaled to maxH tall and saved in dir as <name>.jpg / .png → its absolute path. bmp is always recycled
     private static String writeBitmap(Bitmap bmp, File dir, String name, int maxH) throws IOException {
         try {
             if (bmp.getHeight() > maxH) {
@@ -950,21 +875,17 @@ public class BlackstoneNativePlugin extends Plugin {
             try (FileOutputStream fo = new FileOutputStream(tmp)) {
                 if (!bmp.compress(alpha ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 85, fo)) throw new IOException("Couldn't encode the picture");
             }
-            // the other format from an earlier fetch of the same picture would just be left over
+
             File other = new File(dir, safeName(name) + (alpha ? ".jpg" : ".png")); if (other.exists()) other.delete();
             if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) throw new IOException("Couldn't save " + out.getName()); }
             return out.getAbsolutePath();
         } finally { bmp.recycle(); }
     }
 
-    // ---------- full box wraps (back | spine | front, as GameTDB's "coverfull" and ScreenScraper's "box-texture") ----------
-    // Where the faces are: the front is as wide as the case's shape says (height × ratio, the console's STYLE.ratio) and the
-    // spine is what's left between the two faces. A scan with margins or bleed can make that guess silly; then the console's
-    // case depth decides (STYLE.depth: spine width ÷ face width). → { faceWidth, spineWidth }, or null: not a wrap at all
     static int[] wrapCuts(int w, int h, double ratio, double depth) {
         if (w <= 0 || h <= 0) return null;
         double r = ratio > 0.3 && ratio < 2 ? ratio : 0.71;
-        if (w < h * Math.min(r, 0.95) * 1.7) return null; // narrower than two faces side by side: a single picture, not a wrap
+        if (w < h * Math.min(r, 0.95) * 1.7) return null;
         int face = (int) Math.round(h * r), spine = w - 2 * face;
         if (spine < Math.max(2, face * 0.03) || spine > face * 0.4) {
             double d = depth > 0.01 && depth < 0.5 ? depth : 0.1;
@@ -974,7 +895,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return new int[] { face, spine };
     }
 
-    // one face of a wrap ("back" | "spine" | "front") as a new bitmap; src is left as it is
     static Bitmap cutFace(Bitmap src, String part, double ratio, double depth) throws IOException {
         int W = src.getWidth(), H = src.getHeight();
         int[] c = wrapCuts(W, H, ratio, depth);
@@ -983,12 +903,10 @@ public class BlackstoneNativePlugin extends Plugin {
         int w = "spine".equals(part) ? c[1] : Math.min(c[0], W - x);
         if (x < 0 || w < 1 || x + w > W) throw new IOException("Not a full box wrap");
         Bitmap face = Bitmap.createBitmap(src, x, 0, w, H);
-        if (face == null || face == src) throw new IOException("Couldn't cut the wrap"); // (never the whole picture: x / w say so)
+        if (face == null || face == src) throw new IOException("Couldn't cut the wrap");
         return face;
     }
 
-    // a wrap → display copies of the faces asked for (want: front / back / spine; none given = all three), named dname,
-    // dname-back and dname-spine → { front, back, spine } (absolute paths)
     private JSObject writeParts(byte[] body, String key, String dname, int maxH, double ratio, double depth, JSArray want) throws IOException {
         decodeGate.acquireUninterruptibly();
         try { return cutParts(body, key, dname, maxH, ratio, depth, want); }
@@ -1014,7 +932,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return false;
     }
 
-    // see-through anywhere along the edges or corners (a disc, a cut-out box)? Many scans carry an alpha channel they never use
     private static boolean seeThrough(Bitmap b) {
         int w = b.getWidth(), h = b.getHeight();
         int[][] at = { {0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {w / 2, 0}, {w / 2, h - 1}, {0, h / 2}, {w - 1, h / 2}, {w / 8, h / 8}, {w - 1 - w / 8, h - 1 - h / 8} };
@@ -1033,11 +950,8 @@ public class BlackstoneNativePlugin extends Plugin {
         return "png";
     }
 
-    // the original into "Blackstone Art" in the games folder → its content:// address, or null when that folder can't be
-    // written (read-only permission, a removed SD card…)
     private String saveToTree(String treeStr, String sub, String file, String ext, byte[] body) { return saveToTree(treeStr, ART_DIR, sub, file, ext, body); }
 
-    // the same into another of Blackstone's folders beside the games ("Blackstone Manuals")
     private String saveToTree(String treeStr, String folder, String sub, String file, String ext, byte[] body) {
         if (treeStr == null || treeStr.isEmpty()) return null;
         Uri doc = null; ContentResolver cr = getContext().getContentResolver();
@@ -1051,18 +965,18 @@ public class BlackstoneNativePlugin extends Plugin {
                 if (have != null) { doc = DocumentsContract.buildDocumentUriUsingTree(tree, have); break; }
                 try { doc = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, dir), mime, file); }
                 catch (Exception e) { doc = null; }
-                if (doc == null) forgetArtDir(tree, folder, sub); // the folder may have been deleted since it was found: look again
+                if (doc == null) forgetArtDir(tree, folder, sub);
                 else made = true;
             }
             if (doc == null) return null;
-            try (OutputStream out = cr.openOutputStream(doc, "wt")) { // "wt": an old, longer picture must not leave its tail behind
+            try (OutputStream out = cr.openOutputStream(doc, "wt")) {
                 if (out == null) throw new IOException("No output");
                 out.write(body);
             }
-            noteArt(treeStr, dir, file, System.currentTimeMillis()); // (beta.12) newerPicture's listing sees it at once
+            noteArt(treeStr, dir, file, System.currentTimeMillis());
             return doc.toString();
         } catch (Exception e) {
-            if (doc != null && made) try { DocumentsContract.deleteDocument(cr, doc); } catch (Exception ignored) {} // no half-written picture left behind
+            if (doc != null && made) try { DocumentsContract.deleteDocument(cr, doc); } catch (Exception ignored) {}
             if (tree != null) forgetArtDir(tree, folder, sub);
             return null;
         }
@@ -1070,29 +984,27 @@ public class BlackstoneNativePlugin extends Plugin {
 
     @PluginMethod
     public void fetchFile(PluginCall call) {
-        // a manual page saved as it comes (no display copy): { tree, sub, folder: "manuals", name (no extension), url, key }
-        // → { ok, name, file } / { ok: false, missing } (not there) / { ok: false, busy } (offline, or the server said slow down).
-        // No tree (art kept inside Blackstone), or a folder Android only lets us read: the app's own storage instead.
+
         final String treeStr = call.getString("tree", ""), sub = call.getString("sub", ""), url = call.getString("url", ""), name = safeName(call.getString("name", "file")), key = call.getString("key", "file");
         final String folder = "manuals".equals(call.getString("folder", "")) ? MANUAL_DIR : ART_DIR;
-        // pdf (0.3.1): a whole PDF manual, kept in the app's cache only (the page turns it into pictures, saved with saveBytes)
+
         final boolean pdf = call.getBoolean("pdf", false);
         if (url.isEmpty()) { call.reject("No address given"); return; }
         net.execute(() -> {
             JSObject r = new JSObject();
             Got g;
             try { g = httpGet(url, null, (pdf ? 80 : 40) * 1024 * 1024); }
-            catch (TooBig e) { r.put("ok", false); r.put("missing", true); r.put("toobig", true); call.resolve(r); return; } // (beta.10) never fetched again for nothing
+            catch (TooBig e) { r.put("ok", false); r.put("missing", true); r.put("toobig", true); call.resolve(r); return; }
             catch (Throwable e) { r.put("ok", false); r.put("busy", true); call.resolve(r); return; }
             try {
                 if (g.status == 404 || g.status == 410) { r.put("ok", false); r.put("missing", true); call.resolve(r); return; }
-                if (g.body == null) { r.put("ok", false); r.put("busy", true); r.put("status", g.status); call.resolve(r); return; } // 5xx / 429 / 403: try later
-                if (g.body.length < 2048) { r.put("ok", false); r.put("missing", true); call.resolve(r); return; } // an error page, not a page of the manual
+                if (g.body == null) { r.put("ok", false); r.put("busy", true); r.put("status", g.status); call.resolve(r); return; }
+                if (g.body.length < 2048) { r.put("ok", false); r.put("missing", true); call.resolve(r); return; }
                 if (pdf) {
-                    if (g.body[0] != '%' || g.body[1] != 'P' || g.body[2] != 'D' || g.body[3] != 'F') { r.put("ok", false); r.put("missing", true); call.resolve(r); return; } // not a PDF after all
+                    if (g.body[0] != '%' || g.body[1] != 'P' || g.body[2] != 'D' || g.body[3] != 'F') { r.put("ok", false); r.put("missing", true); call.resolve(r); return; }
                     File dir = new File(getContext().getCacheDir(), "manpdf");
                     if (!dir.isDirectory()) dir.mkdirs();
-                    // (beta.10) the page drops each PDF once its pages are saved (dropPdf); any left over from a run cut short go here
+
                     File[] old = dir.listFiles(); long stale = System.currentTimeMillis() - 3600_000L;
                     if (old != null) for (File x : old) if (x.isFile() && x.lastModified() < stale) x.delete();
                     File f = new File(dir, safeName(key) + "-" + name + ".pdf");
@@ -1114,7 +1026,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void dropPdf(PluginCall call) { // (beta.10) a PDF manual's download once its pages are saved { path } → { removed }. Only the cache's manpdf folder
+    public void dropPdf(PluginCall call) {
         String p = call.getString("path", "");
         boolean ok = false;
         try {
@@ -1124,12 +1036,8 @@ public class BlackstoneNativePlugin extends Plugin {
         JSObject r = new JSObject(); r.put("removed", ok); call.resolve(r);
     }
 
-    // (beta.9) a game's video preview, found beside the games (a "videos" folder): copied once into the app's cache so the
-    // page can play it (the page can't open the games folder's documents itself). { uri, name, size } → { ok, path }.
-    // Kept under 300 MB, the oldest dropped first; a copy that's already there (same size) is used as it is.
     private static final long PREVIEW_CAP = 300L << 20;
-    // (beta.10) previews copy on a thread of their own (a 300 MB video used to hold up folder scans, art lists and manual
-    // pages on io), and only the newest ask counts: one for another video (you moved on) stops an older copy part way
+
     private final ExecutorService previewIo = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(), r -> {
         Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "blackstone-preview");
         t.setDaemon(true);
@@ -1145,7 +1053,7 @@ public class BlackstoneNativePlugin extends Plugin {
         previewIo.execute(() -> {
             File part = null;
             try {
-                if (!name.equals(previewWant)) { JSObject x = new JSObject(); x.put("ok", false); x.put("superseded", true); call.resolve(x); return; } // a newer one was asked for
+                if (!name.equals(previewWant)) { JSObject x = new JSObject(); x.put("ok", false); x.put("superseded", true); call.resolve(x); return; }
                 File dir = new File(getContext().getCacheDir(), "previews");
                 if (!dir.isDirectory()) dir.mkdirs();
                 File f = new File(dir, name);
@@ -1159,7 +1067,7 @@ public class BlackstoneNativePlugin extends Plugin {
                         stepAside(); }
                 }
                 if (!part.renameTo(f)) { part.delete(); throw new java.io.IOException("couldn't keep the video"); }
-                // the cache stays under its cap: the videos not shown for longest go first
+
                 File[] all = dir.listFiles(); long used = 0;
                 if (all != null) {
                     java.util.Arrays.sort(all, (a, c) -> Long.compare(c.lastModified(), a.lastModified()));
@@ -1167,7 +1075,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 }
                 JSObject r = new JSObject(); r.put("ok", true); r.put("path", f.getAbsolutePath()); call.resolve(r);
             } catch (Throwable e) {
-                if (part != null && part.isFile()) part.delete(); // (a copy stopped part way leaves nothing behind)
+                if (part != null && part.isFile()) part.delete();
                 JSObject x = new JSObject(); x.put("ok", false); x.put("error", String.valueOf(e.getMessage())); if (e instanceof java.io.InterruptedIOException) x.put("superseded", true); call.resolve(x);
             }
         });
@@ -1175,8 +1083,7 @@ public class BlackstoneNativePlugin extends Plugin {
 
     @PluginMethod
     public void saveBytes(PluginCall call) {
-        // a picture made in the page (a PDF manual's page): { tree, sub, folder: "manuals", name (no extension), ext, b64, key }
-        // → { ok, name, file } into "Blackstone Manuals" beside the games, or the app's own storage when that can't be written
+
         final String treeStr = call.getString("tree", ""), sub = call.getString("sub", ""), name = safeName(call.getString("name", "file")), key = call.getString("key", "file");
         final String ext = "png".equals(call.getString("ext", "jpg")) ? "png" : "jpg", b64 = call.getString("b64", "");
         final String folder = "manuals".equals(call.getString("folder", "")) ? MANUAL_DIR : ART_DIR;
@@ -1199,10 +1106,7 @@ public class BlackstoneNativePlugin extends Plugin {
 
     @PluginMethod
     public void fetchArt(PluginCall call) {
-        // { tree, sub, name, urls: [tried in order], key, maxH } → { ok, from, saved: 'folder' | 'app', file, display }
-        // or { ok: false, missing } (no source has it) / { ok: false, busy } (offline, or a server having a bad day: try later).
-        // With split (a full box wrap: name is "<game>-full"): the wrap is kept whole and display copies of its faces are made
-        // (want: which ones; dname their name; ratio / depth the console's case shape) → also parts: { front, back, spine }
+
         final String treeStr = call.getString("tree", ""), sub = call.getString("sub", ""), name = safeName(call.getString("name", "art")), key = call.getString("key", "art");
         final int maxH = Math.max(64, Math.min(2048, call.getInt("maxH", 512)));
         final JSArray urls = call.getArray("urls", new JSArray());
@@ -1211,8 +1115,8 @@ public class BlackstoneNativePlugin extends Plugin {
         final double ratio = data == null ? 0.71 : data.optDouble("ratio", 0.71), depth = data == null ? 0.1 : data.optDouble("depth", 0.1);
         final JSArray want = call.getArray("want", new JSArray());
         final String dname = safeName(call.getString("dname", name));
-        final boolean ss = call.getBoolean("ss", false); // ScreenScraper addresses: signed here (ssSign)
-        // keepSince (ms, the background job's start; 0 = off): a picture of this name written since then is never written over
+        final boolean ss = call.getBoolean("ss", false);
+
         final long keepSince = data == null ? 0L : data.optLong("keepSince", 0L);
         net.execute(() -> {
             boolean busy = false;
@@ -1221,15 +1125,15 @@ public class BlackstoneNativePlugin extends Plugin {
                 if (url.isEmpty()) continue;
                 Got g;
                 try { g = httpGet(ss ? ssSign(url) : url, null, 25 * 1024 * 1024); }
-                catch (TooBig e) { continue; } // (beta.10) over the limit: as good as not there (never "busy": it would be fetched again every start)
-                catch (Throwable e) { busy = true; continue; } // Throwable: even out of memory, the call must still be answered
+                catch (TooBig e) { continue; }
+                catch (Throwable e) { busy = true; continue; }
                 if (g.status == 404 || g.status == 410) continue;
-                if (g.body == null) { busy = true; continue; } // 5xx / 429 / 403: not remembered as "not there"
-                if (g.body.length < 1024) continue; // an error page (or ScreenScraper's "NOMEDIA"), not a picture
+                if (g.body == null) { busy = true; continue; }
+                if (g.body.length < 1024) continue;
                 try {
                     String ext = extFor(g.type, url), file = name + "." + ext;
-                    JSObject r = new JSObject(); r.put("ok", true); r.put("from", url.replaceAll("[?#].*$", "")); r.put("name", file); // (never the query: a ScreenScraper address carries the sign-in)
-                    if (split) { // also proves it's a picture, and a wrap, before anything is saved
+                    JSObject r = new JSObject(); r.put("ok", true); r.put("from", url.replaceAll("[?#].*$", "")); r.put("name", file);
+                    if (split) {
                         JSObject parts = writeParts(g.body, key, dname, maxH, ratio, depth, want);
                         r.put("parts", parts);
                         r.put("display", parts.optString("front", parts.optString("back", parts.optString("spine", ""))));
@@ -1247,20 +1151,20 @@ public class BlackstoneNativePlugin extends Plugin {
                             r.put("saved", "app"); r.put("file", f.getAbsolutePath());
                         }
                     }
-                    if (kept) { // a picture was put there while this downloaded (picked in Art Studio): left as it is
+                    if (kept) {
                         JSObject k2 = new JSObject(); k2.put("ok", false); k2.put("kept", true); k2.put("missing", false); k2.put("busy", false);
                         call.resolve(k2); return;
                     }
                     call.resolve(r); return;
-                } catch (Throwable e) { continue; } // not a picture we can read (or too big to decode, or no wrap): the next source
+                } catch (Throwable e) { continue; }
             }
             JSObject r = new JSObject(); r.put("ok", false); r.put("missing", !busy); r.put("busy", busy); call.resolve(r);
         });
     }
 
     @PluginMethod
-    public void artThumb(PluginCall call) { // a display copy of a picture already there (Blackstone Art, or the app's own) → { display }
-        // (split, want, dname, ratio, depth: a full wrap, as fetchArt → also parts: { front, back, spine })
+    public void artThumb(PluginCall call) {
+
         final String src = call.getString("src"), key = call.getString("key", "art"), name = safeName(call.getString("name", "art"));
         final int maxH = Math.max(64, Math.min(2048, call.getInt("maxH", 512)));
         final boolean split = call.getBoolean("split", false);
@@ -1281,7 +1185,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void artExists(PluginCall call) { // which display copies (absolute paths in the app's storage) are gone → { missing: [paths] }
+    public void artExists(PluginCall call) {
         final JSArray paths = call.getArray("paths", new JSArray());
         io.execute(() -> {
             JSArray missing = new JSArray();
@@ -1291,7 +1195,7 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void artForget(PluginCall call) { // display copies no longer used (0.3.2: made again sharper) → { removed }. Only files under files/art/
+    public void artForget(PluginCall call) {
         final JSArray paths = call.getArray("paths", new JSArray());
         io.execute(() -> {
             int n = 0;
@@ -1307,7 +1211,6 @@ public class BlackstoneNativePlugin extends Plugin {
         });
     }
 
-    // a picture Blackstone may read: a content:// document (a picked folder, a picked picture) or a file of its own
     private byte[] readSrc(String src) throws IOException {
         if (src.startsWith("content:")) {
             try (InputStream in = getContext().getContentResolver().openInputStream(Uri.parse(src))) {
@@ -1325,7 +1228,7 @@ public class BlackstoneNativePlugin extends Plugin {
         if (b.length > 12 && (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "png";
         if (b.length > 3 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8) return "jpg";
         if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "webp";
-        return null; // something else Android can still read (HEIC, GIF, BMP…): saved as a JPEG copy
+        return null;
     }
 
     private static byte[] jpegOf(Bitmap bmp, int q) throws IOException {
@@ -1336,12 +1239,9 @@ public class BlackstoneNativePlugin extends Plugin {
         } finally { bmp.recycle(); }
     }
 
-    // ---------- Art Studio: every version of a part, downloaded once into the app's cache and shown as small cards ----------
     @PluginMethod
     public void artCache(PluginCall call) {
-        // { url, id, cut?: 'front' | 'back' | 'spine' (a face of a full wrap), ratio, depth, maxH } → { file, thumb, w, h }
-        // (w × h: the picture, or the cut face, at full size) or { missing } / { busy }. id names the cache file: the page
-        // passes a fingerprint of the address without any sign-in in it, so one version is never downloaded twice
+
         final String url = call.getString("url"), id = safeName(call.getString("id", "x")), cut = call.getString("cut", "");
         final JSObject data = call.getData();
         final double ratio = data == null ? 0.71 : data.optDouble("ratio", 0.71), depth = data == null ? 0.1 : data.optDouble("depth", 0.1);
@@ -1360,7 +1260,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 else {
                     Got g;
                     try { g = httpGet(ss ? ssSign(url) : url, null, 25 * 1024 * 1024); }
-                    catch (TooBig e) { r.put("missing", true); r.put("toobig", true); call.resolve(r); return; } // (beta.10) not offered, never fetched again for nothing
+                    catch (TooBig e) { r.put("missing", true); r.put("toobig", true); call.resolve(r); return; }
                     catch (Throwable e) { r.put("busy", true); call.resolve(r); return; }
                     if (g.status == 404 || g.status == 410 || (g.body != null && g.body.length < 1024)) { r.put("missing", true); call.resolve(r); return; }
                     if (g.body == null) { r.put("busy", true); call.resolve(r); return; }
@@ -1373,7 +1273,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 Bitmap bmp = decodeAbout(body, maxH, 16);
                 if (!cut.isEmpty()) {
                     int[] c = wrapCuts(w, h, ratio, depth);
-                    if (c == null) { bmp.recycle(); r.put("missing", true); call.resolve(r); return; } // not a wrap after all
+                    if (c == null) { bmp.recycle(); r.put("missing", true); call.resolve(r); return; }
                     Bitmap face;
                     try { face = cutFace(bmp, cut, ratio, depth); } finally { bmp.recycle(); }
                     bmp = face; w = "spine".equals(cut) ? c[1] : c[0];
@@ -1387,11 +1287,10 @@ public class BlackstoneNativePlugin extends Plugin {
                 }
                 r.put("file", f.getAbsolutePath()); r.put("thumb", thumb); r.put("w", w); r.put("h", h);
                 call.resolve(r);
-            } catch (Throwable e) { r.put("missing", true); call.resolve(r); } // unreadable as a picture (or too big): not offered
+            } catch (Throwable e) { r.put("missing", true); call.resolve(r); }
         });
     }
 
-    // the studio's cache stays small: past 300 downloads the oldest go (their small cards with them)
     private static void trimCache(File dir) {
         File[] all = dir.listFiles();
         if (all == null || all.length <= 320) return;
@@ -1409,12 +1308,12 @@ public class BlackstoneNativePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void pickImage(PluginCall call) { // Android's own picture picker (Storage Access Framework) → { uri } or { canceled }
+    public void pickImage(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("image/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        // no picture picker on the device: the picker never opens, so its callback never runs and the call is answered here
+
         try { startActivityForResult(call, i, "imagePicked"); }
         catch (ActivityNotFoundException e) { call.reject("No picture picker is installed on this device"); }
     }
@@ -1431,11 +1330,7 @@ public class BlackstoneNativePlugin extends Plugin {
 
     @PluginMethod
     public void saveArt(PluginCall call) {
-        // { src (a studio download, a picked picture or a kept older one), tree, sub, name, key, dname, maxH, cut?, ratio, depth }
-        // → { ok, display, file, saved: 'folder' | 'app', name, old? }. The picture goes into "Blackstone Art" as <name>.<ext>
-        // (a face cut from a wrap: as a JPEG). Whatever was there under that name, in any picture type, is first copied to the
-        // app's own storage (old: for Undo) and then removed, so the folder never holds two pictures for one part.
-        // dname: the display copy's own name (new each time, so the shelf never shows a cached older picture)
+
         final String src = call.getString("src"), treeStr = call.getString("tree", ""), sub = call.getString("sub", ""), name = safeName(call.getString("name", "art")),
             key = call.getString("key", "art"), cut = call.getString("cut", "");
         final String dname = safeName(call.getString("dname", name));
@@ -1455,7 +1350,7 @@ public class BlackstoneNativePlugin extends Plugin {
                     ext = sniffExt(body);
                     if (ext == null) { body = jpegOf(decodeAtMost(body, 4096), 92); ext = "jpg"; }
                 }
-                String display = writeDisplay(body, key, dname, maxH); // (proves it's a picture before anything is touched)
+                String display = writeDisplay(body, key, dname, maxH);
                 String file = name + "." + ext, old = null, saved = null;
                 JSObject r = new JSObject(); r.put("ok", true); r.put("display", display); r.put("name", file);
                 synchronized (artFileLock) {
@@ -1483,9 +1378,6 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private static final String[] PIC_EXTS = { "png", "jpg", "jpeg", "webp" };
 
-    // fetchArt's keepSince: is a "<name>.<png|jpg|jpeg|webp>" there (the games folder's Blackstone Art, or the app's own
-    // art-full when there's no folder) that was written at or after since? A few seconds of slack, as memory card file
-    // systems round file times. A time that can't be read counts as older (written over, as before). Called under artFileLock
     private boolean newerPicture(String treeStr, String sub, String name, String key, long since) {
         if (since <= 0) return false;
         long after = since - 3000L;
@@ -1507,13 +1399,9 @@ public class BlackstoneNativePlugin extends Plugin {
         return false;
     }
 
-    // (beta.12) newerPicture's view of an art folder: each file's name (lower case) → when it was last written. Listed
-    // once (a big "Blackstone Art" folder used to be listed again for every picture downloaded) and kept current by
-    // Blackstone's own writes (noteArt); listed afresh after ART_LIST_TTL, so a change made outside Blackstone is seen too.
-    // The map is only read or changed under its own lock (artListings)
     private static final long ART_LIST_TTL = 120_000L;
     private static final class ArtListing { final java.util.Map<String, Long> times = new java.util.HashMap<>(); long at; }
-    private final java.util.Map<String, ArtListing> artListings = new java.util.HashMap<>(); // tree|folder id → its listing
+    private final java.util.Map<String, ArtListing> artListings = new java.util.HashMap<>();
 
     private ArtListing artListing(ContentResolver cr, Uri tree, String key, String dir) {
         long now = android.os.SystemClock.uptimeMillis();
@@ -1525,18 +1413,17 @@ public class BlackstoneNativePlugin extends Plugin {
             if (c == null) return null;
             while (c.moveToNext()) {
                 String n = c.getString(0);
-                if (n == null || c.isNull(1)) continue; // (a time that can't be read counts as older)
+                if (n == null || c.isNull(1)) continue;
                 fresh.times.put(n.toLowerCase(Locale.ROOT), c.getLong(1));
             }
         }
         synchronized (artListings) {
-            if (artListings.size() > 64) artListings.clear(); // (one per console's art folder: never grows for ever)
+            if (artListings.size() > 64) artListings.clear();
             artListings.put(key, fresh);
         }
         return fresh;
     }
 
-    // Blackstone wrote (time > 0) or removed (0) a file in an art folder: a listing of that folder is updated to match
     private void noteArt(String treeStr, String dir, String file, long time) {
         if (treeStr == null || dir == null || file == null) return;
         synchronized (artListings) {
@@ -1546,8 +1433,6 @@ public class BlackstoneNativePlugin extends Plugin {
         }
     }
 
-    // every "<name>.<png|jpg|jpeg|webp>" in the games folder's Blackstone Art: the first is kept in the app's own storage
-    // (→ its path, for Undo) and all are removed. One that can't be kept is left where it is (never lost)
     private String clearOld(String treeStr, String sub, String name, String key) {
         String old = null;
         try {
@@ -1565,14 +1450,13 @@ public class BlackstoneNativePlugin extends Plugin {
         return old;
     }
 
-    // a picture about to be replaced → files/art-old/<key>/<name>-<time>.<ext> (closes in) → its path, or null
     private String keepOld(InputStream in, String key, String name, String ext) {
         try (InputStream i = in) {
             File dir = new File(getContext().getFilesDir(), "art-old/" + safeName(key));
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
             File f = new File(dir, safeName(name) + "-" + System.currentTimeMillis() + "." + ext);
             try (FileOutputStream fo = new FileOutputStream(f)) { byte[] buf = new byte[16384]; int n; while ((n = i.read(buf)) > 0) fo.write(buf, 0, n); }
-            // only the newest 60 per console are kept (Undo goes back 10 picks per part): the folder never grows for ever
+
             File[] all = dir.listFiles();
             if (all != null && all.length > 60) {
                 java.util.Arrays.sort(all, (x, y) -> Long.compare(y.lastModified(), x.lastModified()));
@@ -1582,28 +1466,16 @@ public class BlackstoneNativePlugin extends Plugin {
         } catch (Exception e) { return null; }
     }
 
-    // ---------- (beta.12) RomM: a game downloaded into its console's games folder ----------
-    // The Windows build's main/romm.js download, on the device: streamed straight into the console's games folder (its
-    // SAF tree) as "<name>.part", carried on from where it got to (a Range request, the part appended to), checked against
-    // RomM's size and hash (sha1, else md5: the finished file read back, on this thread), then renamed. A game made of
-    // several files arrives as a zip: unpacked into a folder of its own (nothing outside it, ".." refused), each file's
-    // CRC checked, and the file to start chosen (m3u, cue, gdi … else the biggest). One download at a time, on a
-    // background thread of its own; progress as "rommProgress" events { id, phase: download | verify | extract, received,
-    // total } at most 4 a second; rommCancel stops it (the part is kept for the next Play).
-    // { id, url, tree, name, size, multi, sha1, md5, files: [{ name, size, sha1, md5 }] } → { ok, uri, docId, name, dir,
-    // verified, already } or rejected with a code: cancelled, busy, no-token, auth, not-found, no-space, no-folder,
-    // hash-mismatch, zip-bad, rename, cleartext, offline, http-<status>.
     private static final String[] ROMM_LAUNCH = { "m3u", "cue", "gdi", "ccd", "cdi", "chd", "iso", "rvz", "wbfs", "wua", "nsp", "xci" };
     private static final Pattern CONTENT_RANGE = Pattern.compile("bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)", Pattern.CASE_INSENSITIVE);
     private static final Pattern RANGE_TOTAL = Pattern.compile("/(\\d+)\\s*$");
     private final Object rommLock = new Object();
-    private boolean rommBusy = false; // (only touched under rommLock)
+    private boolean rommBusy = false;
     private volatile boolean rommStop = false;
     private volatile HttpURLConnection rommConn = null;
 
     static final class RommFail extends IOException { final String code; RommFail(String code) { super(code); this.code = code; } }
 
-    // the saved RomM server's address as the page writes it: http:// added when missing, no trailing "/" or "/api"
     private static String rommBase(String server) {
         String u = server == null ? "" : server.trim();
         if (u.isEmpty()) return "";
@@ -1614,10 +1486,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return u;
     }
 
-    // { base, token } from the saved settings (config.json: romm.server, keys.rommToken), or null when not paired.
-    // (beta.12) The token belongs to the server it was paired with (keys.rommTokenServer, that server's origin, as on the
-    // PC): when the saved address now leads somewhere else, the token is never sent there. A token saved before this (no
-    // origin kept with it) is taken as the saved server's, as on the PC
     private String[] rommAccount() {
         try {
             File f = fileFor("config.json");
@@ -1635,7 +1503,6 @@ public class BlackstoneNativePlugin extends Plugin {
         } catch (Exception e) { return null; }
     }
 
-    // an address's origin as a browser writes it (scheme://host[:port], the port only when it isn't the scheme's own), or ""
     static String originOf(String url) {
         try {
             URL u = new URL(url);
@@ -1647,7 +1514,6 @@ public class BlackstoneNativePlugin extends Plugin {
         } catch (Exception e) { return ""; }
     }
 
-    // the sign-in, only for an address on the saved RomM server (it is never sent anywhere else), or null
     private String rommToken(String url) {
         String[] a = rommAccount();
         if (a == null || url == null || !url.startsWith(a[0] + "/")) return null;
@@ -1661,8 +1527,6 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private static boolean cleartext(Throwable e) { String m = e == null ? null : e.getMessage(); return m != null && m.toUpperCase(Locale.ROOT).contains("CLEARTEXT"); }
 
-    // (beta.12) what RomM downloads made in the games folders (the document's address → the size written; -1 for a game's
-    // folder): only those are ever replaced. A file that was swapped for another since (a different size) is the player's
     private android.content.SharedPreferences rommMadePrefs() { return getContext().getSharedPreferences("blackstone_romm_made", android.content.Context.MODE_PRIVATE); }
 
     private boolean rommMade(ContentResolver cr, Uri tree, String docId, boolean dir) {
@@ -1684,7 +1548,6 @@ public class BlackstoneNativePlugin extends Plugin {
         try { rommMadePrefs().edit().remove(DocumentsContract.buildDocumentUriUsingTree(tree, docId).toString()).apply(); } catch (RuntimeException ignored) {}
     }
 
-    // the name a download takes beside a player's own file or folder of the same name: "Game (RomM).chd", "Game (RomM)"
     private static String rommAlt(String name, boolean dir) {
         int dot = dir ? -1 : name.lastIndexOf('.');
         return dot > 0 ? name.substring(0, dot) + " (RomM)" + name.substring(dot) : name + " (RomM)";
@@ -1695,7 +1558,7 @@ public class BlackstoneNativePlugin extends Plugin {
         boolean had;
         synchronized (rommLock) { had = rommBusy; if (had) rommStop = true; }
         final HttpURLConnection c = rommConn;
-        if (had && c != null) net.execute(() -> { try { c.disconnect(); } catch (Exception ignored) {} }); // (a read stuck on the network ends at once)
+        if (had && c != null) net.execute(() -> { try { c.disconnect(); } catch (Exception ignored) {} });
         JSObject r = new JSObject(); r.put("ok", had); call.resolve(r);
     }
 
@@ -1716,7 +1579,7 @@ public class BlackstoneNativePlugin extends Plugin {
         Thread t = new Thread(() -> {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             JSObject res = null; String fail = null;
-            holdAwake(true); // (beta.12) the screen stays on while the player waits for the game
+            holdAwake(true);
             try {
                 res = rommRun(Uri.parse(treeStr), url, acct[0], acct[1], name, size, multi, sha1 == null ? "" : sha1.trim(), md5 == null ? "" : md5.trim(), files, id == null ? "" : id);
             } catch (RommFail e) { fail = rommStop ? "cancelled" : e.code; }
@@ -1732,8 +1595,7 @@ public class BlackstoneNativePlugin extends Plugin {
     private JSObject rommRun(Uri tree, String url, String base, String token, String name, long size, boolean multi, String sha1, String md5, JSArray files, String id) throws Exception {
         ContentResolver cr = getContext().getContentResolver();
         String dirId = startId(tree);
-        // already there (an earlier download, or copied over): nothing to fetch. (beta.12) Also under the name a download
-        // gets beside a file of the player's own ("<name> (RomM)", rommAlt)
+
         if (!multi) {
             String have = findChild(cr, tree, dirId, name, false);
             if (have != null && size > 0 && docSize(cr, tree, have) == size) return rommResult(tree, have, name, "", "size", true);
@@ -1765,8 +1627,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 if (!got.equalsIgnoreCase(!sha1.isEmpty() ? sha1 : md5)) { deleteDoc(cr, part); throw new RommFail("hash-mismatch"); }
                 verified = !sha1.isEmpty() ? "sha1" : "md5";
             }
-            // (beta.12) a file of that name already there (the wrong size): replaced only when an earlier RomM download made
-            // it (rommMade); a file of the player's own is never deleted, the game goes beside it as "<name> (RomM).<ext>"
+
             String target = name;
             String old = findChild(cr, tree, dirId, name, false);
             if (old != null && !old.equals(partId)) {
@@ -1783,8 +1644,7 @@ public class BlackstoneNativePlugin extends Plugin {
             rommMark(tree, doneId, docSize(cr, tree, doneId));
             return rommResult(tree, doneId, docName(cr, tree, doneId, target), "", verified, false);
         }
-        // several files: the zip unpacked into a folder of its own. (beta.12) A folder of that name Blackstone didn't make
-        // (the player's own) is left as it is: the game goes into "<name> (RomM)" beside it
+
         String folderName = name;
         String folderId = findChild(cr, tree, dirId, name, true);
         if (folderId != null && !rommMade(cr, tree, folderId, true)) {
@@ -1804,7 +1664,7 @@ public class BlackstoneNativePlugin extends Plugin {
         try { rommUnzip(cr, part, tree, folderId, files, id); }
         catch (RommFail e) {
             if (madeFolder) { deleteDoc(cr, DocumentsContract.buildDocumentUriUsingTree(tree, folderId)); rommUnmark(tree, folderId); }
-            if ("hash-mismatch".equals(e.code)) deleteDoc(cr, part); // (a damaged download: fetched again next time; else it's kept)
+            if ("hash-mismatch".equals(e.code)) deleteDoc(cr, part);
             throw e;
         } catch (Exception e) {
             if (madeFolder) { deleteDoc(cr, DocumentsContract.buildDocumentUriUsingTree(tree, folderId)); rommUnmark(tree, folderId); }
@@ -1841,7 +1701,6 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private static void deleteDoc(ContentResolver cr, Uri doc) { try { DocumentsContract.deleteDocument(cr, doc); } catch (Exception ignored) {} }
 
-    // free space on the games folder's volume ("primary:…" = internal storage, "1A2B-3C4D:…" = an SD card), -1 = can't tell
     private static long freeBytes(String docId) {
         try {
             int i = docId == null ? -1 : docId.indexOf(':');
@@ -1856,10 +1715,9 @@ public class BlackstoneNativePlugin extends Plugin {
         int dot = fileName.lastIndexOf('.');
         String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
         String m = ext.isEmpty() ? null : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-        return m == null ? "application/octet-stream" : m; // (a type that matches the name: the folder keeps the name as given)
+        return m == null ? "application/octet-stream" : m;
     }
 
-    // the download into "<name>.part" (made when missing, carried on when there), tried again twice on a dropped connection
     private String rommFetch(ContentResolver cr, Uri tree, String dirId, String partName, String url, String base, String token, long expect, String id) throws Exception {
         for (int attempt = 0; ; attempt++) {
             if (rommStop) throw new RommFail("cancelled");
@@ -1878,7 +1736,7 @@ public class BlackstoneNativePlugin extends Plugin {
             try { rommStream(cr, DocumentsContract.buildDocumentUriUsingTree(tree, partId), url, base, token, have, expect, id); return partId; }
             catch (RommFail e) {
                 if (rommStop) throw new RommFail("cancelled");
-                if (!"range".equals(e.code) || attempt >= 2) throw e; // (range: the part was dropped, start again from nothing)
+                if (!"range".equals(e.code) || attempt >= 2) throw e;
             } catch (IOException e) {
                 if (rommStop) throw new RommFail("cancelled");
                 if (attempt >= 2 || cleartext(e)) throw e;
@@ -1887,7 +1745,6 @@ public class BlackstoneNativePlugin extends Plugin {
         }
     }
 
-    // one request: the bytes after `have` appended to the part (or the whole file written again when the server sends it all)
     private void rommStream(ContentResolver cr, Uri part, String url, String base, String token, long have, long expect, String id) throws IOException {
         String u = url;
         HttpURLConnection c = null;
@@ -1901,7 +1758,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 rommConn = c;
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(20000);
-                c.setReadTimeout(30000); // (a stalled transfer ends here and is picked up again from where it got to)
+                c.setReadTimeout(30000);
                 c.setRequestProperty("User-Agent", userAgent());
                 c.setRequestProperty("Accept", "*/*");
                 c.setRequestProperty("Accept-Encoding", "identity");
@@ -1918,7 +1775,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 }
                 break;
             }
-            if (code == 416 && have > 0) { // asked for more than there is: complete already, or a part that doesn't belong
+            if (code == 416 && have > 0) {
                 Matcher m = RANGE_TOTAL.matcher(String.valueOf(c.getHeaderField("Content-Range")));
                 long full = m.find() ? Long.parseLong(m.group(1)) : expect;
                 drain(c);
@@ -1946,7 +1803,7 @@ public class BlackstoneNativePlugin extends Plugin {
             try { o = cr.openOutputStream(part, append ? "wa" : "wt"); }
             catch (Exception e) {
                 if (!append) throw new RommFail("no-folder");
-                deleteDoc(cr, part); throw new RommFail("range"); // (a folder that can't append: the whole file again)
+                deleteDoc(cr, part); throw new RommFail("range");
             }
             if (o == null) throw new RommFail("no-folder");
             rommProgress(id, "download", received, total);
@@ -1995,7 +1852,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return s.toString();
     }
 
-    // every file under a game's folder (a few levels down): lower-case name → { docId, name, size, relative path }
     private java.util.Map<String, String[]> listTree(ContentResolver cr, Uri tree, String folderId) {
         java.util.Map<String, String[]> out = new java.util.LinkedHashMap<>();
         String[] cols = { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE };
@@ -2017,8 +1873,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return out;
     }
 
-    // a multi-file game's folder, complete (every file RomM lists there at its size; with no list, any file) → its result
-    // with the file to start, else null
     private JSObject rommMultiDone(ContentResolver cr, Uri tree, String folderId, String name, JSArray files) {
         java.util.Map<String, String[]> have = listTree(cr, tree, folderId);
         if (have.isEmpty()) return null;
@@ -2044,8 +1898,6 @@ public class BlackstoneNativePlugin extends Plugin {
 
     private static final class ZipEnt { String name; int flags, method; long crc, comp, unc, local; }
 
-    // part of the zip, read by position (the folder's file is opened once, seekable); pad: one 0 byte after the end, which
-    // a raw inflater may want to finish
     private static final class ChanIn extends InputStream {
         private final java.nio.channels.FileChannel ch; private long pos; private final long end; private boolean pad;
         ChanIn(java.nio.channels.FileChannel ch, long from, long to, boolean pad) { this.ch = ch; this.pos = from; this.end = to; this.pad = pad; }
@@ -2070,8 +1922,6 @@ public class BlackstoneNativePlugin extends Plugin {
         return b;
     }
 
-    // the zip's own directory (zip64 too), then each file unpacked into the game's folder, its CRC (and RomM's hash, when
-    // it lists one for that name) checked as it's written
     private void rommUnzip(ContentResolver cr, Uri zip, Uri tree, String folderId, JSArray files, String id) throws Exception {
         java.util.Map<String, JSONObject> want = new java.util.HashMap<>();
         int fc = files == null ? 0 : files.length();
@@ -2142,13 +1992,13 @@ public class BlackstoneNativePlugin extends Plugin {
                 java.util.List<String> parts = new java.util.ArrayList<>();
                 for (String s : rel.split("/")) {
                     if (s.isEmpty() || s.equals(".")) continue;
-                    if (s.equals("..")) throw new RommFail("zip-bad"); // (nothing outside the game's folder)
+                    if (s.equals("..")) throw new RommFail("zip-bad");
                     parts.add(safeName(s));
                 }
                 if (parts.isEmpty() || rel.matches("^[A-Za-z]:.*")) throw new RommFail("zip-bad");
                 if ((en.flags & 1) != 0 || (en.method != 0 && en.method != 8)) throw new RommFail("zip-bad");
                 if (en.local < 0 || en.comp < 0 || en.local + 30 > zsize) throw new IOException("zip: bad entry");
-                // its folder inside the game's folder (made as needed)
+
                 String parent = folderId, key = "";
                 for (int k = 0; k < parts.size() - 1; k++) {
                     key = key.isEmpty() ? parts.get(k) : key + "/" + parts.get(k);
@@ -2177,7 +2027,7 @@ public class BlackstoneNativePlugin extends Plugin {
                 long data = en.local + 30 + (lh.getShort(26) & 0xffff) + (lh.getShort(28) & 0xffff);
                 if (data + en.comp > zsize) throw new IOException("zip: entry past the end");
                 JSONObject w = want.get(fileName.toLowerCase(Locale.ROOT));
-                String wSha1 = w == null || w.isNull("sha1") ? "" : w.optString("sha1", "").trim(), wMd5 = w == null || w.isNull("md5") ? "" : w.optString("md5", "").trim(); // (a JSON null reads as "null" with optString)
+                String wSha1 = w == null || w.isNull("sha1") ? "" : w.optString("sha1", "").trim(), wMd5 = w == null || w.isNull("md5") ? "" : w.optString("md5", "").trim();
                 java.security.MessageDigest md = !wSha1.isEmpty() ? java.security.MessageDigest.getInstance("SHA-1") : !wMd5.isEmpty() ? java.security.MessageDigest.getInstance("MD5") : null;
                 java.util.zip.CRC32 crc = new java.util.zip.CRC32();
                 java.util.zip.Inflater inf = en.method == 8 ? new java.util.zip.Inflater(true) : null;
@@ -2205,11 +2055,8 @@ public class BlackstoneNativePlugin extends Plugin {
         }
     }
 
-    // ---------- settings files (app-private storage) ----------
     private File fileFor(String name) { return new File(getContext().getFilesDir(), name.replaceAll("[^A-Za-z0-9._-]", "_")); }
 
-    // (beta.12) the biggest settings file read back whole: LaunchBox's per-console indexes (lb-<platform>.json) run to tens
-    // of MB, nothing else comes close. Over it (or out of memory reading it) the call is still answered, with an error
     private static final long READ_TEXT_MAX = 96L << 20;
 
     @PluginMethod
@@ -2226,7 +2073,7 @@ public class BlackstoneNativePlugin extends Plugin {
             text = new String(b, 0, off, StandardCharsets.UTF_8);
         } catch (Throwable e) { call.reject(e instanceof OutOfMemoryError ? "Couldn't read " + f.getName() + ": not enough memory" : "Couldn't read " + f.getName()); return; }
         try { r.put("text", text); call.resolve(r); }
-        catch (Throwable e) { call.reject("Couldn't read " + f.getName() + ": not enough memory"); } // (the answer is copied again on its way to the page)
+        catch (Throwable e) { call.reject("Couldn't read " + f.getName() + ": not enough memory"); }
     }
 
     @PluginMethod
@@ -2235,9 +2082,7 @@ public class BlackstoneNativePlugin extends Plugin {
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8)); out.getFD().sync();
         } catch (Exception e) { call.reject("Couldn't save " + f.getName()); return; }
-        // write-then-rename: a crash mid-save never leaves half a file. (beta.8) If the rename over the old file fails, the
-        // old one is moved aside first and only removed once the new one is in place; it's put back if that fails too, and
-        // the save says so (it used to delete the old file first: two failed renames lost the settings)
+
         if (!tmp.renameTo(f)) {
             File old = new File(f.getPath() + ".old"); old.delete();
             boolean aside = !f.exists() || f.renameTo(old);
@@ -2247,12 +2092,11 @@ public class BlackstoneNativePlugin extends Plugin {
         call.resolve();
     }
 
-    // ---------- the bottom screen (AYN Thor's second display: BottomScreen.java, page bottom.html) ----------
     private BottomScreen bottom;
 
     @Override
     public void load() {
-        try { readingStore = new ReadingStore(getContext(), userAgent(), (e, o) -> notifyListeners(e, o)); } catch (RuntimeException e) { readingStore = null; } // (beta.10: reading() makes it later if this failed)
+        try { readingStore = new ReadingStore(getContext(), userAgent(), (e, o) -> notifyListeners(e, o)); } catch (RuntimeException e) { readingStore = null; }
         try {
             bottom = new BottomScreen(getActivity(), new BottomScreen.Listener() {
                 @Override
@@ -2261,11 +2105,11 @@ public class BlackstoneNativePlugin extends Plugin {
                 @Override
                 public void onChange() { notifyListeners("bottomChange", new JSObject()); }
             });
-        } catch (RuntimeException e) { bottom = null; } // no display service: simply no bottom screen
+        } catch (RuntimeException e) { bottom = null; }
     }
 
     @PluginMethod
-    public void bottomStatus(PluginCall call) { // { available, enabled, shown, width, height, density, name }
+    public void bottomStatus(PluginCall call) {
         if (bottom == null) { JSObject r = new JSObject(); r.put("available", false); r.put("enabled", false); r.put("shown", false); call.resolve(r); return; }
         call.resolve(bottom.status());
     }
@@ -2276,11 +2120,10 @@ public class BlackstoneNativePlugin extends Plugin {
     @PluginMethod
     public void bottomHide(PluginCall call) { if (bottom != null) bottom.setEnabled(false, call.getBoolean("remember", false)); call.resolve(); }
 
-    // ---------- the LaunchBox Games Database (0.3.3): LaunchBoxIndex does the work on its own thread ----------
     private volatile LaunchBoxIndex lbJob = null;
 
     @PluginMethod
-    public void lbIndex(PluginCall call) { // { plats: [LaunchBox platform names] } → { ok, at, plats, counts, bytes }; "lbIndex" events { phase, pct, got, total }
+    public void lbIndex(PluginCall call) {
         final JSArray arr = call.getArray("plats", new JSArray());
         final Set<String> plats = new HashSet<>();
         for (int k = 0; k < arr.length(); k++) { String p = arr.optString(k, ""); if (!p.isEmpty()) plats.add(p); }
@@ -2308,16 +2151,15 @@ public class BlackstoneNativePlugin extends Plugin {
     public void lbCancel(PluginCall call) { LaunchBoxIndex j = lbJob; if (j != null) j.cancel(); JSObject r = new JSObject(); r.put("ok", j != null); call.resolve(r); }
 
     @PluginMethod
-    public void bottomPost(PluginCall call) { // { msg: {...} } → the bottom page's bsBottom.recv
+    public void bottomPost(PluginCall call) {
         JSObject m = call.getObject("msg");
         if (m == null) { call.reject("No message"); return; }
         if (bottom != null) bottom.post(m.toString());
         call.resolve();
     }
 
-    // ---------- (beta.12) the screen kept on: MainActivity decides, the page says how long ----------
     @PluginMethod
-    public void keepAwake(PluginCall call) { // { minutes: Settings' "Dim the screen after", 0 = Blackstone's default } → {}
+    public void keepAwake(PluginCall call) {
         int m = call.getInt("minutes", 0);
         android.app.Activity a = getActivity();
         if (a instanceof MainActivity) ((MainActivity) a).setIdleMinutes(m);
@@ -2329,27 +2171,19 @@ public class BlackstoneNativePlugin extends Plugin {
         catch (RuntimeException ignored) {}
     }
 
-    // ---------- (beta.12) while a game runs, Blackstone costs nothing ----------
-    // A game or app started from Blackstone is in front (Blackstone paused soon after launch() and not back yet): long
-    // background work (a folder scan, RetroAchievements hashing, a video preview copy, LaunchBox's index) waits between
-    // steps until Blackstone is back, so the emulator has the CPU and storage to itself. The page's own work already stops
-    // then (android-api.js quiet()), and MainActivity pauses the WebView and its timers. Downloads already on the network
-    // are left to finish (background priority; a paused connection would only time out).
     private static final Object awayLock = new Object();
     private static volatile boolean gameOn = false;
     private volatile long launchedAt = 0;
-    private volatile boolean keepBottom = false; // (beta.12) the last game launched doesn't use the bottom screen: Blackstone's stays up
-    private volatile boolean sideApp = false;    // (beta.13) the last app was opened on the bottom screen: the shelf on top stays live
+    private volatile boolean keepBottom = false;
+    private volatile boolean sideApp = false;
     private volatile long sideAt = 0;
-    // (beta.13) read by MainActivity when it pauses: Blackstone's bottom page is still on show (a game or app on top that
-    // doesn't use it), so the app-wide pauseTimers() would freeze it; the top page only stops drawing then
+
     static volatile boolean bottomStaysUp = false;
-    // (beta.13) an app opened on the bottom screen: the top page isn't paused at all
+
     static volatile boolean topStaysUp = false;
 
     static void setGameOn(boolean on) { synchronized (awayLock) { gameOn = on; if (!on) awayLock.notifyAll(); } }
 
-    /** Waits while a game started from Blackstone is in front (wakes once a minute at most). Call between steps, off the main thread. */
     static void stepAside() {
         if (!gameOn) return;
         synchronized (awayLock) {
@@ -2360,7 +2194,6 @@ public class BlackstoneNativePlugin extends Plugin {
         }
     }
 
-    // ---------- coming back from a game ----------
     @Override
     protected void handleOnResume() {
         setGameOn(false);
@@ -2371,15 +2204,13 @@ public class BlackstoneNativePlugin extends Plugin {
 
     @Override
     protected void handleOnPause() {
-        // (beta.13) an app just opened on the bottom screen: the shelf on top is still what's on show, nothing pauses
+
         if (sideApp && bottom != null && bottom.isAway() && android.os.SystemClock.uptimeMillis() - sideAt < 10_000L) { topStaysUp = true; return; }
         topStaysUp = false;
-        boolean game = android.os.SystemClock.uptimeMillis() - launchedAt < 10_000L; // (a launch() just now: the game is what took over)
+        boolean game = android.os.SystemClock.uptimeMillis() - launchedAt < 10_000L;
         if (game) setGameOn(true);
         notifyListeners("pause", new JSObject());
-        // the game gets the bottom screen when it uses one (DS / 3DS / Wii U emulators, bottom-screen mods); any other
-        // game leaves Blackstone's bottom screen up, showing the game being played (beta.12). Anything else that comes in
-        // front (Android's settings, another app) gets it back as before
+
         boolean keep = game && keepBottom && bottom != null && !bottom.isAway();
         bottomStaysUp = keep;
         if (bottom != null && !keep) bottom.onPause();
@@ -2388,12 +2219,12 @@ public class BlackstoneNativePlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         if (bottom != null) bottom.release();
-        setGameOn(false); // (nothing may wait for a Blackstone that's gone)
-        // a RomM download or a LaunchBox index still going stops (the part is kept for next time, as with B)
+        setGameOn(false);
+
         boolean had; synchronized (rommLock) { had = rommBusy; if (had) rommStop = true; }
         final HttpURLConnection c = had ? rommConn : null;
         final LaunchBoxIndex j = lbJob;
-        if (c != null || j != null) { // (closing a connection can touch the network: never on the main thread)
+        if (c != null || j != null) {
             Thread t = new Thread(() -> {
                 if (c != null) { try { c.disconnect(); } catch (Exception ignored) {} }
                 if (j != null) { try { j.cancel(); } catch (Exception ignored) {} }
@@ -2401,8 +2232,7 @@ public class BlackstoneNativePlugin extends Plugin {
             t.setDaemon(true);
             t.start();
         }
-        // the plugin's own threads end with it: nothing runs on for a page that's gone (queued work is dropped, and a
-        // fresh plugin, with threads of its own, comes with the next activity)
+
         for (ExecutorService x : new ExecutorService[] { io, net, hashPool, previewIo }) { try { x.shutdownNow(); } catch (RuntimeException ignored) {} }
     }
 }

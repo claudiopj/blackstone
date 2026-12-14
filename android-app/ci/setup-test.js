@@ -1,9 +1,3 @@
-// Device test pass "setup" (beta.7), run by web-device-test.js: the demo page as Windows on a 1920x1080 TV.
-//   The consoles added in beta.7 (Saturn … DOS) are in every table they need; the arcade list names "sf2.zip" and hides
-//   BIOS zips; Set up for me (ci/emusetup-test.js, run here too) writes, keeps and undoes what it should.
-//   First run with RetroArch installed and 17 retro consoles it could run: only consoles with games come ticked; the rest
-//   fold away, grouped by maker as small chips. Finish shows "Set up my emulators for me"; Done says what was set up.
-//   Settings → SNES → Set up RetroArch for me: Set up, then Undo (pressed twice). Screenshots: setup-*.png.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +5,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 
 module.exports = async function setupPass({ browser, base, check, OUT }) {
-  // ---------- node side: tables, the arcade list, the setup engine ----------
+
   const WAVE2 = ['saturn', 'pcengine', 'neogeo', 'arcade', 'segacd', 'sega32x', 'atari2600', 'atarilynx', 'wonderswan', 'dos'];
   { const { CONSOLES } = require(path.join(ROOT, 'main', 'systems'));
     const rows = WAVE2.map(id => CONSOLES.find(c => c.id === id));
@@ -26,7 +20,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       if (!style.includes('.wm-' + id + '{')) missing.push(id + ':wordmark');
       if (!new RegExp('\\b' + id + ':').test(extra)) missing.push(id + ':case style'); });
     check('beta.7 consoles: Saturn … DOS each have a RetroArch core, art sources, manuals, ScreenScraper, a wordmark and a case', !missing.length, missing.join(', ') || 'all 10'); }
-  { // the arcade list: a small FinalBurn Neo-style list, parsed and used by the scanner
+  {
     const os = require('os'), { Readable } = require('stream');
     const A = require(path.join(ROOT, 'main', 'arcadenames')), data = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-arcade-'));
     const games = Array.from({ length: 120 }, (_, i) => `\t<game name="g${i}"><description>Game ${i}</description></game>`).join('\n');
@@ -90,7 +84,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
   { let out = '', ok = true; try { out = execFileSync(process.execPath, [path.join(__dirname, 'igdbinfo-test.js')], { encoding: 'utf8', timeout: 60000 }); } catch (e) { ok = false; out = String(e.stdout || e.message); }
     const bad = out.split('\n').filter(l => l.startsWith('❌'));
     check('IGDB game info (beta.14): one IGDB question gives a game\'s screenshots and info, only gaps are filled (LaunchBox\'s values stay), kept and not asked again, a busy IGDB asked again, 4 a second at most, keys never in an address or log (ci/igdbinfo-test.js)', ok && !bad.length, bad.join(' | ') || (out.trim().split('\n').pop() || '')); }
-  // ---------- the page ----------
+
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   ctx.setDefaultTimeout(90000);
   const page = await ctx.newPage(), errors = [];
@@ -98,11 +92,10 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   const pause = ms => page.waitForTimeout(ms);
   try {
-    // first run: RetroArch installed, a few retro consoles with games, many without
+
     await page.goto(base + '?platform=windows&retro=1&wave2=1');
     await page.waitForSelector('#setup.on', { timeout: 90000 }); await pause(800);
-    // (beta.11) the Windows first run in Settings' look: full screen, a sidebar with an icon and a status per step (the step's
-    // text stays its name), the choices as rows with an info card that follows the focus, Settings' hint pill
+
     const look = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), c = q('#setup .su-card').getBoundingClientRect();
       const steps = [...document.querySelectorAll('#suNav .su-step')], rows = [...document.querySelectorAll('#suBody .wz-row')], o = {};
       o.full = q('#setup').classList.contains('wz-win') && Math.abs(c.width - innerWidth) < 2 && Math.abs(c.height - innerHeight) < 2;
@@ -113,7 +106,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       const pad = q('#suFoot .wz-hints .wz-pad'); o.hints = !!pad && getComputedStyle(pad).display === 'none'; document.body.classList.add('pad-input'); o.padHints = !!pad && getComputedStyle(pad).display !== 'none'; document.body.classList.remove('pad-input');
       if (document.activeElement) document.activeElement.blur(); return o; });
     check('First run (beta.11): full screen in Settings\' look: icon + status sidebar (names unchanged), the choices as rows (icon, title, line, chevron), an info card that follows the focus, the hint pill (pad buttons with a controller)',
-      look.full && look.icons === 6 && look.labels === 'Welcome|Your consoles|Finish setting up|Box art|Accounts|Done' && look.acct === 'Optional' && look.rows === 3 /* (beta.14: + I've used Blackstone before) */ && look.parts &&
+      look.full && look.icons === 6 && look.labels === 'Welcome|Your consoles|Finish setting up|Box art|Accounts|Done' && look.acct === 'Optional' && look.rows === 3  && look.parts &&
       /looks for/.test(look.info1) && /yourself/.test(look.info2) && look.hints && look.padHints, JSON.stringify(look));
     await page.getByRole('button', { name: 'Find my emulators and games' }).click(); await pause(1800);
     const tiles = await page.evaluate(() => { const t = document.querySelector('.wz2-grid .wz2-card'); return { emu: !!(t && t.querySelector('.wz2-emu')), dot: !!(t && t.querySelector('.wz-dot')),
@@ -135,14 +128,14 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       m.heads.includes('Nintendo') && m.heads.includes('Sega') && m.heads.includes('Retro & arcade') && m.chips >= 10 && m.note && m.cards === 0, JSON.stringify(m));
     await page.locator('[data-pick="dos"]').click(); await pause(300);
     check('First run: a chip ticks (DOS gets a shelf)', await page.evaluate(() => document.querySelector('[data-pick="dos"]').getAttribute('aria-checked') === 'true'));
-    await page.locator('[data-pick="dos"]').click(); await pause(300); // (back off: DOS has no games here)
+    await page.locator('[data-pick="dos"]').click(); await pause(300);
     await page.getByRole('button', { name: 'Next' }).click(); await pause(800);
     const fin = await page.evaluate(() => { const a = document.querySelector('.wz2-auto'); return { has: !!a, text: a ? a.textContent : '', on: !!(a && a.querySelector('input:checked')) }; });
     await page.screenshot({ path: path.join(OUT, 'setup-finish.png') });
     check('First run: Finish setting up offers "Set up my emulators for me", on, naming the emulators found', fin.has && fin.on && /RetroArch/.test(fin.text) && /DuckStation/.test(fin.text), JSON.stringify({ has: fin.has, on: fin.on }));
     await page.getByRole('button', { name: 'Next' }).click(); await pause(800);
     await page.getByRole('button', { name: 'Next' }).click(); await pause(800);
-    // (beta.9) Accounts, optional: one card per service, and the page can be skipped without filling anything in
+
     const ac = await page.evaluate(() => ({ title: (document.getElementById('suTitle') || {}).textContent || '', nav: [...document.querySelectorAll('#suNav .su-step')].map(s => s.textContent.trim()),
       cards: [...document.querySelectorAll('.wz2-acct')].map(c => c.dataset.svc), next: (document.querySelector('#suFoot [data-next]') || {}).textContent || '' }));
     check('First run (beta.9): an optional Accounts page between Box art and Done, a card each for RetroAchievements, SteamGridDB, ScreenScraper (and fanart.tv under More), skippable',
@@ -152,7 +145,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
     check('First run (beta.9): Skip for now goes on to Done and leaves every account empty', /library/i.test(skipped.title) && !skipped.ra && !skipped.sg, JSON.stringify(skipped));
     const done = await page.evaluate(() => (document.querySelector('.wz2-emudone') || {}).textContent || '');
     check('First run: Done says what was set up and what was left as you had it', /Set up: .*RetroArch/.test(done) && /Left as you had them: Dolphin/.test(done), done.slice(0, 160));
-    // (beta.9) Accounts filled in: typed on a keyboard, and with a controller (A on a box opens the on-screen keyboard, B puts it away)
+
     await page.goto(base + '?platform=windows&retro=1');
     await page.waitForSelector('#setup.on', { timeout: 90000 }); await pause(800);
     await page.locator('#suNav .su-step', { hasText: 'Accounts' }).click(); await pause(600);
@@ -162,7 +155,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       document.body.classList.add('pad-input'); o.typeBtn = getComputedStyle(q('.wz2-kb')).display !== 'none';
       q('input[data-osk="ra.key"]').focus(); Setup.pad('ok'); await w(300);
       o.osk = !!q('.wz2-osk'); o.onKey = document.activeElement.classList.contains('ia-key');
-      Setup.pad('ok'); Setup.pad('right'); Setup.pad('ok'); Setup.pad('down'); Setup.pad('ok'); await w(200); // 1, 2, then w (the row below)
+      Setup.pad('ok'); Setup.pad('right'); Setup.pad('ok'); Setup.pad('down'); Setup.pad('ok'); await w(200);
       [...document.querySelectorAll('.wz2-osk .ia-key')].find(b => b.textContent === 'ABC').click(); await w(200);
       [...document.querySelectorAll('.wz2-osk .ia-key')].find(b => b.textContent === 'Q').click(); await w(150);
       o.typed = q('input[data-osk="ra.key"]').value;
@@ -171,7 +164,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       q('[data-test="ra"]').click(); for (let i = 0; i < 30 && !/Connected/.test((q('.wz2-acct[data-svc="ra"] .badge') || {}).textContent || ''); i++) await w(200);
       o.badge = (q('.wz2-acct[data-svc="ra"] .badge') || {}).textContent || '';
       document.body.classList.remove('pad-input'); o.typeBtnMouse = getComputedStyle(q('.wz2-kb')).display !== 'none';
-      // Paste (most keys are copied from the browser): one line, trimmed
+
       window.__bsClip = '  sgkey123  \nsecond line'; q('[data-paste="keys.steamgriddb"]').click(); await w(300);
       o.pasted = q('input[data-osk="keys.steamgriddb"]').value;
       await w(600); const c = (await window.blackstone.getConfig()).config; o.ra = c.ra; o.sg = c.keys && c.keys.steamgriddb; return o; });
@@ -180,7 +173,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
       fill.next === 'Next' && fill.typeBtn && !fill.typeBtnMouse && fill.osk && fill.onKey && fill.typed === '12wQ' && fill.oskGone && fill.stillHere && fill.focusBack === 'ra.key' && /Connected/.test(fill.badge) &&
       fill.ra && fill.ra.user === 'tester' && fill.ra.key === '12wQ', JSON.stringify(fill));
     check('First run (beta.9): Paste beside a key box fills it from the clipboard (first line, trimmed) and saves it', fill.pasted === 'sgkey123' && fill.sg === 'sgkey123', JSON.stringify({ pasted: fill.pasted, saved: fill.sg }));
-    // Settings → SNES → Set up RetroArch for me (on the demo shelf, set up already)
+
     await page.goto(base + '?platform=windows&shelf=1&retro=1');
     await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && window.Setup, null, { timeout: 90000, polling: 250 }); await pause(1500);
     await page.evaluate(() => Setup.open({ page: 'snes' })); await pause(1200);

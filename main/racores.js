@@ -1,8 +1,3 @@
-// (beta.7) RetroArch cores and BIOS files.
-// get(): a console's core downloaded from the libretro buildbot (the same files RetroArch's own Online Updater gets),
-//   unpacked into the cores folder RetroArch reads. Windows only (Linux RetroArch builds come with their own updater).
-// bios(): the BIOS files a RetroArch core wants for a console, checked against libretro's System.dat fingerprints
-//   (libretro-database dat/System.dat, checked 2026-11): good / wrong version / missing.
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -14,7 +9,6 @@ let log = () => {};
 function init(o) { if (o && o.log) log = o.log; }
 const isFile = f => { try { return fs.statSync(f).isFile(); } catch { return false; } };
 
-// The folder RetroArch loads cores from: retroarch.cfg's libretro_directory (":" = RetroArch's own folder), else <RetroArch>\cores
 function coresDir(exe) {
   const dir = path.dirname(exe);
   for (const f of [path.join(dir, 'retroarch.cfg'), path.join(process.env.APPDATA || '', 'RetroArch', 'retroarch.cfg')]) {
@@ -34,16 +28,16 @@ function download(url, dest, onPct, hops = 0) {
       if (res.statusCode !== 200) { res.resume(); return reject(new Error('the download server said ' + res.statusCode)); }
       const total = +res.headers['content-length'] || 0; let got = 0, last = -1;
       res.on('data', c => { got += c.length; const p = total ? Math.floor(got / total * 100) : 0; if (p !== last && onPct) { last = p; onPct(p); } });
-      // (beta.8) pipeline: an error on either side closes both (the temp folder can then be removed)
+
       require('stream').pipeline(res, fs.createWriteStream(dest), e => { clearTimeout(cap); if (e) reject(e); else if (total && got < total) reject(new Error('the download was cut short')); else resolve(); });
     });
     req.on('error', reject); req.setTimeout(60000, () => req.destroy(new Error('the download timed out')));
-    const cap = setTimeout(() => req.destroy(new Error('the download took too long')), 5 * 60e3); // (a server trickling forever kept the launch on "Getting core…")
+    const cap = setTimeout(() => req.destroy(new Error('the download took too long')), 5 * 60e3);
   });
 }
 const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true, timeout: 120e3, maxBuffer: 8 << 20 }, (e, out) => e ? rej(e) : res(String(out))));
 const flights = new Map();
-// Downloads a core; resolves its file. The zip must hold just that one .dll (anything else is refused, nothing is unpacked).
+
 function get(exe, core, onPct) {
   if (process.platform !== 'win32') return Promise.reject(new Error('get it from RetroArch\'s Online Updater'));
   if (!/^[a-z0-9_]+$/i.test(core)) return Promise.reject(new Error('unknown core'));
@@ -67,8 +61,6 @@ function get(exe, core, onPct) {
   flights.set(key, p); return p;
 }
 
-// ---------- BIOS ----------
-// need: 'one' = any one of these (regions), 'req' = this file, 'opt' = better with it. md5 from libretro's System.dat.
 const BIOS = {
   psx: { need: 'one', files: [['scph5501.bin', 'USA', '490f666e1afb15b7362b406ed1cea246'], ['scph5500.bin', 'Japan', '8dd7d5296a650fac7319bce665a6a53c'], ['scph5502.bin', 'Europe', '32736f17079d0b2b7024407c39bd3050']] },
   saturn: { need: 'one', files: [['mpr-17933.bin', 'USA & Europe', '3240872c70984b6cbfda1586cab68dbe'], ['sega_101.bin', 'Japan', '85ec9ca47d8f6807718151cbcca8b964']] },
@@ -80,7 +72,7 @@ const BIOS = {
   neogeo: { need: 'req', note: 'in the games folder or the BIOS folder', files: [['neogeo.zip', '', null]] }
 };
 const md5 = f => new Promise(res => { const h = crypto.createHash('md5'); fs.createReadStream(f).on('error', () => res(null)).on('data', c => h.update(c)).on('end', () => res(h.digest('hex'))); });
-// The BIOS state for one console, looking in each of `dirs` (first found wins). null: the console needs none.
+
 async function bios(systemId, dirs) {
   const t = BIOS[systemId]; if (!t) return null;
   const files = [];
@@ -88,7 +80,7 @@ async function bios(systemId, dirs) {
     let where = null, state = 'missing';
     for (const d of dirs.filter(Boolean)) {
       const f = path.join(d, ...name.split('/'));
-      // (a different capitalisation counts: Windows doesn't mind, and people rename these by hand)
+
       if (!isFile(f)) continue; where = f;
       if (!sum) { state = 'ok'; break; }
       let size = 0; try { size = fs.statSync(f).size; } catch {}

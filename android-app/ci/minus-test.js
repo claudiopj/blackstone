@@ -1,6 +1,6 @@
-// Device test (beta.12): the controller's Minus / View button. Windows: a tap opens the game's Details and a second tap
-// closes them; the bar says "Details" for it (no Minus → Settings); held, it still opens the museum. The Thor (Android page)
-// keeps Minus for Settings. A pretend controller (navigator.getGamepads) presses the button.
+
+
+
 'use strict';
 module.exports = async function minusPass({ browser, base, check }) {
   const pad = async (q, android) => {
@@ -18,7 +18,7 @@ module.exports = async function minusPass({ browser, base, check }) {
         await press(8); o.after1 = Shelf.getMode(); o.settings1 = !!(window.Settings && Settings.isOpen && Settings.isOpen());
         if (o.settings1) { await Settings.close(); await w(800); }
         else { await press(8); o.after2 = Shelf.getMode(); }
-        await w(600); await press(8, 1100); for (let i = 0; i < 40 && Shelf.getMode() !== 'museum'; i++) await w(250); o.held = Shelf.getMode(); // (the museum takes a while to open on a slow machine)
+        await w(600); await press(8, 1100); for (let i = 0; i < 40 && Shelf.getMode() !== 'museum'; i++) await w(250); o.held = Shelf.getMode();
         return o; });
     } catch (e) { o = { err: e.message }; }
     await ctx.close(); return { o, errors };

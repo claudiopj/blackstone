@@ -1,22 +1,12 @@
-/* The Instrument sound's nine instruments (beta.14), played by sound.js (the Instrument voice, songs, previews).
-   Each note is a small node graph that stops itself: a few oscillators or one buffer, a filter or two and an envelope,
-   disconnected when it ends. Made to stay light on the Thor:
-   - Harp: Karplus-Strong (a burst of noise through a tuned, damped delay loop), worked out once per note and kept
-     (the last 20 notes), filled in idle time for the notes a scale will use
-   - Piano: stretched (inharmonic) partials like a real string, each dying away at its own rate, a hammer knock and a
-     filter that closes as the note fades
-   - Violin: two detuned saws, delayed vibrato and the body's resonances (peaking filters), bowed in and out
-   - Flute: a near-pure tone, breath noise and a soft octave; Clarinet: odd harmonics (a square through a low-pass)
-   - Music box, Marimba, Bells: struck partials at their own (inharmonic) ratios; 8-bit: a square, like a console chip
-   - "Real": recorded notes (VSCO 2 Community Edition, CC0) when downloaded, the nearest one pitch-shifted. */
+
 window.BS_INST = (() => {
   const LIST = [['piano', 'Piano', 'Warm keys', 210], ['harp', 'Harp', 'Plucked strings', 45], ['violin', 'Violin', 'Bowed strings', 15], ['flute', 'Flute', 'Soft and airy', 170],
     ['clarinet', 'Clarinet', 'Round woodwind', 120], ['box', 'Music box', 'Steel tines', 290], ['marimba', 'Marimba', 'Wooden bars', 30], ['bells', 'Bells', 'Ringing chimes', 55], ['chip', '8-bit', 'Console chip', 320]];
   const IDS = LIST.map(x => x[0]);
   const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
-  // how much room (reverb send) each instrument wants
+
   const ROOM = { piano: .4, harp: .55, violin: .5, flute: .45, clarinet: .4, box: .5, marimba: .3, bells: .6, chip: .12 };
-  // ---- per audio context caches: a short noise burst, the harp's plucks ----
+
   const perCtx = new WeakMap();
   function cache(c) { let k = perCtx.get(c); if (!k) { k = { noise: null, ks: new Map() }; perCtx.set(c, k); } return k; }
   function noise(c) {
@@ -25,18 +15,18 @@ window.BS_INST = (() => {
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     return (k.noise = b);
   }
-  // Karplus-Strong pluck for MIDI note m (a buffer, kept): brighter and shorter up high
+
   function pluck(c, m) {
     const k = cache(c), hit = k.ks.get(m); if (hit) { k.ks.delete(m); k.ks.set(m, hit); return hit; }
     const sr = c.sampleRate, f = freqOf(m), decay = Math.max(.8, Math.min(1.8, 2.4 - (m - 48) * .025)), n = Math.floor(sr * decay);
     const buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0), P = Math.max(2, Math.round(sr / f)), line = new Float32Array(P), bright = .3;
-    let lp = 0; for (let i = 0; i < P; i++) { lp += ((Math.random() * 2 - 1) - lp) * .6; line[i] = lp; } // (a softened burst: a finger, not a pick)
-    let idx = 0; const damp = Math.pow(.5, 1 / (f * decay * .45)); // (the loop's loss: about -6 dB every 0.45 x decay seconds)
+    let lp = 0; for (let i = 0; i < P; i++) { lp += ((Math.random() * 2 - 1) - lp) * .6; line[i] = lp; }
+    let idx = 0; const damp = Math.pow(.5, 1 / (f * decay * .45));
     for (let i = 0; i < n; i++) { const cur = line[idx], nx = line[(idx + 1) % P]; line[idx] = (bright * cur + (1 - bright) * (cur + nx) * .5) * damp; d[i] = cur * (i < 64 ? i / 64 : 1); idx = (idx + 1) % P; }
     k.ks.set(m, buf); if (k.ks.size > 20) k.ks.delete(k.ks.keys().next().value);
     return buf;
   }
-  // fill the harp's plucks for these notes a little at a time while nothing else is happening
+
   function prime(c, inst, notes) {
     if (inst !== 'harp' || !c || !notes || !notes.length) return;
     const todo = notes.filter(m => !cache(c).ks.has(m)).slice(0, 12);
@@ -44,8 +34,8 @@ window.BS_INST = (() => {
     const step = () => { if (!todo.length) return; if (typeof window.BS_BUSY === 'function' && window.BS_BUSY()) { idle(step); return; } pluck(c, todo.shift()); if (todo.length) idle(step); };
     idle(step);
   }
-  // ---- recorded notes ----
-  const banks = {}; // inst -> [{ midi, buf }] sorted
+
+  const banks = {};
   function setBank(inst, list) { if (!list || !list.length) delete banks[inst]; else banks[inst] = list.slice().sort((a, b) => a.midi - b.midi); }
   const hasReal = inst => !!(banks[inst] && banks[inst].length);
   function nearest(inst, m) { const L = banks[inst]; let best = L[0]; for (const x of L) if (Math.abs(x.midi - m) < Math.abs(best.midi - m)) best = x; return best; }
@@ -59,8 +49,8 @@ window.BS_INST = (() => {
     src.onended = () => { try { g.disconnect(); out.disconnect(); } catch {} };
     return t + end;
   }
-  // ---- the built-in instruments ----
-  // play MIDI note m on `inst` into node `out` at time t. o: { vol (0-1), dur (seconds the note is held), real }. Returns the end time.
+
+
   function play(c, out, inst, m, t, o = {}) {
     const vol = o.vol == null ? .5 : o.vol, dur = o.dur || .6, f = freqOf(m);
     if (o.real !== false && hasReal(inst) && inst !== 'chip') { const e = playReal(c, out, inst, m, t, vol, dur); if (e) return e; }

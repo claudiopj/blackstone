@@ -1,14 +1,3 @@
-// PC games beyond Steam (beta.4): the Epic Games Launcher's installs (on the PC shelf), and on the Custom shelf the apps
-// Quiver Launcher installed (recomps, ports; Quiver 3, portable or installed, and Quiver 4) plus any program added by hand
-// in Settings → Custom games. Each game is { id, source, title, exe | uri, icon?, appid? }: the screen only ever names a
-// game by id, and main starts it from this list (never a path the screen sends).
-//   - Epic: its manifests (ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item); started through the launcher's own
-//     link, so its sign-in, cloud saves and overlay work as usual.
-//   - Quiver 3 keeps apps.json + settings.json beside its program (portable) and the games in Apps\<folder>; Quiver 4
-//     keeps library.json / installs.json / apps-folder.json in %APPDATA%\com.quiverlauncher.app. Read only, never written.
-//   - Covers: an Epic game's title is matched once to a Steam app (the store's search) and Steam's own art is used
-//     (steamart.js); only while box art downloads are on. Quiver's and hand-added games aren't matched (a recomp often
-//     shares its name with an unrelated Steam game) and keep Blackstone's made-up case, as does a title with no match.
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -21,7 +10,6 @@ const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').repl
 
 function init(dir, logger) { dataDir = dir; if (logger) log = logger; }
 
-// ---------- Epic Games ----------
 const EPIC_DIR = () => path.join(process.env.ProgramData || 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
 function epicGames(dir = EPIC_DIR()) {
   let files = []; try { files = fs.readdirSync(dir).filter(f => /\.item$/i.test(f)); } catch { return []; }
@@ -29,32 +17,21 @@ function epicGames(dir = EPIC_DIR()) {
   for (const f of files.slice(0, 2000)) {
     const m = readJson(path.join(dir, f)); if (!m || typeof m !== 'object') continue;
     const app = String(m.AppName || ''), title = String(m.DisplayName || '').trim();
-    if (!app || !title || m.bIsIncompleteInstall === true || /^UE_/i.test(app)) continue; // half-installed, or the Unreal Engine
+    if (!app || !title || m.bIsIncompleteInstall === true || /^UE_/i.test(app)) continue;
     const cats = Array.isArray(m.AppCategories) ? m.AppCategories.map(String) : null;
-    if (cats && !cats.includes('games')) continue; // plugins, engine parts, tools
-    if (m.InstallLocation && !isDir(m.InstallLocation)) continue; // its folder is gone (a removed drive, a deleted install)
+    if (cats && !cats.includes('games')) continue;
+    if (m.InstallLocation && !isDir(m.InstallLocation)) continue;
     const id = 'epic-' + slug(app); if (seen.has(id)) continue; seen.add(id);
     const ns = String(m.CatalogNamespace || ''), item = String(m.CatalogItemId || '');
     const uri = 'com.epicgames.launcher://apps/' + (ns && item ? encodeURIComponent(`${ns}:${item}:${app}`) : encodeURIComponent(app)) + '?action=launch&silent=true';
-    out.push({ id, source: 'epic', title, uri, exe: m.InstallLocation && m.LaunchExecutable ? path.join(m.InstallLocation, m.LaunchExecutable) : '', dir: m.InstallLocation ? String(m.InstallLocation) : '' }); // (beta.12 dir: Seamless play watches the game there, main/gamewatch.js)
+    out.push({ id, source: 'epic', title, uri, exe: m.InstallLocation && m.LaunchExecutable ? path.join(m.InstallLocation, m.LaunchExecutable) : '', dir: m.InstallLocation ? String(m.InstallLocation) : '' });
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
-// ---------- (beta.7) more stores on the PC shelf: GOG Galaxy, Ubisoft Connect, EA app, Xbox / Game Pass ----------
-// Windows only; read only. Each store's install list, the way the store itself leaves it:
-//   - GOG: HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id> (gameName, path, exe / launchCommand, dependsOn = a DLC). GOG games
-//     have no copy protection: Blackstone starts the game's own program (Home menu and quit work as for any app).
-//   - Ubisoft Connect: HKLM\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\<id>\InstallDir; started through Connect's
-//     link uplay://launch/<id>/0 (its sign-in and cloud saves).
-//   - EA app: every EA game folder has __Installer\installerdata.xml (its content ids and title); found from the
-//     uninstall list and the usual EA Games folders; started through the EA app's link origin2://game/launch?offerIds=….
-//   - Xbox / Game Pass: each drive's Xbox games folder (named in <drive>:\.GamingRoot: "RGBX", 4 bytes, then the folder
-//     in UTF-16; usually XboxGames), each game's Content\MicrosoftGame.config (its package name, title, program id);
-//     started as the Windows app it is (shell:AppsFolder\<package family>!<app id>), the family looked up once and kept.
 const { execFile } = require('child_process');
 const run = (cmd, args, ms = 20000) => new Promise(res => { try { execFile(cmd, args, { windowsHide: true, timeout: ms, maxBuffer: 64 << 20 }, (err, out) => res(err && !out ? '' : String(out || ''))); } catch { res(''); } });
-// `reg query <key> /s` → Map(full key → { value name (lower case): data })
+
 function parseReg(out) {
   const m = new Map(); let cur = null;
   for (const line of String(out).split(/\r?\n/)) {
@@ -71,7 +48,7 @@ const splitCmd = c => { const m = /^\s*"([^"]+)"\s*(.*)$/.exec(String(c || '')) 
 async function gogGames() {
   const out = [];
   for (const [k, v] of await regTree('HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games')) {
-    const id = (/\\Games\\(\d+)$/i.exec(k) || [])[1]; if (!id || v.dependson) continue; // (dependsOn: a DLC of another game)
+    const id = (/\\Games\\(\d+)$/i.exec(k) || [])[1]; if (!id || v.dependson) continue;
     const title = String(v.gamename || v.gametitle || '').trim(), dir = v.path || '';
     if (!title || !dir || !isDir(dir)) continue;
     let { exe, args } = splitCmd(v.launchcommand);
@@ -98,7 +75,7 @@ async function eaGames() {
   for (const pf of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)) { let ents = []; try { ents = fs.readdirSync(path.join(pf, 'EA Games'), { withFileTypes: true }); } catch {} for (const e of ents) if (e.isDirectory()) { const d = path.join(pf, 'EA Games', e.name); if (isFile(path.join(d, '__Installer', 'installerdata.xml'))) dirs.add(path.resolve(d)); } }
   return eaFromDirs([...dirs]);
 }
-// the games in these EA game folders (each with __Installer\installerdata.xml)
+
 function eaFromDirs(dirs) {
   const out = [], seen = new Set();
   for (const d of dirs) {
@@ -111,7 +88,7 @@ function eaFromDirs(dirs) {
   }
   return out;
 }
-// Xbox: the package families looked up once (data\pc-xbox.json: { "<package name>": "<family>" })
+
 let xboxFam = null; const xboxFile = () => path.join(dataDir, 'pc-xbox.json');
 function xboxRoots() {
   const roots = [];
@@ -128,7 +105,7 @@ async function xboxGames() {
   const found = xboxScan(xboxRoots());
   if (!found.length) return [];
   if (!xboxFam) xboxFam = readJson(xboxFile()) || {};
-  const missing = found.filter(f => !(f.name in xboxFam)).map(f => f.name); // ('' = asked, not installed: not asked again)
+  const missing = found.filter(f => !(f.name in xboxFam)).map(f => f.name);
   if (missing.length) {
     const list = missing.map(n => "'" + n.replace(/'/g, "''") + "'").join(',');
     const outp = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-AppxPackage -Name ${list} | ForEach-Object { $_.Name + '|' + $_.PackageFamilyName }`], 30000);
@@ -138,14 +115,14 @@ async function xboxGames() {
   }
   return found.filter(f => xboxFam[f.name]).map(f => ({ id: 'xbox-' + slug(f.name), source: 'xbox', title: f.title.trim(), shellApp: `${xboxFam[f.name]}!${f.appId}`, exe: '', dir: f.dir }));
 }
-// the games in these Xbox games folders: { name (its package), appId, title, dir }
+
 function xboxScan(roots) {
   const found = [];
   for (const root of roots) {
     let ents = []; try { ents = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
     for (const e of ents) {
       if (!e.isDirectory()) continue;
-      const cfgF = path.join(root, e.name, 'Content', 'MicrosoftGame.config'); let x = ''; try { x = fs.readFileSync(cfgF, 'utf8'); } catch { continue; } // (GameSave and other parts of the Xbox app have none)
+      const cfgF = path.join(root, e.name, 'Content', 'MicrosoftGame.config'); let x = ''; try { x = fs.readFileSync(cfgF, 'utf8'); } catch { continue; }
       const name = (/<Identity\s[^>]*\bName="([^"]+)"/i.exec(x) || [])[1], appId = (/<Executable\s[^>]*\bId="([^"]+)"/i.exec(x) || [])[1] || 'Game';
       let title = unxml((/<ShellVisuals\s[^>]*\bDefaultDisplayName="([^"]+)"/i.exec(x) || [])[1] || '');
       if (!title || /^ms-resource:/i.test(title)) title = e.name;
@@ -154,7 +131,7 @@ function xboxScan(roots) {
   }
   return found;
 }
-// all four at once; each one that fails is only logged (one store's oddity must not empty the shelf)
+
 async function storeGames(pc = {}) {
   const want = { gog: pc.gog !== false, ubisoft: pc.ubisoft !== false, ea: pc.ea !== false, xbox: pc.xbox !== false };
   const jobs = { gog: gogGames, ubisoft: ubisoftGames, ea: eaGames, xbox: xboxGames }, out = [];
@@ -162,9 +139,6 @@ async function storeGames(pc = {}) {
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
-// ---------- the program in a game's folder ----------
-// the biggest .exe that isn't a helper (crash reporters, installers, redistributables, uninstallers, updaters), two
-// folders deep at most: recomps ship as one program beside its DLLs, some in a bin\ folder
 const HELPER = /^(unins.*|uninstall.*|setup.*|install.*|vc_?redist.*|dxsetup.*|dotnet.*|crash.*|.*crashhandler.*|.*updater.*|update\.exe|unitycrashhandler.*|ue4prereq.*|easyanticheat.*|.*_launcher_setup.*|7z.*|cmd\.exe|notification_helper.*)$/i;
 function mainExe(dir, depth = 2) {
   let best = null, size = -1;
@@ -179,17 +153,13 @@ function mainExe(dir, depth = 2) {
   walk(dir, depth); return best;
 }
 
-// ---------- Quiver Launcher ----------
-// A Quiver folder is one holding apps.json (Quiver 3) or installs.json (Quiver 4). Where it usually is, then the folder
-// chosen in Settings (a portable copy can be anywhere)
 function quiverStd() {
   const A = process.env.APPDATA || '', L = process.env.LOCALAPPDATA || '';
   return [path.join(A, 'com.quiverlauncher.app'), path.join(L, 'com.quiverlauncher.app'), path.join(A, 'QuiverLauncher'), path.join(L, 'QuiverLauncher'), path.join(L, 'QuiverLauncher', 'current')].filter(Boolean);
 }
 const isQuiver = d => isFile(path.join(d, 'apps.json')) || isFile(path.join(d, 'installs.json'));
 function quiverRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.push(path.dirname(chosen)); } for (const d of quiverStd()) r.push(d); return [...new Set(r.map(p => path.resolve(p)))].filter(isQuiver); }
-// Settings → Find Quiver: a portable copy unzipped into Downloads, the Desktop, Documents or a games folder (four
-// folders deep at most; folders that can't hold it are skipped)
+
 function quiverFind() {
   const H = process.env.USERPROFILE || '', L = process.env.LOCALAPPDATA || '';
   const starts = [path.join(H, 'Downloads'), path.join(H, 'Desktop'), path.join(H, 'Documents'), path.join(H, 'OneDrive', 'Desktop'), path.join(H, 'OneDrive', 'Documents'), path.join(L, 'Programs'), 'C:\\Games', 'D:\\Games', 'D:\\', 'E:\\'];
@@ -214,7 +184,7 @@ function quiver3(root) {
     if (!a || typeof a !== 'object') continue;
     const folder = typeof a.folderName === 'string' ? a.folderName : '';
     const dir = typeof a.installPath === 'string' && a.installPath ? a.installPath : folder ? path.join(appsDir, folder) : '';
-    if (!dir || !isDir(dir)) continue; // listed but not installed
+    if (!dir || !isDir(dir)) continue;
     const exe = mainExe(dir); if (!exe) continue;
     const own = names[a.repository] || names[folder] || names[a.name];
     out.push({ key: a.repository || folder, title: String(own || a.name || a.project || folder).trim(), exe, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [] });
@@ -251,19 +221,12 @@ function quiverGames(chosen) {
   return out;
 }
 
-// ---------- games added by hand (cfg.pc.custom: [{ id, title, exe, args }]) ----------
-// (beta.10) shelf 'pc' = shown on the PC shelf instead of Custom; (beta.14) or a console's id ('n64'): on that console's
-// shelf. Anything else (none, 'custom', junk) is the Custom shelf
 const shelfId = v => typeof v === 'string' && /^[a-z0-9_-]{1,24}$/.test(v) && v !== 'custom' ? v : '';
 function customGames(list) {
   return (Array.isArray(list) ? list : []).filter(c => c && typeof c.exe === 'string' && c.exe && isFile(c.exe)).slice(0, 500)
     .map(c => ({ id: 'custom-' + slug(c.id || c.title || path.basename(c.exe)), source: 'custom', title: String(c.title || path.basename(c.exe, '.exe')).trim().slice(0, 120), exe: c.exe, args: typeof c.args === 'string' ? c.args.slice(0, 1000) : '', ...(shelfId(c.shelf) ? { shelf: shelfId(c.shelf) } : {}) }));
 }
-// (beta.14) Quiver's games and the ones added by hand, shared out: { toPc, onCustom } for the PC and Custom shelves, and a
-// game added by hand whose shelf is a console's goes onto that console's shelf in `shelves` (as pcGame(g), so Play still
-// starts its own program). The console's shelf gets each one at its place by title (the others keep their order); a
-// console with no shelf (no games, or turned off) gets one, where it sits in `systems`' order. An id that isn't a known
-// console falls back to Custom, so a game is never lost. Quiver's games always stay on Custom
+
 const byTitle = (a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' });
 function placeCustom(shelves, games, systems, pcGame) {
   const defs = (Array.isArray(systems) ? systems : []).filter(d => d && typeof d.id === 'string'), order = defs.map(d => d.id), toPc = [], onCustom = [], to = new Map();
@@ -283,17 +246,14 @@ function placeCustom(shelves, games, systems, pcGame) {
   }
   return { toPc, onCustom };
 }
-// a title from a program's name: "SoH-Ship-of-Harkinian.exe" → "SoH Ship of Harkinian"
+
 const titleFromExe = exe => path.basename(String(exe || ''), path.extname(String(exe || ''))).replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Game';
 
-// ---------- the last lists, for starting a game by id ----------
 let last = new Map();
 function remember(games) { last = new Map(games.map(g => [g.id, g])); }
 const byId = id => last.get(String(id || ''));
-const all = () => [...last.values()]; // (beta.9: the batch cover finder)
+const all = () => [...last.values()];
 
-// ---------- covers: a title → its Steam app, once ----------
-// data\pc-steam.json: { "<lower title>": { id: 1234 | 0, at } }; a miss is tried again after a week
 let map = null;
 const mapFile = () => path.join(dataDir, 'pc-steam.json');
 function steamIdOf(title) { if (!map) map = readJson(mapFile()) || {}; const e = map[String(title || '').toLowerCase()]; return e && e.id ? e.id : null; }
@@ -304,7 +264,7 @@ function getJson(url, ms = 12000) {
     rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', e => res({ err: e.message }));
   });
 }
-// asks the store for the titles not matched yet (at most 40 a run, a pause between); returns how many were matched
+
 async function matchSteam(titles) {
   if (!map) map = readJson(mapFile()) || {};
   const WEEK = 7 * 864e5; let n = 0, asked = 0;
@@ -312,7 +272,7 @@ async function matchSteam(titles) {
     const k = String(t).toLowerCase(), e = map[k]; if (e && (e.id || Date.now() - e.at < WEEK)) continue;
     if (++asked > 40) break;
     const r = await getJson('https://store.steampowered.com/api/storesearch/?term=' + encodeURIComponent(t) + '&l=english&cc=US');
-    if (r.err) { log('PC art: Steam search', r.err); break; } // offline or rate-limited: try again next time
+    if (r.err) { log('PC art: Steam search', r.err); break; }
     const items = r.data && Array.isArray(r.data.items) ? r.data.items : [], want = norm(t);
     const hit = items.find(x => norm(x.name) === want) || items.find(x => norm(x.name).startsWith(want + ' ') || want.startsWith(norm(x.name) + ' '));
     map[k] = { id: hit ? +hit.id : 0, at: Date.now() }; if (hit) n++;
@@ -322,11 +282,7 @@ async function matchSteam(titles) {
   return n;
 }
 
-// (beta.9) the cover picker, without any key: Steam games with this name, for their official covers. exact: only the very
-// same name, the game's own title ("Quarantine" never offers "Quarantine Zone: The Last Check"); otherwise (a name typed in
-// Search by name) Steam's first few answers. Never a soundtrack, artbook, demo, pack or DLC. [{ id, name }] (at most 3); []
-// offline. Answers kept for 10 minutes.
-const searchMemo = new Map(), NOT_GAME = /\b(soundtrack|ost|artbook|art book|demo|dlc|season pass|expansion pass|wallpapers?|supporter pack|bundle)\b/i; // (not "pack" alone: The Jackbox Party Pack is a game)
+const searchMemo = new Map(), NOT_GAME = /\b(soundtrack|ost|artbook|art book|demo|dlc|season pass|expansion pass|wallpapers?|supporter pack|bundle)\b/i;
 async function steamSearch(term, exact) {
   const t = String(term || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (!t) return [];
   const k = t.toLowerCase(), m = searchMemo.get(k);

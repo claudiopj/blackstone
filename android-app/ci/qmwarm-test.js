@@ -1,7 +1,7 @@
-// Device test (beta.12): the quick menu is never seen by itself after start-up. qmPrewarm draws it once, unseen (opacity
-// .004), so its first real open is quick; leaving that ran the panel's slide-out at full opacity, and a moment after
-// start-up the whole menu was seen sliding away. Every frame for the first ~15 s: while the menu isn't open, its panel is
-// never both visible and on screen. Windows 1600x900.
+
+
+
+
 'use strict';
 module.exports = async function qmWarmPass({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });

@@ -1,18 +1,3 @@
-// (beta.14) Update now (Windows and Linux). Downloads this platform's file of a newer Blackstone from its official GitHub
-// release, checks it, and leaves the swap to a small helper that runs after Blackstone has closed, then starts the new one.
-// Nothing here runs by itself: main/updateflow.js calls it when Update now / Restart to update is pressed.
-//   The file: Blackstone-<version>-windows.zip or Blackstone-<version>-linux.AppImage (scripts/pack-windows.js, release.yml),
-//   only from https://github.com/<one of updates.js's repos>/releases/download/..., redirects only to GitHub's own
-//   download hosts. Its size must match the release's (and the server's Content-Length), and its SHA-256 the release's
-//   digest or SHA256SUMS.txt when GitHub gives one. Anything else is refused and deleted.
-//   Windows: the zip (a Blackstone\ folder: Blackstone.exe, Start here.txt, licences) is unpacked by the reader below (no
-//   "..", no absolute names, sizes capped) into data\update\<version>\files. The helper (PowerShell) waits for Blackstone to
-//   close, copies only the files that are in the zip over the app folder (its Blackstone.exe onto the real exe,
-//   PORTABLE_EXECUTABLE_FILE), never anything under data\, never deletes; each file it replaces is kept first and put
-//   back if any copy fails. Then it starts Blackstone.
-//   Linux: the AppImage is downloaded beside the running one (same folder, so the swap is one rename) and made executable;
-//   the helper (sh) renames it over the old one and starts it.
-//   Either way the helper writes data\update\result.json, which the next start reads (and says if it failed).
 'use strict';
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const https = require('https'), http = require('http');
@@ -21,13 +6,12 @@ const { Transform } = require('stream'), { pipeline } = require('stream/promises
 const MAX_DOWNLOAD = 700 * 1048576, MAX_ENTRIES = 5000, MAX_UNPACKED = 1500 * 1048576;
 const ASSET = { win32: [/^Blackstone-(.+)-windows\.zip$/i, /^Blackstone\.(.+)\.exe$/i], linux: /^Blackstone-(.+)-linux\.AppImage$/i };
 const ASSET_KIND = ['zip', 'portable'];
-// where GitHub's release downloads are served from (github.com sends them on to one of its own download hosts)
+
 const HOSTS = [/^github\.com$/i, /^([a-z0-9-]+\.)*githubusercontent\.com$/i];
 const SAFE_VER = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 
 const failure = (code, msg) => Object.assign(new Error(msg), { code });
 
-// a release asset's address: https://github.com/<owner>/<repo>/releases/download/<tag>/<name>, one of our repos
 function assetUrlOk(u, repos, tag, name) {
   let x; try { x = new URL(String(u || '')); } catch { return false; }
   if (x.protocol !== 'https:' || x.hostname.toLowerCase() !== 'github.com' || x.port || x.username || x.password || x.search || x.hash) return false;
@@ -38,8 +22,6 @@ function assetUrlOk(u, repos, tag, name) {
   return (repos || []).some(r => String(r).toLowerCase() === `${m[1]}/${m[2]}`.toLowerCase());
 }
 
-// the file for this platform in one GitHub release (the API's release object), or null:
-// { name, size, url, sha256, sumsUrl, version, tag }
 function pickAsset(release, { platform = process.platform, arch = process.arch, repos } = {}) {
   if (!release || !Array.isArray(release.assets) || release.draft) return null;
   const spec = ASSET[platform]; if (!spec) return null;
@@ -61,14 +43,13 @@ function pickAsset(release, { platform = process.platform, arch = process.arch, 
   return null;
 }
 
-// ---------- downloading ----------
 function hostOk(u, o) {
   if (u.username || u.password) return false;
   const list = o.hosts || HOSTS, is = h => list.some(p => (p instanceof RegExp ? p.test(h) : String(p).toLowerCase() === h.toLowerCase()));
   if (u.protocol === 'https:') return is(u.hostname);
-  return u.protocol === 'http:' && !!o.testHttp && is(u.hostname); // (tests only: a local server)
+  return u.protocol === 'http:' && !!o.testHttp && is(u.hostname);
 }
-// GET with redirects, each hop checked; resolves the 200 response. o.holder.req: the live request (to cancel it)
+
 function open(url, o, hops = 0) {
   return new Promise((resolve, reject) => {
     let u; try { u = new URL(url); } catch { return reject(failure('bad-url', 'The download address is not valid.')); }
@@ -93,13 +74,12 @@ async function fetchText(url, o) {
   for await (const c of res) { b += c; if (b.length > 65536) { res.destroy(); throw failure('size', 'The checksum list is too big.'); } }
   return b;
 }
-// the SHA-256 SHA256SUMS.txt gives for one file name ('' when it isn't listed)
+
 function sumFor(text, name) {
   for (const l of String(text || '').split(/\r?\n/)) { const m = /^([0-9a-f]{64})\s+\*?(.+?)\s*$/i.exec(l); if (m && m[2] === name) return m[1].toLowerCase(); }
   return '';
 }
-// downloads asset (from pickAsset) to dest, checking size and hash. o: { version, onProgress(done, total), signal,
-// hosts / testHttp (tests) }. The partly downloaded file (dest + '.part') is always removed when it fails
+
 async function download(asset, dest, o = {}) {
   if (!asset || !asset.url || !(asset.size > 0)) throw failure('no-asset', 'There is no download for this computer in that release.');
   const holder = {}, oo = { ...o, holder };
@@ -129,8 +109,6 @@ async function download(asset, dest, o = {}) {
   finally { if (o.signal) o.signal.removeEventListener('abort', onAbort); }
 }
 
-// ---------- the Windows zip ----------
-// the zip's entries from its central directory (zip64 sizes too). Nothing is unpacked
 async function zipEntries(file) {
   const fh = await fsp.open(file, 'r');
   try {
@@ -158,7 +136,7 @@ async function zipEntries(file) {
     return out;
   } finally { await fh.close(); }
 }
-// a zip name as safe path parts: forward slashes, no absolute path or drive, no ".." (null when it isn't safe)
+
 function safeParts(name) {
   const s = String(name || '').replace(/\\/g, '/');
   if (!s || s.length > 400 || s.startsWith('/') || /^[a-z]:/i.test(s) || /[\x00-\x1f:*?"<>|]/.test(s)) return null;
@@ -167,7 +145,7 @@ function safeParts(name) {
   return parts;
 }
 const crc32 = typeof zlib.crc32 === 'function' ? zlib.crc32 : null;
-// unpacks every file of the zip into dest (which must be empty or missing). Returns the files' relative paths ('/')
+
 async function unzip(file, dest, o = {}) {
   const entries = await zipEntries(file), rel = []; let total = 0;
   for (const e of entries) {
@@ -198,7 +176,7 @@ async function unzip(file, dest, o = {}) {
   } finally { await fh.close(); }
   return rel;
 }
-// the unpacked files' root: the one folder everything is in (the release's Blackstone\), or dest itself
+
 function unpackedRoot(dest, rel) {
   const tops = new Set(rel.map(r => r.split('/')[0]));
   if (tops.size === 1 && rel.every(r => r.includes('/'))) { const t = [...tops][0]; return { root: path.join(dest, t), files: rel.map(r => r.slice(t.length + 1)) }; }
@@ -207,13 +185,11 @@ function unpackedRoot(dest, rel) {
 const isPE = f => { try { const b = Buffer.alloc(2), fd = fs.openSync(f, 'r'); try { fs.readSync(fd, b, 0, 2, 0); } finally { fs.closeSync(fd); } return b.toString('latin1') === 'MZ'; } catch { return false; } };
 const isELF = f => { try { const b = Buffer.alloc(4), fd = fs.openSync(f, 'r'); try { fs.readSync(fd, b, 0, 4, 0); } finally { fs.closeSync(fd); } return b.equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46])); } catch { return false; } };
 
-// what the helper copies: [[unpacked file, where it goes]], only files that are in the zip. Its Blackstone.exe goes onto
-// the real exe (its name may differ); nothing under data\; nothing outside the app folder
 function planWindows({ root, files, appRoot, realExe, exeName = 'Blackstone.exe' }) {
   const app = path.resolve(appRoot), pairs = []; let exe = false;
   for (const r of files) {
     const parts = safeParts(r); if (!parts) throw failure('zip', 'The zip has a file with a name Blackstone won\'t unpack.');
-    if (parts[0].toLowerCase() === 'data') continue; // (your settings and everything Blackstone keeps)
+    if (parts[0].toLowerCase() === 'data') continue;
     const src = path.join(root, ...parts);
     if (parts.length === 1 && parts[0].toLowerCase() === exeName.toLowerCase()) { if (!isPE(src)) throw failure('zip', 'The Blackstone.exe in that download isn\'t a Windows program.'); pairs.push([src, path.resolve(realExe)]); exe = true; continue; }
     const dst = path.resolve(app, ...parts);
@@ -224,11 +200,8 @@ function planWindows({ root, files, appRoot, realExe, exeName = 'Blackstone.exe'
   return pairs;
 }
 
-// ---------- the helpers ----------
 const psq = s => "'" + String(s).replace(/'/g, "''") + "'";
-// PowerShell (Windows): o = { kind, from, to, pairs: [[src, dst]], keepDir, waitPid, stubPid, stubExe, start: { exe, cwd } | null,
-// resultFile, logFile, retries (per copy, half a second apart; 40 by default) }. Waits for Blackstone (and its portable launcher) to close, copies each pair (the file it replaces
-// first kept in keepDir), puts every one back if any copy fails, writes the result, starts Blackstone
+
 function windowsScript(o) {
   const L = [];
   L.push(`# Blackstone ${o.kind || 'update'} helper, written by Blackstone. It runs once, after Blackstone has closed, and deletes nothing of yours.`);
@@ -258,7 +231,7 @@ function windowsScript(o) {
   return L.join('\r\n') + '\r\n';
 }
 const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
-// sh (Linux): o = { kind, from, to, waitPid, staged (the new AppImage, or ''), target (the AppImage), relaunch, resultFile, logFile }
+
 function linuxScript(o) {
   const v = s => (SAFE_VER.test(String(s || '')) ? String(s) : '');
   return [
@@ -281,16 +254,14 @@ function linuxScript(o) {
     'rm -f "$0"',
     ''].join('\n');
 }
-// writes the helper next to the temp folder and starts it on its own (it outlives Blackstone). Returns the script's path
+
 function launch(script, { platform = process.platform, tempDir, spawn = require('child_process').spawn, env = process.env } = {}) {
   const dir = path.join(tempDir || require('os').tmpdir(), 'blackstone-helper'); fs.mkdirSync(dir, { recursive: true });
   const stamp = Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
   if (platform === 'win32') {
     const file = path.join(dir, `blackstone-helper-${stamp}.ps1`);
-    fs.writeFileSync(file, '\ufeff' + script, 'utf8'); // (BOM: Windows PowerShell reads non-ASCII paths right)
-    // Windows PowerShell started as a detached process (no console) quits at once without running anything, and a plain
-    // child can go with its parent; "cmd /c start /b" started detached runs it on its own, hidden, and it outlives Blackstone.
-    // Only for paths cmd reads literally inside quotes (no % " ^ & | < > !); otherwise a plain hidden child
+    fs.writeFileSync(file, '\ufeff' + script, 'utf8');
+
     let ps = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'); if (!fs.existsSync(ps)) ps = 'powershell.exe';
     const args = ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File'];
     if (!/[%"^&|<>!]/.test(file + ps)) spawn(env.ComSpec || 'cmd.exe', [`/d /s /c "start "" /b "${ps}" ${args.join(' ')} "${file}""`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();

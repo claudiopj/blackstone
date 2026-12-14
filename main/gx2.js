@@ -1,11 +1,11 @@
-// Wii U textures (BFLIM, as used by e-manual layouts): undo the GX2 GPU tiling and decode the pixel format to RGBA.
-// Tiling follows AMD's AddrLib for the R7xx-class GPU in the Wii U (2 pipes, 4 banks, 256-byte pipe interleave);
-// only the modes these files use: 1 linear-aligned, 2 1D-tiled-thin1, 4 2D-tiled-thin1.
+
+
+
 const zlib = require('zlib');
 
 const PIPES = 2, BANKS = 4, GROUP_BITS = 8, PIPE_BITS = 1, BANK_BITS = 2;
 
-// BFLIM format code → [name, bits per element, block size]
+
 const FORMATS = {
   0: ['L8', 8, 1], 1: ['A8', 8, 1], 2: ['LA4', 8, 1], 3: ['LA8', 16, 1], 4: ['HILO8', 16, 1], 5: ['RGB565', 16, 1], 6: ['RGBX8', 32, 1],
   7: ['RGB5A1', 16, 1], 8: ['RGBA4', 16, 1], 9: ['RGBA8', 32, 1], 12: ['BC1', 64, 4], 13: ['BC2', 128, 4], 14: ['BC3', 128, 4],
@@ -18,7 +18,7 @@ function pixelIndex(x, y, bpp) {
   else if (bpp === 16) { b0 = x & 1; b1 = (x & 2) >> 1; b2 = (x & 4) >> 2; b3 = y & 1; b4 = (y & 2) >> 1; b5 = (y & 4) >> 2; }
   else if (bpp === 64) { b0 = x & 1; b1 = y & 1; b2 = (x & 2) >> 1; b3 = (x & 4) >> 2; b4 = (y & 2) >> 1; b5 = (y & 4) >> 2; }
   else if (bpp === 128) { b0 = y & 1; b1 = x & 1; b2 = (x & 2) >> 1; b3 = (x & 4) >> 2; b4 = (y & 2) >> 1; b5 = (y & 4) >> 2; }
-  else { b0 = x & 1; b1 = (x & 2) >> 1; b2 = y & 1; b3 = (x & 4) >> 2; b4 = (y & 2) >> 1; b5 = (y & 4) >> 2; } // 32
+  else { b0 = x & 1; b1 = (x & 2) >> 1; b2 = y & 1; b3 = (x & 4) >> 2; b4 = (y & 2) >> 1; b5 = (y & 4) >> 2; }
   return 32 * b5 + 16 * b4 + 8 * b3 + 4 * b2 + 2 * b1 + b0;
 }
 
@@ -33,7 +33,7 @@ function addrMacro(x, y, bpp, pitch, pipeSwizzle, bankSwizzle) {
   let bank = (((y / (16 * PIPES)) | 0) ^ (x >> 3)) & 1 | 2 * ((((y / (8 * PIPES)) | 0) ^ (x >> 4)) & 1);
   let bankPipe = pipe + PIPES * bank;
   const swizzle = pipeSwizzle + PIPES * bankSwizzle;
-  bankPipe ^= swizzle; // slice 0, single sample: rotation term is 0
+  bankPipe ^= swizzle;
   bankPipe %= PIPES * BANKS; pipe = bankPipe % PIPES; bank = (bankPipe / PIPES) | 0;
   const mtW = 8 * BANKS, mtH = 8 * PIPES, macroTileBytes = (bpp * mtH * mtW + 7) >> 3;
   const macroTileOffset = ((x / mtW | 0) + (pitch / mtW | 0) * (y / mtH | 0)) * macroTileBytes;
@@ -42,12 +42,12 @@ function addrMacro(x, y, bpp, pitch, pipeSwizzle, bankSwizzle) {
   return bank * (1 << (PIPE_BITS + GROUP_BITS)) + pipe * (1 << GROUP_BITS) + low + high;
 }
 
-// textures come from game files we don't control: e-manual textures are at most 1024-2048 px, so anything past 4096
-// is a damaged or hostile header (65535² RGBA would be 16 GB of buffers and minutes of untiling)
+
+
 const MAX_SIDE = 4096;
 const align = (v, a) => Math.ceil(v / a) * a;
 
-// tiled → linear element buffer (elements are pixels, or 4×4 blocks for BCn)
+
 function untile(data, wE, hE, bpp, tileMode, swizzle) {
   if (!(wE > 0 && hE > 0 && wE <= MAX_SIDE && hE <= MAX_SIDE)) throw new Error(`texture size ${wE}×${hE} is out of range`);
   const bytes = bpp >> 3, out = Buffer.alloc(wE * hE * bytes);
@@ -55,7 +55,7 @@ function untile(data, wE, hE, bpp, tileMode, swizzle) {
   let pitch;
   if (tileMode === 4) pitch = align(wE, Math.max(32, 32 * ((256 / bpp / 8) | 0)));
   else if (tileMode === 2) pitch = align(wE, Math.max(8, (256 / bpp) | 0));
-  else pitch = align(wE, Math.max(64, (2048 / bpp) | 0)); // linear aligned
+  else pitch = align(wE, Math.max(64, (2048 / bpp) | 0));
   for (let y = 0; y < hE; y++) for (let x = 0; x < wE; x++) {
     const a = tileMode === 4 ? addrMacro(x, y, bpp, pitch, pipeSwizzle, bankSwizzle) : tileMode === 2 ? addrMicro(x, y, bpp, pitch) : (y * pitch + x) * bytes;
     if (a + bytes <= data.length) data.copy(out, (y * wE + x) * bytes, a, a + bytes);
@@ -63,7 +63,7 @@ function untile(data, wE, hE, bpp, tileMode, swizzle) {
   return out;
 }
 
-// ---- pixel decoders → RGBA8 ----
+
 function rgb565(v) { return [((v >> 11) & 31) * 255 / 31 | 0, ((v >> 5) & 63) * 255 / 63 | 0, (v & 31) * 255 / 31 | 0]; }
 function bc1Block(src, o, out, w, bx, by, alphaOK) {
   const c0 = src.readUInt16LE(o), c1 = src.readUInt16LE(o + 2), bits = src.readUInt32LE(o + 4);
@@ -95,7 +95,7 @@ function decode(fmt, lin, w, h) {
       else if (name === 'BC3') { bc1Block(lin, o + 8, tmp, W, bx * 4, by * 4, false); const al = bc4Block(lin, o); for (let i = 0; i < 16; i++) tmp[((by * 4 + (i >> 2)) * W + bx * 4 + (i & 3)) * 4 + 3] = al[i]; }
       else if (name === 'BC4L') { const v = bc4Block(lin, o); for (let i = 0; i < 16; i++) put(i, v[i], v[i], v[i], 255); }
       else if (name === 'BC4A') { const v = bc4Block(lin, o); for (let i = 0; i < 16; i++) put(i, 255, 255, 255, v[i]); }
-      else if (name === 'BC5') { const l = bc4Block(lin, o), a = bc4Block(lin, o + 8); for (let i = 0; i < 16; i++) put(i, l[i], l[i], l[i], a[i]); } // layouts use BC5 as luminance + alpha
+      else if (name === 'BC5') { const l = bc4Block(lin, o), a = bc4Block(lin, o + 8); for (let i = 0; i < 16; i++) put(i, l[i], l[i], l[i], a[i]); }
     }
     for (let y = 0; y < h; y++) tmp.copy(out, y * w * 4, y * W * 4, y * W * 4 + w * 4);
     return out;
@@ -118,7 +118,7 @@ function decode(fmt, lin, w, h) {
   return out;
 }
 
-// BFLIM → { width, height, rgba } (or null when the format isn't one we know)
+
 function readFlim(buf) {
   const n = buf.length; if (n < 0x28 || buf.toString('latin1', n - 0x28, n - 0x24) !== 'FLIM') return null;
   const im = n - 0x14; if (buf.toString('latin1', im, im + 4) !== 'imag') return null;
@@ -131,7 +131,7 @@ function readFlim(buf) {
   return { width, height, rgba: decode(fmt, lin, width, height), format: f[0] };
 }
 
-// minimal PNG encoder (RGBA8)
+
 const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
 function crc32(b) { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
 function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'latin1'), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, c]); }

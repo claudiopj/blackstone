@@ -1,7 +1,7 @@
-// Device test (beta.12): the manual reader in Inspect on a small screen. On the Thor's layout (853x480 @2.25, its own
-// 1280-wide page) it opens one page at a time; R2 zooms to the page's full width and the right stick moves down it, the
-// page's top in view first; + / - and 0 on the keyboard; a double tap zooms in and out again; X switches to two pages;
-// the page you were on comes back when the manual is opened again; the step line and title never cover the page.
+
+
+
+
 'use strict';
 module.exports = async function readerZoomPass({ browser, base, check }) {
   const errors = [], o = {};
@@ -21,29 +21,29 @@ module.exports = async function readerZoomPass({ browser, base, check }) {
     for (let i = 0; i < 8; i++) { if (await p.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await p.keyboard.press('ArrowRight'); await p.waitForTimeout(350); }
     await p.keyboard.press('i'); await p.waitForTimeout(1200); await p.evaluate(() => { const b = document.getElementById('dManual'); if (b && !b.hidden) b.click(); });
     await p.waitForFunction(() => document.getElementById('reader').classList.contains('on'), null, { timeout: 20000, polling: 200 }); await p.waitForTimeout(900);
-    // (beta.12) it opens at the page's full width, its top first; 0 shows the whole page, where the checks below start
+
     await p.waitForFunction(() => /scale\(/.test(document.getElementById('rdBook').style.transform || ''), null, { timeout: 8000, polling: 150 }).catch(() => {});
     o.auto = await st(); await p.keyboard.press('0'); await p.waitForTimeout(500);
     o.open = await st();
-    await press(15); await press(15); o.p2 = await st();                       // (d-pad right twice: page 2, one at a time)
+    await press(15); await press(15); o.p2 = await st();
     await p.evaluate(() => { __pad.buttons[7] = { pressed: true, touched: true, value: 1 }; __pad.timestamp++; }); await p.waitForTimeout(160); await p.evaluate(() => { __pad.buttons[7] = { pressed: false, touched: false, value: 0 }; __pad.timestamp++; }); await p.waitForTimeout(500);
     o.z1 = await st();
-    await stick(3, 1, 500); o.moved = await st();                               // (right stick down: further down the page)
+    await stick(3, 1, 500); o.moved = await st();
     await p.keyboard.press('0'); await p.waitForTimeout(400); o.k0 = await st();
     await p.keyboard.press('='); await p.waitForTimeout(400); o.kz = await st(); await p.keyboard.press('-'); await p.waitForTimeout(400); o.kback = await st();
     await p.touchscreen.tap(426, 200); await p.waitForTimeout(90); await p.touchscreen.tap(426, 200); await p.waitForTimeout(500); o.dt = await st();
     await p.touchscreen.tap(426, 200); await p.waitForTimeout(90); await p.touchscreen.tap(426, 200); await p.waitForTimeout(500); o.dt2 = await st();
-    await press(2); o.two = await st();                                         // (X: two pages)
-    await press(2); await p.keyboard.press('Escape'); await p.waitForTimeout(700);  // (one page again, then the manual back)
+    await press(2); o.two = await st();
+    await press(2); await p.keyboard.press('Escape'); await p.waitForTimeout(700);
     await p.keyboard.press('m'); await p.waitForFunction(() => document.getElementById('reader').classList.contains('on'), null, { timeout: 15000, polling: 200 }); await p.waitForTimeout(700); o.again = await st();
   } catch (e) { o.err = e.message; }
   await ctx.close();
-  // the Steam Deck (Linux, a touch screen, 1280x800): two fingers spread apart zoom the manual in, closer zoom it out
+
   const dctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true }); const dp = await dctx.newPage(); dp.on('pageerror', e => errors.push('deck: ' + e.message));
   try {
     await dp.goto(base + '?platform=linux&shelf=1'); await dp.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && Shelf.getMode() === 'browse', null, { timeout: 90000, polling: 250 }); await dp.waitForTimeout(1500);
     for (let i = 0; i < 8; i++) { if (await dp.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await dp.keyboard.press('ArrowRight'); await dp.waitForTimeout(350); }
-    // (each step waited for, not a fixed time: on a slow machine Inspect and the booklet take a while)
+
     const rdOn = () => dp.evaluate(() => document.getElementById('reader').classList.contains('on'));
     await dp.keyboard.press('v'); await dp.waitForFunction(() => Shelf.getMode() === 'inspect', null, { timeout: 20000, polling: 200 }).catch(() => {}); await dp.waitForTimeout(800);
     for (let i = 0; i < 4 && !(await rdOn()); i++) { if (i) { await dp.keyboard.press('Enter'); await dp.waitForTimeout(800); } await dp.keyboard.press('m');
@@ -52,7 +52,7 @@ module.exports = async function readerZoomPass({ browser, base, check }) {
       const ev = (type, id, x, y) => t.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: y }));
       ev('pointerdown', 11, 640 - from, 380); ev('pointerdown', 12, 640 + from, 380); await w(40);
       for (let k = 1; k <= 8; k++) { const d = from + (to - from) * k / 8; ev('pointermove', 11, 640 - d, 380); ev('pointermove', 12, 640 + d, 380); await w(30); }
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // (the pinch is applied once a frame: two frames with the fingers still down, as real fingers give it)
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       ev('pointerup', 11, 640 - to, 380); ev('pointerup', 12, 640 + to, 380); await w(350);
       return { open: document.getElementById('reader').classList.contains('on'), tf: document.getElementById('rdBook').style.transform || '', page: document.getElementById('rdCount').textContent }; }, { from, to });
     o.dOpen = await dp.evaluate(() => document.getElementById('reader').classList.contains('on'));

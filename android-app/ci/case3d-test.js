@@ -1,13 +1,13 @@
-// Device test pass "case 3D" (beta.14): Inspect's WebGL case and the museum peek are built by one shared builder
-// (Inspect3D.kit.buildCase) with three case types: a moulded keep case, a CD jewel case and a printed card box.
-//   1. The case type per console: keep (GameCube, PS2, Switch, 3DS, Genesis), jewel (PS1), card box (N64, SNES).
-//   2. The manual sits like a real one: about 0.89 x 0.95 of a DVD case's panel, a few mm thick (a thin box, not a plane),
-//      two tabs grip its edges; Switch / PS4 / PS5 cases have no manual at all.
-//   3. Media at real size: a 120 mm disc is 0.89 of a DVD case's width (0.845 of a PS1 jewel case), a GameCube disc 0.59,
-//      a Switch card 21 x 31 mm, a 3DS card 33 x 35 mm, an N64 cartridge landscape 116 x 75 mm.
-//   4. Same or fewer draw calls than before (the hub rosette is one mesh of fingers, not ten).
-//   5. The museum peek uses the same builder (its test hook reports the same case type).
-// Screenshots: case3d-<console>-closed.png / -open.png (Inspect opened straight from the test, art drawn on a canvas).
+
+
+
+
+
+
+
+
+
+
 'use strict';
 const path = require('path');
 module.exports = async function case3dPass({ browser, base, check, OUT }) {
@@ -19,8 +19,8 @@ module.exports = async function case3dPass({ browser, base, check, OUT }) {
     await page.goto(base + '?shelf=1');
     await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && Shelf.getMode() === 'browse' && window.Inspect3D && window.BS3D, null, { timeout: 90000, polling: 250 });
     await page.waitForTimeout(1200);
-    // a case for a console, the way app.js openInspect() hands it over (the main consoles' STYLE / MEDIA copied here;
-    // the extra shelves read from systems-extra.js, so a ratio change there is picked up)
+
+
     await page.evaluate(() => {
       const MAIN = {
         gc: { rc: .03, ratio: .712, depth: .105, edge: .022, caseColor: '#16161b', caseSide: '#0b0b0e', spineInk: '#e8e8f0', m: { kind: 'disc', size: .59 } },
@@ -54,26 +54,26 @@ module.exports = async function case3dPass({ browser, base, check, OUT }) {
       await page.evaluate(() => { Inspect3D.setState(1); Inspect3D.setPose(-6, -18, .9, 0, 0, false); }); await page.waitForTimeout(300); await settle();
       out[sys].open = await page.evaluate(() => Inspect3D._st());
       await page.screenshot({ path: path.join(OUT, `case3d-${sys}-open.png`) });
-      // Y: the manual slides out from under its tabs (Inspect pauses once it has)
+
       await page.evaluate(() => Inspect3D.setPaused(true)); await page.waitForTimeout(900);
-      await page.waitForFunction(() => (Inspect3D._st().manSlide || 0) > .95, null, { timeout: 10000, polling: 250 }).catch(() => {}); /* (GitHub draws in software, as slowly as a frame a second: wait for the slide to finish) */
+      await page.waitForFunction(() => (Inspect3D._st().manSlide || 0) > .95, null, { timeout: 10000, polling: 250 }).catch(() => {});
       out[sys].slid = await page.evaluate(() => Inspect3D._st()); await page.evaluate(() => Inspect3D.setPaused(false)); await page.waitForTimeout(300);
       await page.evaluate(() => { Inspect3D.setState(0); Inspect3D.close(); }); await page.waitForTimeout(300);
     }
-    // the museum: pick the GameCube case up (X opens it in your hands): the shared builder's keep case, its booklet and disc
+
     out.mus = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
       document.getElementById('inspect').classList.remove('gl', 'on'); document.getElementById('app').classList.remove('inspecting');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true })); for (let i = 0; i < 80 && Shelf.getMode() !== 'museum'; i++) await w(250); await w(3000);
       for (let i = 0; i < 6 && Museum._dv && Museum._dv(); i++) { Museum.skipDelivery(); await w(800); }
       Museum.setRow(0); await w(800); const c = Museum.current() || {}; o.game = !!c.game; o.title = c.game && c.game.title;
-      // (the room fills its shelves first, and may open on the wide view: skip the fill, step into the row)
+
       for (let i = 0; i < 8 && !o.x; i++) { if (Museum.isFilling && Museum.isFilling()) { Museum.skipFill(); await w(1200); continue; } if (Museum.isWide && Museum.isWide()) { Museum.activate(); await w(1500); continue; } o.x = Museum.handX(); if (!o.x) await w(1000); }
-      if (o.x && o.x.wrapped) { Museum.unwrapHeld(); await w(2600); o.x2 = Museum.handX(); } // a sealed game: unwrap it first
+      if (o.x && o.x.wrapped) { Museum.unwrapHeld(); await w(2600); o.x2 = Museum.handX(); }
       o.state = { filling: Museum.isFilling && Museum.isFilling(), wide: Museum.isWide && Museum.isWide(), holding: Museum.isHolding() }; for (let i = 0; i < 40 && !(Museum._peek() && Museum._peek().k > .95); i++) await w(250);
       o.peek = Museum._peek(); return o; }).catch(e => ({ err: e.message }));
     await page.waitForTimeout(800); await page.screenshot({ path: path.join(OUT, 'case3d-museum-gc-open.png') });
     await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 4 && Museum.isHolding(); i++) { Museum.back(); await w(900); } }).catch(() => {});
-    // the shared builder: the case type per console as the museum asks for it
+
     out.kit =await page.evaluate(() => !!(Inspect3D.kit && Inspect3D.kit.buildCase && Inspect3D.kit.caseSpec));
     out.specs = await page.evaluate(() => Inspect3D.kit.caseSpec ? ['gc', 'psx', 'n64', 'sw', 'ps5', 'snes', 'nes', 'dreamcast', 'megadrive', 'gba'].map(s => { const c = Inspect3D.kit.caseSpec(s); return { s, pack: c.pack, man: !!c.man }; }) : null).catch(() => null);
   } catch (e) { out.err = e.message; }
@@ -91,7 +91,7 @@ module.exports = async function case3dPass({ browser, base, check, OUT }) {
     near(cs('ps2').discW, .889, .01) && near(cs('psx').discW, .845, .01) && near(cs('gc').discW, .593, .01) && near(cs('sw').mediaMm && cs('sw').mediaMm[0], 21, 1) && near(cs('sw').mediaMm && cs('sw').mediaMm[1], 31, 1)
       && near(cs('n3ds').mediaMm && cs('n3ds').mediaMm[0], 33, 1) && near(cs('n64').mediaMm && cs('n64').mediaMm[0], 116, 2) && near(cs('n64').mediaMm && cs('n64').mediaMm[1], 75, 2),
     JSON.stringify({ ps2: cs('ps2').discW, psx: cs('psx').discW, gc: cs('gc').discW, sw: cs('sw').mediaMm, n3ds: cs('n3ds').mediaMm, n64: cs('n64').mediaMm }));
-  // (before: every case was 25 meshes, 26 draws: the hub rosette alone was 13 meshes)
+
   check('Case 3D: fewer draw calls than before (a keep case at most 18 meshes / 20 draws, was 25 / 26; a card box and a jewel case no more)',
     ['gc', 'ps2', 'sw', 'n3ds', 'megadrive', 'n64', 'snes', 'psx', 'ps4'].every(s => cs(s).meshes > 0 && cs(s).meshes <= 18 && cs(s).draws <= 20),
     JSON.stringify(Object.fromEntries(['gc', 'ps2', 'sw', 'n3ds', 'megadrive', 'n64', 'snes', 'psx', 'ps4'].map(s => [s, [cs(s).meshes, cs(s).draws]]))));

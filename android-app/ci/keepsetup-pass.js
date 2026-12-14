@@ -1,13 +1,3 @@
-// Device test pass "keepsetup" (beta.14), run by web-device-test.js: the demo page as Windows on a 1920x1080 TV, with
-// renderer/mock.js standing in for main/updateflow.js (no network, nothing installed).
-//   - The update card: a Blackstone that can update itself offers Update now (then What's new); A downloads it, and once it's
-//     in a card offers Restart to update. One that can't (?updnow absent) keeps See what's new / Later.
-//   - Settings → System → Beta updates: Update now, Downloading N% · cancel (pressing cancels), Restart to update.
-//   - Undo the update's settings changes: only with a safety copy from an older version; pressed twice.
-//   - Back up settings with Include keys and passwords ticked asks for the keys.
-//   - First run with another Blackstone's setup on this PC: the "Use your setup" card, its folder, Copy it over / Start fresh
-//     and the extras tick with its size; a controller (d-pad + A) ticks extras and copies; a mouse picks Start fresh.
-//   Screenshots: keepsetup-*.png.
 'use strict';
 const path = require('path');
 
@@ -24,13 +14,13 @@ module.exports = async function keepSetupPass({ browser, check, base, OUT }) {
   const card = page => page.evaluate(() => { const c = document.querySelector('.note-card'); if (!c) return null;
     return { title: (c.querySelector('.nc-title') || {}).textContent || '', sub: (c.querySelector('.nc-sub') || {}).textContent || '', btns: [...c.querySelectorAll('.nc-btns .btn')].map(b => (b.querySelector('.nc-bl') || b).textContent) }; });
   const waitCard = async (page, re, n = 60) => { for (let i = 0; i < n; i++) { const c = await card(page); if (c && (!re || re.test(c.title))) return c; await page.waitForTimeout(300); } return null; };
-  // a Settings row's text ("label | button …") by its label
+
   const row = (page, label) => page.evaluate(l => { const r = [...document.querySelectorAll('#bss .bss-row')].find(e => e.innerText.split('\n')[0].trim() === l); return r ? r.innerText.replace(/\n+/g, ' | ') : null; }, label);
   const clickRow = (page, label) => page.evaluate(l => { const r = [...document.querySelectorAll('#bss .bss-row')].find(e => e.innerText.split('\n')[0].trim() === l); if (r) r.click(); return !!r; }, label);
   const sysPage = async page => { await page.evaluate(() => Setup.open({ page: 'sys' })); await page.waitForTimeout(1500); };
 
   try {
-    // ---------- the update card ----------
+
     { const { ctx, page, pause } = await open('?platform=windows&shelf=1&update=1&updnow=1'); await shelfReady(page);
       const c = await waitCard(page, /is out/);
       await page.screenshot({ path: path.join(OUT, 'keepsetup-card.png') });
@@ -51,7 +41,6 @@ module.exports = async function keepSetupPass({ browser, check, base, OUT }) {
       check('Update card: a Blackstone that can\'t update itself (a development copy) keeps See what\'s new / Later', !!c && c.btns.join() === 'See what\'s new,Later', JSON.stringify(c));
       await ctx.close(); }
 
-    // ---------- Settings → System ----------
     { const { ctx, page, pause } = await open('?platform=windows&shelf=1&updnow=1&updslow=1&ver=1.82.0-beta.14&keepundo=1'); await shelfReady(page); await sysPage(page);
       let r0 = null; for (let i = 0; i < 20 && !(r0 && /Update now/.test(r0)); i++) { await pause(300); r0 = await row(page, 'Beta updates'); }
       await clickRow(page, 'Beta updates'); let r1 = null; for (let i = 0; i < 20 && !(r1 && /40%/.test(r1)); i++) { await pause(300); r1 = await row(page, 'Beta updates'); }
@@ -81,14 +70,13 @@ module.exports = async function keepSetupPass({ browser, check, base, OUT }) {
       check('Settings → Beta updates on a Blackstone that can\'t update itself: Get <version> (its download page), as before', /Get 1\.82\.0-beta\.2/.test(r0 || ''), r0);
       await ctx.close(); }
 
-    // ---------- first run: Use your setup ----------
     { const { ctx, page, pause } = await open('?platform=windows&bring=1'); await page.waitForSelector('#setup.on', { timeout: 90000 });
       let t = ''; for (let i = 0; i < 30 && !/Use your setup from Blackstone/.test(t); i++) { await pause(300); t = await page.evaluate(() => document.getElementById('suBody').innerText); }
       for (let i = 0; i < 20 && !/\(700 MB\)/.test(t); i++) { await pause(200); t = await page.evaluate(() => document.getElementById('suBody').innerText); }
-      await pause(4000); await page.screenshot({ path: path.join(OUT, 'keepsetup-bring.png') }); /* (after the start-up intro) */
+      await pause(4000); await page.screenshot({ path: path.join(OUT, 'keepsetup-bring.png') });
       check('First run: another Blackstone\'s setup on this PC shows "Use your setup from Blackstone <version>", its folder, Copy it over / Start fresh and the extras tick with its size',
         /Use your setup from Blackstone 1\.82\.0-beta\.13/.test(t) && /D:\\Games\\Blackstone\\data/.test(t) && /Copy it over/.test(t) && /Start fresh/.test(t) && /Also copy downloaded extras \(700 MB\)/.test(t), t.split('\n').slice(0, 12).join(' | '));
-      // a controller: d-pad down to the extras tick, A ticks it, d-pad up to Copy it over, A copies (and "restarts" into the shelf)
+
       const nav = await page.evaluate(async () => {
         const w = ms => new Promise(r => setTimeout(r, ms)), btn = () => ({ pressed: false, touched: false, value: 0 });
         const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn) };
@@ -119,7 +107,7 @@ module.exports = async function keepSetupPass({ browser, check, base, OUT }) {
       const t = await page.evaluate(() => document.getElementById('suBody').innerText);
       check('First run with no other Blackstone on this PC: the usual welcome, no card', !/Use your setup/.test(t) && /Find my emulators and games/.test(t), t.slice(0, 120));
       await ctx.close(); }
-    // ---------- (beta.14) nothing found: "I've used Blackstone before" chooses the old folder ----------
+
     { const { ctx, page, pause } = await open('?platform=windows&bringpick=bad'); await page.waitForSelector('#setup.on', { timeout: 90000 });
       let ok = false; for (let i = 0; i < 30 && !ok; i++) { await pause(300); ok = await page.evaluate(() => !!document.querySelector('#suBody [data-choice="old"]')); }
       await page.click('#suBody [data-choice="old"]'); await pause(900);
@@ -129,7 +117,7 @@ module.exports = async function keepSetupPass({ browser, check, base, OUT }) {
       await ctx.close(); }
     { const { ctx, page, pause } = await open('?platform=windows&bringpick=1'); await page.waitForSelector('#setup.on', { timeout: 90000 });
       let ok = false; for (let i = 0; i < 30 && !ok; i++) { await pause(300); ok = await page.evaluate(() => !!document.querySelector('#suBody [data-choice="old"]')); }
-      // a controller: d-pad down to the row, A chooses
+
       const nav = await page.evaluate(async () => {
         const w = ms => new Promise(r => setTimeout(r, ms)), btn = () => ({ pressed: false, touched: false, value: 0 });
         const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn) };

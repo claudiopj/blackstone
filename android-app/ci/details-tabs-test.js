@@ -1,10 +1,3 @@
-// Device test (beta.14, Windows): Details rebuilt to the approved mockup. A solid panel beside the case; the header
-// ("<console> › Details", a title at about half its old size, one line of facts, the chips: Status, rating, achievements,
-// age rating); only Play, ♡ and ··· in the button row (More opens a row of pills with every other action); tabs in
-// Settings' pills (LB / RB, Q / E, a click, a tap): Overview (trailer box, description in three lines with More / Less,
-// an achievements card; the facts as label / value rows), Achievements (the list with All / Unlocked / Locked, the
-// summary), Media (screenshots, the box art, Change in Art Studio), Your copy (file, size, version, emulator, Set up for
-// me, manual, box art, rename, My shelves, hide, the launch command). A small window keeps the tab you're on in view.
 'use strict';
 const path = require('path');
 module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
@@ -16,7 +9,7 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
     await pg.goto(base + q);
     await pg.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && Shelf._lib, null, { timeout: 90000, polling: 250 }); await pg.waitForTimeout(1500);
     await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
-      for (let i = 0; i < 12 && Shelf.getMode() !== 'note'; i++) await w(250); if (Shelf.getMode() === 'note') { key('Escape'); await w(800); } }); // (the "Updated" card, if it came)
+      for (let i = 0; i < 12 && Shelf.getMode() !== 'note'; i++) await w(250); if (Shelf.getMode() === 'note') { key('Escape'); await w(800); } });
     for (let i = 0; i < 8; i++) { if (await pg.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(450); }
     await pg.evaluate(() => { const g = Shelf._lib.cur(), now = Date.now() / 1000; Shelf._mus.hist({ [g.id]: { count: 3, ms: 12600000, last: (now - 3600) * 1000, s: [[Math.round(now - 3600), 3600]] } }); });
     await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
@@ -26,7 +19,7 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
   try {
     await open(p, '?platform=windows&shelf=1&ra=1&shots=1&desc=1');
     if (OUT) await p.screenshot({ path: path.join(OUT, 'details-tabs-overview.png') });
-    // the header, the panel, the buttons
+
     Object.assign(o, await p.evaluate(() => { const $ = id => document.getElementById(id), d = $('details'), cs = getComputedStyle(d);
       const chips = [...$('dChips').children].filter(c => !c.hidden).map(c => c.textContent.trim());
       return { mode: Shelf.getMode(), kicker: $('dKicker').textContent, title: parseFloat(getComputedStyle($('dTitle')).fontSize), facts: $('dvFacts').textContent, chips, statusFirst: !!$('dChips').firstElementChild && $('dChips').firstElementChild.id === 'dvStatus',
@@ -43,7 +36,6 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       /^rgb\(/.test(o.bg) && o.panelLeft >= o.caseRight - 2 && JSON.stringify(o.bar) === '["dPlay","dFav","dMoreBtn"]' && o.oldTabs === 'none' && o.tabs.join() === 'overview,ach,media,copy',
       JSON.stringify({ bg: o.bg, left: o.panelLeft, caseRight: o.caseRight, bar: o.bar, tabs: o.tabs }));
 
-    // Overview: the facts as rows, the description in three lines with More / Less, the achievements card
     o.ov = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), out = {};
       const rows = [...document.querySelectorAll('#dGrid > div')].map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]);
       out.keys = rows.map(r => r[0]); out.empty = rows.filter(r => !String(r[1]).trim()).length; out.gridRight = $('dGrid').getBoundingClientRect().left > $('dvVid').getBoundingClientRect().right;
@@ -57,12 +49,11 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       o.ov.clamp && o.ov.h0 <= o.ov.lh * 3 + 2 && o.ov.more === 'More' && o.ov.less === 'Less' && o.ov.h1 > o.ov.h0 && o.ov.back === 'More' && /6 of 40/.test(o.ov.card || '') && o.ov.cardTab === 'ach',
       JSON.stringify(o.ov));
 
-    // the tabs: RB / LB (a pretend controller), a click, E / Q; only the tab you're on shows
     o.tabsRun = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {}, key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       const cur = () => (document.querySelector('#dvNav .dv-t.cur') || { dataset: {} }).dataset.s, shown = () => [...document.querySelectorAll('#details .dv-sec')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.dataset.s).join();
       const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] }); window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
-      await w(1800); // (a pad just seen: its buttons wait 1.5 s)
+      await w(1800);
       const press = async b => { if (window.__padHold) { await __padHold(pad, b, 250); await w(450); return; } pad.buttons[b] = { pressed: true, touched: true, value: 1 }; pad.timestamp++; await w(250); pad.buttons[b] = { pressed: false, touched: false, value: 0 }; pad.timestamp++; await w(450); };
       out.start = [cur(), shown()];
       for (let i = 0; i < 3 && cur() === 'overview'; i++) await press(5); out.rb = [cur(), shown()];
@@ -78,12 +69,10 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       JSON.stringify(o.tabsRun));
     if (OUT) await p.screenshot({ path: path.join(OUT, 'details-tabs-media.png') });
 
-    // Media: the screenshots, the box art, Change in Art Studio
     o.media = await p.evaluate(() => ({ shots: document.querySelectorAll('#dShots .d-shot').length, objs: [...document.querySelectorAll('#dvTray .dv-obj')].map(x => x.dataset.o), change: !document.getElementById('dvArtBtn').hidden && document.getElementById('dvArtBtn').getBoundingClientRect().width > 0 }));
     check('Details tabs: Media has the screenshots, then the box art (front, back, spine, disc, manual) with Change in Art Studio',
       o.media.shots === 8 && o.media.objs.join() === 'front,back,spine,disc,manual' && o.media.change, JSON.stringify(o.media));
 
-    // Achievements: the list and its filters, the summary
     o.ach = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), out = {};
       document.querySelector('#dvNav .dv-t[data-s="ach"]').click(); await w(500);
       const n = () => document.querySelectorAll('#dvAchList .dv-arow').length, got = () => [...document.querySelectorAll('#dvAchList .dv-arow')].every(r => r.classList.contains('got'));
@@ -96,13 +85,12 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       JSON.stringify(o.ach));
     if (OUT) await p.screenshot({ path: path.join(OUT, 'details-tabs-achievements.png') });
 
-    // Your copy: the rows and their buttons, the actions, the launch command (folded)
     o.copy = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), out = {};
       document.querySelector('#dvNav .dv-t[data-s="copy"]').click(); await w(900);
       const vis = e => !!e && !e.hidden && e.getBoundingClientRect().width > 0;
       out.rows = [...document.querySelectorAll('#dvCopyRows .dv-kv')].filter(vis).map(r => [r.dataset.k, r.querySelector('.t').textContent]);
       out.btns = ['dvC-emu', 'dvC-man', 'dvC-art', 'dvC-setup'].filter(id => vis($(id)));
-      out.acts = ['dvRen', 'dvAdd', 'dvCol', 'dvHide'].filter(id => vis($(id))); /* (beta.14: Add to another shelf… in place of My shelves on Windows / Linux) */
+      out.acts = ['dvRen', 'dvAdd', 'dvCol', 'dvHide'].filter(id => vis($(id)));
       const adv = document.querySelector('#details .d-adv'); out.adv = vis(adv) && !adv.open && !!$('dCmd').textContent;
       return out; });
     const row = k => (o.copy.rows.find(r => r[0] === k) || [])[1] || '';
@@ -111,7 +99,6 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       ['dvC-emu', 'dvC-man', 'dvC-art', 'dvC-setup'].every(id => o.copy.btns.includes(id)) && o.copy.acts.length === 3 && o.copy.adv, JSON.stringify(o.copy));
     if (OUT) await p.screenshot({ path: path.join(OUT, 'details-tabs-copy.png') });
 
-    // ··· (More): a row of pills in the mockup's order; the arrows walk it; Esc closes it first
     o.more = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), out = {}, key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       document.querySelector('#dvNav .dv-t[data-s="overview"]').click(); await w(300);
       $('dMoreBtn').click(); await w(500); const L = [...document.querySelectorAll('#dMenu button')].filter(b => !b.hidden && b.offsetParent);
@@ -123,7 +110,6 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
       o.more.labels.slice(1, 7).join('|') === 'Inspect the case|Choose emulator|Box art|Rename|Add to…|Hide' && o.more.walk[0] === 'dManual' && o.more.walk[1] === 'dInspect' && o.more.shut,
       JSON.stringify(o.more));
 
-    // ♡: on, then off again (the shelf's own favourites); Status: the chip steps on
     o.fav = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id), g = Shelf._lib.cur();
       const favs = async () => (((await window.blackstone.getConfig()).config.ui || {}).favorites || []).includes(g.id);
       const f0 = await favs(); $('dFav').click(); await w(700); const on = [await favs(), $('dFav').getAttribute('aria-pressed'), $('dFav').classList.contains('set')]; $('dFav').click(); await w(700);
@@ -136,7 +122,6 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
   } catch (e) { o.err = e.message; errors.push('test: ' + e.message); }
   await ctx.close();
 
-  // touch (a tap on a tab) and a small window (853 x 480 at 2.25: the tab you're on stays in view, nothing spills sideways)
   const tctx = await browser.newContext({ viewport: { width: 853, height: 480 }, deviceScaleFactor: 2.25, hasTouch: true });
   const tp = await tctx.newPage(); tp.on('pageerror', e => errors.push(e.message));
   try {
@@ -155,7 +140,7 @@ module.exports = async function detailsTabsPass({ browser, base, check, OUT }) {
   check('Details tabs pass: no script errors', !errors.length, errors.slice(0, 4).join(' | '));
   return o;
 };
-// run on its own: node ci/details-tabs-test.js <www folder> [out folder]
+
 if (require.main === module) {
   (async () => {
     const { chromium } = require('playwright'), http = require('http'), fs = require('fs');

@@ -1,12 +1,12 @@
-// App icons for the shelf: the icon Windows shows for an .exe (Stremio, Nuvio, Dolphin, Eden…),
-// pulled out at the largest size the program ships and saved as data\icons\<name>.png.
+
+
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 
 let dir = null, log = () => {};
-const pending = new Map(), failed = new Set(); // failed: not retried for the rest of the session (each try is a slow PowerShell)
+const pending = new Map(), failed = new Set();
 function init(dataDir, logger) { dir = path.join(dataDir, 'icons'); if (logger) log = logger; }
 function folder() { return dir; }
 
@@ -50,9 +50,9 @@ if ($c.Width -lt 40) { $c = $b }
 $c.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
 Write-Output ("OK " + $c.Width + "x" + $c.Height)
 `;
-const ENCODED = Buffer.from(SCRIPT, 'utf16le').toString('base64'); // the same for every exe now
+const ENCODED = Buffer.from(SCRIPT, 'utf16le').toString('base64');
 
-// Resolves to the PNG path (or null). Cached per exe path + size + mtime.
+
 function iconFor(exe) {
   if (!exe || !dir || process.platform !== 'win32') return Promise.resolve(null);
   let st; try { st = fs.statSync(exe); } catch { return Promise.resolve(null); }
@@ -62,7 +62,7 @@ function iconFor(exe) {
   if (pending.has(out)) return pending.get(out);
   if (failed.has(out)) return Promise.resolve(null);
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${out}.${process.pid}.tmp`; // (beta.10) PowerShell saves here, renamed in only once it exited cleanly: a cut-off PNG was the icon from then on
+  const tmp = `${out}.${process.pid}.tmp`;
   const p = new Promise(resolve => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', ENCODED], { windowsHide: true, timeout: 30000, env: { ...process.env, BS_ICON_SRC: exe, BS_ICON_DST: tmp } }, (err, stdout, stderr) => {
       let ok = !err && fs.existsSync(tmp); if (ok) { try { fs.renameSync(tmp, out); } catch (e) { ok = false; err = e; } }

@@ -1,6 +1,3 @@
-// (beta.14) Xbox 360 achievements from Xenia (main/xeniaach.js), on a pretend portable Xenia with a made-up achievements
-// file: the list, gamerscore, unlock date, the game's name and icon; no profile / no file → nothing; the pop-up switch
-// changes only its own line and keeps a copy. node ci/xeniaach-test.js
 const fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
 const X = require('../../main/xeniaach');
@@ -10,7 +7,7 @@ put(exe, 'x'); put(path.join(dir, 'portable.txt'), '');
 const XUID = 'E0300000AABBCCDD', TID = '4D5307E6';
 const cfgText = '[Profiles]\r\nlogged_profile_slot_0_xuid = "' + XUID + '"   \t# XUID\r\n\r\n[UI]\r\nshow_achievement_notification = false             \t# Show achievement notification on screen.\r\n';
 const cfgFile = put(path.join(dir, 'xenia-canary.config.toml'), cfgText);
-// a small XDBF file: two achievements (one earned), the game's name, its icon
+
 const u16 = s => { const b = Buffer.alloc(s.length * 2 + 2); for (let i = 0; i < s.length; i++) b.writeUInt16BE(s.charCodeAt(i), i * 2); return b; };
 const ach = (id, gs, earned, name, d1, d2) => { const h = Buffer.alloc(28); h.writeUInt32BE(28, 0); h.writeUInt32BE(id, 4); h.writeUInt32BE(id + 10, 8); h.writeInt32BE(gs, 12); h.writeUInt32BE(earned ? 0x20009 : 9, 16);
   if (earned) h.writeBigUInt64BE(BigInt(Date.UTC(2026, 10, 10) + 11644473600000) * 10000n, 20); return Buffer.concat([h, u16(name), u16(d1), u16(d2)]); };

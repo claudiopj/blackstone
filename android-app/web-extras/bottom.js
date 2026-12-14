@@ -1,40 +1,21 @@
-// Blackstone bottom screen (AYN Thor's second display; Android build only). Shows the game the shelf on the top screen has
-// settled on: its case in 3D (closed at first: turn it any way with a finger, flick it, then open it and take the disc
-// out), a few facts, trophies and a few big touch buttons that act on the shelf. In the museum it becomes the museum's
-// companion: the row on the wall as a shelf of cases, the chosen one, and shrink-wrap you can tear off by touch.
-//   in:  window.bsBottom.recv(json) — from android-bottom.js through BottomScreen.java ({ type: 'game', game } /
-//        { type: 'museum', row, games, game, hud })
-//   out: window.BlackstoneBottom.post(json) — BottomScreen.java's bridge ({ type: 'ready' } / { type: 'cmd', cmd, arg })
-// Opened on its own in a browser it shows a demo game, so it can be looked at and tested without a phone.
-// On the Case tab, Inspect (or a tap on the case) brings the case into a focus view: it alone, big, in the middle, with
-// only a Close button left; drag turns it, a flick spins it, two fingers zoom, a double-tap resets, and only in there can
-// it be opened (the Open case chip, or a tap on its opening edge). Box art (in the tab bar) opens the Art Studio and a
-// quick button this screen's settings, both on the big screen. While the Art Studio is up this page shows the case only. In the museum: buttons step rows and cases, pick a case up and put it back, a drag turns
-// the case in your hands, and a Room drawer changes the room's lighting, walls, floor, shelves and pieces live.
-// Cheap when nothing moves: no animation frame loop runs unless a finger is dragging (or a flick is slowing down); the idle sway is a CSS animation
-// that stops by itself after one slow swing.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const stage = $('stage'), scene = $('scene'), caseView = document.querySelector('.v-case');
-  const sent = window.__bsSent = []; // what this page asked the shelf to do (tests read it)
+  const sent = window.__bsSent = [];
   const store = { get: k => { try { return localStorage.getItem('bsBottom:' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bsBottom:' + k, v); } catch {} } };
 
-  // ---------- talking to the shelf ----------
   function send(obj) {
     sent.push(obj);
     const s = JSON.stringify(obj);
     try {
-      if (window.BlackstoneBottom && BlackstoneBottom.post) BlackstoneBottom.post(s); // the device
-      else if (window.parent !== window) parent.postMessage({ bsBottom: s }, '*'); // a preview inside the main page (browser tests)
+      if (window.BlackstoneBottom && BlackstoneBottom.post) BlackstoneBottom.post(s);
+      else if (window.parent !== window) parent.postMessage({ bsBottom: s }, '*');
     } catch (e) { console.warn('bottom: send failed', e); }
   }
   const cmd = (c, arg) => send(arg === undefined ? { type: 'cmd', cmd: c } : { type: 'cmd', cmd: c, arg });
 
-  // ---------- fitting the 620 x 540 stage to the screen ----------
-  // (zoomed to fit, then grown to the screen's own shape in the direction it has room, so no band of the panel is ever
-  // left black; CX() is the stage's middle, where the chosen museum case and an opened case sit)
   function fit() { const z = Math.min(innerWidth / 620, innerHeight / 540) || 1; stage.style.zoom = z; fit.z = z;
     fit.w = Math.max(620, Math.floor(innerWidth / z)); fit.h = Math.max(540, Math.floor(innerHeight / z));
     stage.style.width = fit.w + 'px'; stage.style.height = fit.h + 'px'; }
@@ -42,17 +23,15 @@
   fit.z = 1; fit.w = 620; fit.h = 540; fit();
   addEventListener('resize', () => { fit(); if (MU && MU.sel >= 0) setSel(MU.sel); placePos(false); });
 
-  // ---------- state ----------
   let game = null, tab = 'case', idleT = 0, hintT = 0;
-  const stale = { more: true, trophies: true }; // (tabs out of sight that a newer game hasn't been painted into yet)
-  let V = null; // the case on screen: { wrap, sway, spin, box, media, flat }
-  let focus = false, zoom = 1; // Inspect's focus view, and how far two fingers have zoomed it
-  const ZOOM = { min: 0.7, max: 2.1 }, FOCUS_Y = 226; // zoom limits; the middle of the whole screen (in the views' own coordinates)
-  const P = { ry: 30, rx: -7 }; // the turn the finger gave it; at rest it shows a little of the spine
-  const REST = { ry: 30, rx: -7 }, FLAT = { ry: -12, rx: -3 }; // a flat card (an app) only leans a little
+  const stale = { more: true, trophies: true };
+  let V = null;
+  let focus = false, zoom = 1;
+  const ZOOM = { min: 0.7, max: 2.1 }, FOCUS_Y = 226;
+  const P = { ry: 30, rx: -7 };
+  const REST = { ry: 30, rx: -7 }, FLAT = { ry: -12, rx: -3 };
 
-  // ---------- tabs ----------
-  const TABS = ['apps', 'case', 'trophies', 'sys', 'more']; // (beta.12: Apps first, then the Game tab, whose Box art sits under Play; Consoles and Apps are new)
+  const TABS = ['apps', 'case', 'trophies', 'sys', 'more'];
   function setTab(t, quiet) {
     if (!TABS.includes(t)) t = 'case';
     if (t === 'apps') askApps();
@@ -61,39 +40,37 @@
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     $('tabs').style.setProperty('--i', TABS.indexOf(t));
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.dataset.v === t));
-    if (focus) exitFocus(true); else if (isOpen()) closeCase(true); // the Case tab always starts with the case closed, in its usual place
+    if (focus) exitFocus(true); else if (isOpen()) closeCase(true);
     if (t !== 'more' && scEdit) setEdit(false);
-    if (t === 'more') { stale.more = false; paintMore(); } // (always: a shortcut held on the Apps tab, an icon that came in meanwhile)
-    if (t === 'trophies') { stale.trophies = false; paintTrophies(true); } // the ring fills each time it comes into view
+    if (t === 'more') { stale.more = false; paintMore(); }
+    if (t === 'trophies') { stale.trophies = false; paintTrophies(true); }
     if (!quiet) poke();
   }
   $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b && b.dataset.tab) setTab(b.dataset.tab); });
 
-  // every [data-cmd] button anywhere on the page goes to the shelf
   stage.addEventListener('click', e => {
     const b = e.target.closest('[data-cmd]'); if (!b || b.disabled) return;
     const c = b.dataset.cmd;
-    if (c === 'sleep') { sleep(true); return; } // (this screen's own: nothing for the shelf to do)
-    if (c === 'fav' && game) { game.fav = !game.fav; paintFav(); } // answer the finger at once; the shelf's reply confirms it
+    if (c === 'sleep') { sleep(true); return; }
+    if (c === 'fav' && game) { game.fav = !game.fav; paintFav(); }
     cmd(c);
   });
 
-  // ---------- receiving a game ----------
   function recv(m) {
     try { if (typeof m === 'string') m = JSON.parse(m); } catch { return; }
     if (!m || typeof m !== 'object') return;
     if (asleep && m.type !== 'scOpts') { keepAsleep(m); return; }
-    if (m.type === 'game' && tab === 'apps' && !apps) { appsAt = 0; askApps(); } // (the top screen is listening now)
+    if (m.type === 'game' && tab === 'apps' && !apps) { appsAt = 0; askApps(); }
     if (m.type === 'game') { const back = leaveMuseum(); if (Array.isArray(m.shelves)) { shelvesNow = m.shelves; if (tab === 'sys') paintSys(); } show(m.game || null, back); }
     else if (m.type === 'ctx') showCtx(m.ctx || null);
     else if (m.type === 'apps') recvApps(m);
     else if (m.type === 'appIcons') recvIcons(m.icons);
     else if (m.type === 'museum') showMuseum(m);
     else if (m.type === 'studio') showStudio(m);
-    else if (m.type === 'scOpts') recvOpts(m); // (0.3.5) the Shortcuts editor's Add list
-    else if (m.type === 'unlocks') { fresh = { list: Array.isArray(m.list) ? m.list : [], until: Date.now() + 90000 }; if (!isMuseum()) setTab('trophies', true); paintTrophies(true); } // (beta.12) just unlocked in the game you came back from
+    else if (m.type === 'scOpts') recvOpts(m);
+    else if (m.type === 'unlocks') { fresh = { list: Array.isArray(m.list) ? m.list : [], until: Date.now() + 90000 }; if (!isMuseum()) setTab('trophies', true); paintTrophies(true); }
   }
-  // (beta.12) the achievements unlocked in the last game: shown above the ring on the Trophies tab for a minute and a half
+
   let fresh = null;
   function freshHtml() {
     if (!fresh || Date.now() > fresh.until || !fresh.list.length) return '';
@@ -101,29 +78,25 @@
     return `<div class="just"><div class="just-h">Just unlocked</div>${fresh.list.map(a => `<div class="just-a">${a.badge ? `<img src="${esc(a.badge)}" alt="">` : '<span class="just-nob"></span>'}<div><b>${esc(a.title)}</b>${a.points ? `<small>${a.points} pts</small>` : ''}</div></div>`).join('')}</div>`;
   }
 
-  // (beta.12) games arriving close together (racing through a shelf up top): the cross-fades shrink to almost nothing for
-  // a moment (body.brisk), so this screen never spends a second fading whole-panel layers while the top screen slides
   let lastShowAt = 0, briskT = 0;
   function brisk() { const now = performance.now(), quick = now - lastShowAt < 2200; lastShowAt = now;
     if (!quick) return; document.body.classList.add('brisk'); clearTimeout(briskT); briskT = setTimeout(() => document.body.classList.remove('brisk'), 2400); }
   function show(g, fromMuseum) {
     const same = !!(game && g && game.id === g.id);
     if (!same) brisk();
-    const prevSys = fromMuseum ? null : game && game.system && game.system.id; // back from the museum: the console's colour again
+    const prevSys = fromMuseum ? null : game && game.system && game.system.id;
     game = g;
     paintTheme(g && g.theme);
     paintGlow(g, prevSys);
     $('sysName').textContent = g ? (g.system && g.system.name) || '' : '';
     paintSide(same);
     paintFav();
-    // (beta.12) the other tabs are painted when they're shown (setTab), not with every game that passes
+
     if (tab === 'trophies') paintTrophies(false); else stale.trophies = true;
     if (tab === 'more') paintMore(); else stale.more = true;
     if (!same) buildCase(g);
   }
 
-  // the top screen's theme (0.3.2): the same backdrop the shelf draws behind itself (the shelf sends it with the game),
-  // cross-faded when it changes; the console's glow sits softer on top of it
   let tbgFlip = false, tbgNow = '';
   function paintTheme(t) {
     const bg = t && typeof t.bg === 'string' && t.bg.length < 4000 ? t.bg : '';
@@ -133,7 +106,7 @@
     if (bg) { on.style.background = bg; on.classList.add('on'); } else on.classList.remove('on');
     off.classList.remove('on');
   }
-  // the console's colour behind everything (cross-fades only when the console changes)
+
   let glowFlip = false;
   function paintGlow(g, prevSys) {
     const st = g && g.style || {}, accent = st.glow || '#9d8cff';
@@ -147,7 +120,6 @@
     on.classList.add('on'); off.classList.remove('on');
   }
 
-  // ---------- the side text ----------
   function facts(g) {
     const f = [];
     if (g.year) f.push(String(g.year));
@@ -157,11 +129,10 @@
     if (g.discs > 1) f.push(g.discs + ' discs');
     return f;
   }
-  const short = t => t && String(t).replace(/(\d+) h (\d+) min/, '$1h $2m').replace(/^under a minute$/, '< 1 min'); // fits the small box
+  const short = t => t && String(t).replace(/(\d+) h (\d+) min/, '$1h $2m').replace(/^under a minute$/, '< 1 min');
   function paintSide(same) {
     const box = $('sideTxt'), g = game;
-    // (beta.12) calmer: one quiet line above the title (genre · year), then a line of play time and one of trophies; the
-    // rest of the facts are in Details
+
     const boxed = !!g && (g.kind === 'rom' || g.kind === 'steam');
     const kick = !g ? 'Blackstone' : [g.genre, g.year].filter(Boolean).join(' · ') || (g.system && g.system.name) || '';
     const playLine = !boxed ? '' : g.played ? `${esc(short(g.played))} played${g.last ? ' · ' + esc(String(g.last).toLowerCase() === 'today' || String(g.last).toLowerCase() === 'yesterday' ? String(g.last).toLowerCase() : g.last) : ''}` : 'Not played yet';
@@ -172,10 +143,10 @@
        ${boxed ? `<p class="line">${playLine}</p>${achLine ? `<p class="line ach">${svg('trophy')}<span>${esc(achLine)}</span></p>` : ''}`
         : g.desc ? `<p class="note">${esc(g.desc.length > 120 ? g.desc.slice(0, 118).replace(/\s+\S*$/, '') + '…' : g.desc)}</p>` : ''}`;
     const old = box.querySelector('.txt.in');
-    if (same && old) { old.innerHTML = html; return; } // the same game again (a favourite, new play time): no fade
+    if (same && old) { old.innerHTML = html; return; }
     const el = document.createElement('div'); el.className = 'txt'; el.innerHTML = html; box.appendChild(el);
     if (old) { old.classList.remove('in'); old.classList.add('out'); setTimeout(() => old.remove(), 300); }
-    el.getBoundingClientRect(); // start from its hidden state so it fades in (one small layout, only on a new game)
+    el.getBoundingClientRect();
     el.classList.add('in');
     const play = document.querySelector('.play span'); if (play) play.textContent = !g ? 'Play' : g.kind === 'app' || g.kind === 'emulator' ? 'Open' : g.kind === 'random' ? 'Shuffle' : g.kind === 'setup' ? 'Set up' : 'Play';
   }
@@ -185,7 +156,6 @@
     const t = document.querySelector('.tile[data-cmd="fav"]'); if (t) { t.classList.toggle('on', on); t.querySelector('span').textContent = on ? 'Favourite' : 'Add to favourites'; t.disabled = !canFav; }
   }
 
-  // ---------- Trophies ----------
   const ICON = {
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v3.5M8.5 20h7M10 16.5h4l.5 3.5h-5z"/>',
     tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/>',
@@ -226,21 +196,17 @@
     fg.style.strokeDashoffset = String(440 * (1 - pct));
   }
 
-  // ---------- Shortcuts (0.3.2; was Controls) ----------
-  // Big buttons for what you reach for most. Edit chooses which (up to six, in the order picked); kept on this screen.
   const SC = {
     play: ['Play', 'play', ''], fav: ['Add to favourites', 'heart', ''], details: ['Game details', 'info', 'on the big screen'], inspect: ['Inspect', 'cube', 'on the big screen'],
     manual: ['Manual', 'book', ''], museum: ['Museum', 'museum', 'walk your collection'], art: ['Art Studio', 'art', "this game's box art"], ach: ['Trophies', 'trophy', 'on the big screen'],
     shuffle: ['Shuffle', 'shuffle', 'a random game'], menu: ['Quick menu', 'menu', 'on the big screen'], settings: ['Settings', 'gear', 'on the big screen'], bsettings: ['Screen settings', 'screen', 'this screen'],
-    sleep: ['Screen off', 'moon', 'tap it to wake'] // (beta.12) this screen goes dark: black on the Thor's OLED panel, its pixels are off
+    sleep: ['Screen off', 'moon', 'tap it to wake']
   };
-  const SC_DEF = ['play', 'fav', 'museum', 'manual', 'shuffle', 'menu', 'sleep'], SC_MAX = 12; // (beta.12: twelve, in pages of six; was six)
-  // (0.3.5) your own shortcuts too: an app on the device (Spotify, a browser…), a console's shelf, a favourite game. Kept
-  // as "app:<package>", "shelf:<console>", "game:<id>" in the same list, with their names beside it (scx)
-  // (beta.12) Screen off is new: added once to a list already chosen, where there's room (Edit can take it away again)
+  const SC_DEF = ['play', 'fav', 'museum', 'manual', 'shuffle', 'menu', 'sleep'], SC_MAX = 12;
+
   try { if (!store.get('sc-sleep')) { store.set('sc-sleep', '1'); const L0 = JSON.parse(store.get('shortcuts') || 'null'); if (Array.isArray(L0) && !L0.includes('sleep') && L0.length < SC_MAX) { L0.push('sleep'); store.set('shortcuts', JSON.stringify(L0)); } } } catch {}
   const SCX_KIND = { app: ['An app', 'app', 'Spotify, a browser, any app'], shelf: ['A console', 'shelf', 'straight to its shelf'], game: ['A game', 'pad', 'favourites first'] };
-  let scEdit = false, scPick = null; // scPick: the Add list open in the editor { kind, items (null while asked for) }
+  let scEdit = false, scPick = null;
   const scx = () => { try { const o = JSON.parse(store.get('scx') || 'null'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
   const isX = k => /^(app|shelf|game):./.test(String(k));
   const scList = () => { const X = scx(); try { const L = JSON.parse(store.get('shortcuts') || 'null'); if (Array.isArray(L)) { const ok = L.filter((k, i) => (SC[k] || (isX(k) && X[k])) && L.indexOf(k) === i).slice(0, SC_MAX); if (ok.length) return ok; } } catch {} return SC_DEF.slice(); };
@@ -263,7 +229,7 @@
   $('more').addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b) { cmd('scRun', b.dataset.sc); return; } if (e.target.closest('[data-add-sc]')) setEdit(true); });
   function paintEdit() {
     const L = scList(), X = scx(), opt = (k, ic, label, i) => `<button class="sc-opt${i >= 0 ? ' on' : ''}" type="button" data-k="${esc(k)}">${svg(ic)}<span>${esc(label)}</span>${i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`;
-    if (scPick) { // the Add list: every app (console, game) to choose from, one tap adds it
+    if (scPick) {
       const K = SCX_KIND[scPick.kind], items = scPick.items;
       $('scEdit').innerHTML = `<div class="sc-head"><button class="sc-back" type="button" data-back>${svg('back')}</button><b>${esc(K[0])}</b><small>${items ? `${items.length} to choose from · tap one to add it` : 'Looking…'}</small></div>
         <div class="sc-list">${items ? (items.length ? items.map(x => `<button class="sc-item${L.includes(x.key) ? ' on' : ''}" type="button" data-add="${esc(x.key)}">${svg(K[1])}<span>${esc(x.label)}</span><small>${esc(x.sub || '')}</small></button>`).join('') : '<p class="sc-none">Nothing to add here yet.</p>') : ''}</div>`;
@@ -280,7 +246,7 @@
     if (scEdit) paintEdit(); else paintMore();
   }
   function scToggle(k, info) { let L = scList();
-    if (L.includes(k)) { if (L.length > 1) L = L.filter(x => x !== k); } else { if (L.length >= SC_MAX) L.shift(); L.push(k); } // full: the first one picked makes room
+    if (L.includes(k)) { if (L.length > 1) L = L.filter(x => x !== k); } else { if (L.length >= SC_MAX) L.shift(); L.push(k); }
     if (info) { const X = scx(); X[k] = { label: String(info.label || '').slice(0, 60), sub: String(info.sub || '').slice(0, 60) }; store.set('scx', JSON.stringify(X)); }
     store.set('shortcuts', JSON.stringify(L)); }
   $('scEditBtn').addEventListener('click', () => setEdit(!scEdit));
@@ -293,9 +259,6 @@
   });
   function recvOpts(m) { if (!scPick || m.kind !== scPick.kind) return; scPick.items = (Array.isArray(m.items) ? m.items : []).filter(x => x && isX(x.key)); if (scEdit) paintEdit(); }
 
-  // ---------- Consoles (beta.12) ----------
-  // Every shelf with something on it (the shelf sends the list with each game), the one in view lit; a touch takes the big
-  // screen there. Painted only while the tab is open.
   let shelvesNow = [];
   function paintSys() {
     const box = $('sysList'), L = shelvesNow || [];
@@ -307,25 +270,20 @@
   }
   $('sysList').addEventListener('click', e => { const b = e.target.closest('[data-sys]'); if (!b) return;
     box0(b); cmd('sys', { key: b.dataset.sys }); });
-  const box0 = b => { $('sysList').querySelectorAll('.sys-it').forEach(x => x.classList.toggle('on', x === b)); $('sysList').dataset.key = ''; }; // (lit at once; the shelf's next game confirms it, or puts the light back if the switch was refused)
+  const box0 = b => { $('sysList').querySelectorAll('.sys-it').forEach(x => x.classList.toggle('on', x === b)); $('sysList').dataset.key = ''; };
 
-  // ---------- Apps (beta.12) ----------
-  // The rest of the device: Android's own places (the home screen you had before, Settings, Wi-Fi, Bluetooth), then every
-  // app with an icon. Names come first; icons follow a few at a time, only for this tab, kept for as long as this page
-  // lives. A tap opens the app on the big screen; holding one adds it to Shortcuts.
   const icons = new Map(); let apps = null, appsAt = 0;
   const AP_SYS = [['home', 'Android home', '<path d="M4 11l8-6.5 8 6.5M6.5 9.5V19h11V9.5"/>'], ['settings', 'Settings', ICON.gear],
     ['wifi', 'Wi-Fi', '<path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"/><circle class="fill" cx="12" cy="19.5" r="1.3"/>'],
     ['bluetooth', 'Bluetooth', '<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>']];
   $('apSys').innerHTML = AP_SYS.map(([k, l, p]) => `<button class="ap-s" type="button" data-sa="${k}"><svg viewBox="0 0 24 24">${p}</svg><span>${l}</span></button>`).join('');
   $('apSys').addEventListener('click', e => { const b = e.target.closest('[data-sa]'); if (b) cmd('sysAct', b.dataset.sa); });
-  // (asked again until the list comes: the Apps tab can be the first thing this page shows, before the top screen is
-  // listening, and that first ask was lost until the tab was left and opened again)
+
   function askApps() { if (!apps) paintApps(); clearTimeout(askApps.t);
     if (!apps) askApps.t = setTimeout(() => { if (!apps && tab === 'apps' && (askApps.n = (askApps.n || 0) + 1) <= 4) { appsAt = 0; askApps(); } }, 2500);
     if (!apps || Date.now() - appsAt > 60000) { appsAt = Date.now(); cmd('apps');
     if (!window.BlackstoneBottom && window.parent === window) setTimeout(() => recvApps({ items: ['RetroArch', 'Dolphin', 'AetherSX2', 'PPSSPP', 'Spotify', 'YouTube', 'Chrome', 'Discord', 'Steam Link', 'Moonlight', 'Camera', 'Gallery', 'Files', 'Clock']
-      .map(l => ({ pkg: 'demo.' + l.toLowerCase().replace(/\W/g, ''), label: l })) }), 150); } } // (opened on its own: a few made-up apps)
+      .map(l => ({ pkg: 'demo.' + l.toLowerCase().replace(/\W/g, ''), label: l })) }), 150); } }
   function recvApps(m) {
     apps = (Array.isArray(m.items) ? m.items : []).filter(a => a && a.pkg).map(a => ({ pkg: String(a.pkg), label: String(a.label || a.pkg) }));
     for (const a of m.items || []) if (a && a.icon) icons.set(String(a.pkg), String(a.icon));
@@ -345,9 +303,7 @@
     box.innerHTML = apps.map(a => { const u = icons.get(a.pkg), h = [...a.pkg].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
       return `<button class="ap" type="button" data-pkg="${esc(a.pkg)}">${u ? `<img class="ap-ic" src="${esc(u)}" alt="">` : `<i class="ap-ic" style="--h:${h}">${esc((a.label.trim()[0] || '?').toUpperCase())}</i>`}<span>${esc(a.label)}</span></button>`; }).join('');
   }
-  // a tap opens it (on the top screen); holding it (half a second, without moving) opens its menu, as the Thor's own
-  // launcher does: open it on the top or the bottom screen, add it to Shortcuts (or take it out), App info
-  // (beta.13: the hold used to add it to Shortcuts straight away). The same hold works on an app in Shortcuts.
+
   function holdable(box, sel, onHold, onTap) { let hold = null;
     box.addEventListener('pointerdown', e => { const b = e.target.closest(sel); if (!b) return; clearTimeout(hold && hold.t);
       hold = { b, x: e.clientX, y: e.clientY, done: false, t: setTimeout(() => { if (!hold || hold.b !== b) return; hold.done = true; b.classList.add('held'); setTimeout(() => b.classList.remove('held'), 500); onHold(b); }, 500) }; });
@@ -360,7 +316,6 @@
     b => cmd('appRun', { pkg: b.dataset.pkg, screen: 'top' }));
   holdable($('more'), '.tile.mine[data-sc^="app:"]', b => { const k = b.dataset.sc, x = scx()[k] || {}; appMenu(k.slice(4), x.label || k.slice(4)); });
 
-  // the app menu: a sheet over this screen; a tap outside it, or Cancel, closes it
   let apm = null;
   function appMenu(pkg, label) {
     if (!apm) { apm = document.createElement('div'); apm.id = 'apMenu'; apm.className = 'apm'; apm.hidden = true; (document.getElementById('stage') || document.body).appendChild(apm);
@@ -382,17 +337,12 @@
   }
   function closeAppMenu() { if (apm) apm.hidden = true; }
 
-  // ---------- a swipe up on the Game card: Details on the big screen (beta.12) ----------
   { const side = $('side'); let sw = null;
     side.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sw = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     side.addEventListener('pointerup', e => { const s = sw; sw = null; if (!s || !game) return; const z = fit.z || 1, dx = (e.clientX - s.x) / z, dy = (e.clientY - s.y) / z;
       if (dy < -50 && Math.abs(dy) > Math.abs(dx) * 1.5 && performance.now() - s.t < 600) cmd('details'); });
     side.addEventListener('pointercancel', () => { sw = null; }); }
 
-  // ---------- the companions (beta.12) ----------
-  // While the big screen shows a manual or a guide, Find a game or a game's Details, this page shows a panel for it over
-  // everything else: big page and zoom buttons for reading, a keyboard and the first matches for Find, the pictures and
-  // the main buttons for Details. The shelf sends what's up ({ type: 'ctx', ctx }); null hands the page back.
   const ctxEl = $('ctx'); let CX0 = null, findQ = null;
   const CI = { prev: ICON.back, next: '<path d="M9 5l7 7-7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', zin: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/>', zout: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8 11h6"/>',
     fit: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h4"/>', one: '<rect x="7" y="4" width="10" height="16" rx="1.5"/>', two: '<rect x="3" y="5" width="8.5" height="14" rx="1.2"/><rect x="12.5" y="5" width="8.5" height="14" rx="1.2"/>',
@@ -404,11 +354,11 @@
     if (!ok) { if (!was) return; CX0 = null; findQ = null; document.body.classList.remove('ctx-on'); ctxEl.setAttribute('aria-hidden', 'true'); ctxEl.dataset.k = ''; return; }
     if (!was) { if (focus) exitFocus(true); else if (isOpen()) closeCase(true); if (roomOpen) toggleRoom(false); hint(''); }
     CX0 = ok; document.body.classList.add('ctx-on'); ctxEl.setAttribute('aria-hidden', 'false');
-    if (ok.kind === 'find') findQ = null; // (the shelf's answer: what was typed really is this)
+    if (ok.kind === 'find') findQ = null;
     if (ctxEl.dataset.k !== ok.kind) { ctxEl.dataset.k = ok.kind; ctxEl.innerHTML = ok.kind === 'reader' ? READER_HTML : ok.kind === 'find' ? findHtml() : DET_HTML; }
     if (ok.kind === 'reader') paintReader(ok); else if (ok.kind === 'find') paintFind(ok); else paintDet(ok);
   }
-  // reading: the page counter and a slider to any page, big turn buttons either side, zoom and one / two pages
+
   const READER_HTML = `<div class="cx-head"><div class="cx-t"><small class="cx-kind"></small><b class="cx-title"></b></div><button class="cx-done" type="button" data-rd="close">${ci('x')}<span>Done</span></button></div>
     <div class="rd-turn"><button class="rd-big" type="button" data-rd="prev" aria-label="Previous page">${ci('prev')}</button>
       <div class="rd-mid"><div class="rd-label"></div><input class="rd-scrub" type="range" min="1" max="1" step="1" value="1" aria-label="Go to page"><div class="rd-ends"><span>1</span><span class="rd-n"></span></div></div>
@@ -423,7 +373,7 @@
     q('[data-rd="fit"]').classList.toggle('off', !c.zoom);
     const pg = q('.rd-pg'); pg.hidden = c.src === 'guide'; pg.dataset.rd = c.one ? 'two' : 'one'; pg.innerHTML = c.one ? `${ci('two')}<span>Two pages</span>` : `${ci('one')}<span>One page</span>`;
   }
-  // Find: what's typed, the first matches (a touch goes there), and a keyboard
+
   const KB = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   const findHtml = () => `<div class="cx-head"><div class="fd-field"><svg class="fd-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="fd-q"></span><small class="fd-n"></small></div><button class="cx-done" type="button" data-fd="close">${ci('x')}<span>Close</span></button></div>
     <div class="fd-res"></div>
@@ -436,7 +386,7 @@
     const res = (c.res || []).slice(0, 4);
     ctxEl.querySelector('.fd-res').innerHTML = res.map(r => `<button class="fd-row${r.i === c.sel ? ' on' : ''}" type="button" data-pick="${r.i}"><b>${esc(r.title)}</b><small>${esc(r.sys || '')}</small></button>`).join('') || (c.loaded && shown ? `<p class="fd-none">Nothing called “${esc(shown.trim())}”</p>` : '');
   }
-  // Details: the screenshots (a touch shows one big), Play, the trailer's sound, Inspect, the heart, back to the shelf
+
   const DET_HTML = `<div class="cx-head"><div class="cx-t"><small>Details</small><b class="cx-title"></b></div><button class="cx-done" type="button" data-dt="close">${ci('prev')}<span>Back</span></button></div>
     <div class="dt-shots"></div><p class="dt-tip">Tap a picture to see it big on the top screen</p>
     <div class="dt-acts"><button class="dt-play" type="button" data-cmd="play">${svg('play')}<span>Play</span></button>
@@ -465,23 +415,16 @@
     if (t.dataset.shot != null) { cmd('det', { key: 'shot', val: +t.dataset.shot }); return; }
     if (t.dataset.dt) { cmd('det', { key: t.dataset.dt === 'close' ? (CX0.shot >= 0 ? 'shotClose' : 'close') : t.dataset.dt }); return; }
   });
-  // the page slider: the page number follows the finger, the big screen turns there once it's let go
+
   ctxEl.addEventListener('input', e => { const s = e.target; if (!s.classList || !s.classList.contains('rd-scrub') || !CX0) return; s._drag = true;
     ctxEl.querySelector('.rd-label').textContent = `Page ${s.value} of ${CX0.pages}`; });
   ctxEl.addEventListener('change', e => { const s = e.target; if (!s.classList || !s.classList.contains('rd-scrub')) return; s._drag = false; cmd('rd', { key: 'goto', val: +s.value }); });
-  // (let go where it started, no change event comes: the slider follows the pages again all the same)
+
   const scrubUp = e => { const s = e.target; if (s && s.classList && s.classList.contains('rd-scrub')) setTimeout(() => { s._drag = false; if (CX0 && CX0.kind === 'reader') paintReader(CX0); }, 0); };
   ctxEl.addEventListener('pointerup', scrubUp); ctxEl.addEventListener('pointercancel', scrubUp);
 
-  // ---------- the case ----------
-  // Built the way the shelf builds its cases on the top screen (style.css): real thickness from the console's style
-  // (depth × width), rounded corners on the opening side (rc), a frame of case plastic round the printed sleeve (edge),
-  // clear plastic over the print with a band of light that moves as it turns, and the right kind of box for the console:
-  // a moulded keep case, a CD jewel case (clear, square, a dark hinge) or a printed card box (sharp, matte, a top flap).
-  // The print uses the game's real art where it has it (front, back, spine, or one whole wrap image) and a made-up
-  // sleeve where it doesn't.
   const isOpen = () => !!(V && V.box && V.box.classList.contains('open'));
-  // (beta.12) what the case holds, in a word: the shelf sends it (Disc / Cartridge / UMD / Floppy disk), else from the kind
+
   const mWord = g => { const m = (g && g.media) || {}; return String(m.word || (m.kind === 'cart' ? 'Cartridge' : m.kind === 'umd' ? 'UMD' : 'Disc')).replace(' disk', ''); };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function sizeFor(g) {
@@ -498,11 +441,9 @@
   function div(cls, html) { const d = document.createElement('div'); d.className = cls; if (html) d.innerHTML = html; return d; }
   function img(src, cls) { const im = new Image(); im.decoding = 'async'; im.draggable = false; im.alt = ''; if (cls) im.className = cls; im.src = src; return im; }
   const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => encodeURIComponent(c))}")`;
-  // a decoded image or a short wait, whichever comes first: a new case never fades in half-painted, nor waits long
+
   const ready = ims => Promise.race([Promise.all(ims.map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve())), new Promise(r => setTimeout(r, 650))]);
 
-  // the made-up print for a game without that piece of art: a back with "screenshots", blurb lines and a barcode, and
-  // a spine with the console's band and the title
   function genBack(g, front) {
     const sb = (g.style && (g.style.band || g.style.spineBand)) || null;
     return `<div class="gback"><b class="gb-t">${esc(g.title)}</b>
@@ -514,13 +455,13 @@
     const sb = g.style && g.style.spineBand;
     return `<div class="lbl">${sb ? `<div class="band" style="background:${esc(sb.bg)};color:${esc(sb.fg)}">${esc(sb.label)}</div>` : ''}<div class="ttl">${esc(g.title)}</div></div>`;
   }
-  // one picture of the whole sleeve (back | spine | front, as scanned): each face shows its own slice of it
+
   function wrapSlices(url, s, faces, ims) {
     const im = img(url); ims.push(im);
     const place = () => {
       const W = im.naturalWidth, H = im.naturalHeight; if (!W || !H) return;
-      let f = (H * (s.w / s.h)) / W, sp = 1 - 2 * f; // the front's share of the width, from its height and the box's shape
-      if (sp < 0.015 || sp > 0.3) { sp = s.d / (2 * s.w + s.d); f = (1 - sp) / 2; } // not a plain scan: share it out by the box's own size
+      let f = (H * (s.w / s.h)) / W, sp = 1 - 2 * f;
+      if (sp < 0.015 || sp > 0.3) { sp = s.d / (2 * s.w + s.d); f = (1 - sp) / 2; }
       const part = (el, a, k) => { if (!el) return; el.style.backgroundImage = cssUrl(url); el.style.backgroundSize = `${(100 / k).toFixed(3)}% 100%`; el.style.backgroundPosition = `${(a / (1 - k) * 100).toFixed(3)}% 50%`; el.classList.add('on'); };
       part(faces.back, 0, f); part(faces.spine, f, sp); part(faces.front, f + sp, f);
     };
@@ -535,13 +476,13 @@
     if (old) { old.wrap.classList.remove('in'); old.wrap.classList.add('out'); setTimeout(() => old.pos.remove(), 340); }
     caseView.classList.toggle('can-open', !!(g && (g.kind === 'rom' || g.kind === 'steam')));
     $('openManual').hidden = !(g && g.kind === 'rom');
-    $('artBtn').disabled = !(g && g.kind === 'rom'); // the Art Studio is for games on a console shelf
+    $('artBtn').disabled = !(g && g.kind === 'rom');
     zoom = 1; paintOpenChip();
-    if (!g || (focus && !(g.kind === 'rom' || g.kind === 'steam'))) { if (focus) exitFocus(true); if (!g) return; } // nothing to look at closely any more
+    if (!g || (focus && !(g.kind === 'rom' || g.kind === 'steam'))) { if (focus) exitFocus(true); if (!g) return; }
     const st = g.style || {}, s = sizeFor(g), media = (g.media && g.media.kind) || 'disc';
     const boxed = g.kind === 'rom' || g.kind === 'steam';
     const pos = div('pos');
-    // open: a keep / jewel case moves so its hinge is in the middle (cover and tray both fit); a card box stays put
+
     pos.style.setProperty('--ox', Math.round(boxed && s.pack !== 'box' ? CX() + s.w * 0.86 / 2 : CX()) + 'px');
     const wrap = div('wrap');
     for (const [k, v] of [['--w', s.w], ['--h', s.h], ['--d', s.d], ['--m', s.m], ['--rc', s.rc], ['--e', s.e]]) wrap.style.setProperty(k, v.toFixed(1) + 'px');
@@ -564,21 +505,21 @@
         <div class="lid"><div class="face f-front"><div class="print"></div><i class="gl"></i><div class="grip"></div></div>${lidIn}</div>`;
       const P_ = sel => box.querySelector(sel + ' .print');
       const pf = P_('.f-front'), pb = P_('.f-back'), ps = P_('.f-spine');
-      // the front: its own cover, else its slice of the whole sleeve, else a made-up one
+
       if (front) { const im = img(front); pf.appendChild(im); ims.push(im); } else pf.innerHTML = `<div class="gencov">${esc(g.title)}</div>`;
       if (art.back) { const im = img(art.back); pb.appendChild(im); ims.push(im); } else pb.innerHTML = genBack(g, front);
       if (art.spine) { const im = img(art.spine, 'sp'); ps.appendChild(im); ims.push(im); } else ps.innerHTML = genSpine(g);
-      if (full) { // one picture of the whole sleeve: it fills whichever of the three has no picture of its own
+      if (full) {
         const slot = el => { const a = div('wrapart'); el.appendChild(a); return a; };
         wrapSlices(full, s, { front: front ? null : slot(pf), back: art.back ? null : slot(pb), spine: art.spine ? null : slot(ps) }, ims);
       }
       const disc = box.querySelector('.media .disc');
-      // its own picture (a disc, or a whole cartridge / UMD photographed: drawn as it is, beta.12), else the cover as a label
+
       if (art.disc) { const im = img(art.disc); disc.appendChild(im); ims.push(im); }
       else if (front) disc.appendChild(img(front)); else disc.innerHTML = '<div class="lab"></div>';
       const bk = box.querySelector('.booklet'); if (bk && front) bk.prepend(img(front));
       mediaEl = box.querySelector('.media');
-    } else { // apps, Shuffle, the "add games" tile: a flat card, nothing to open
+    } else {
       box = div('card' + (g.kind === 'app' ? ' icon' : ''));
       if (front) { const im = img(front); box.appendChild(im); ims.push(im); } else box.innerHTML = `<b>${esc(g.title)}</b>`;
     }
@@ -586,28 +527,27 @@
     V = { pos, wrap, sway, spin, box, media: mediaEl, boxed, pack: s.pack, w: s.w, gl: [...box.querySelectorAll('.gl')], rest: boxed ? REST : FLAT };
     Object.assign(P, V.rest);
     applySpin(false);
-    if (focus) placePos(false); // still in the focus view: the next case arrives in the middle, at its plain size
+    if (focus) placePos(false);
     const mine = V;
     ready(ims).then(() => {
-      if (V !== mine) return; // another game came first
+      if (V !== mine) return;
       wrap.getBoundingClientRect();
       wrap.classList.add('in');
       startIdle();
       if (mine.boxed && !buildCase.hinted && !focus) { buildCase.hinted = true; setTimeout(() => hint('Drag to turn it · tap it to look closer', 'turn'), 900); }
     });
   }
-  function shade(hex, k) { // darker (k < 0) or lighter version of a #rrggbb colour
+  function shade(hex, k) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return hex;
     const n = parseInt(m[1], 16), f = c => Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k)));
     return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(c => f(c).toString(16).padStart(2, '0')).join('');
   }
-  // the turn, and the band of light on the plastic sliding across as it turns (both transforms: the compositor's job)
+
   function applySpin(anim) {
     if (!V) return;
     const tr = anim ? 'transform .9s cubic-bezier(.16,.84,.24,1)' : 'none';
     V.spin.style.transition = tr;
-    // an open keep / jewel case turns about its hinge (which sits in the middle of the screen), so the open lid swings
-    // round it instead of flying off the side; a closed case (and a card box) turns about its middle
+
     const hx = isOpen() && V.pack !== 'box' ? -(V.w / 2) : 0;
     V.spin.style.transform = `translateX(${hx}px) rotateX(${P.rx.toFixed(2)}deg) rotateY(${P.ry.toFixed(2)}deg) translateX(${-hx}px)`;
     if (V.gl.length) {
@@ -615,38 +555,35 @@
       V.gl.forEach((el, i) => { el.style.transition = tr; el.style.transform = `translate3d(${i ? x : -x}px,0,0)`; });
     }
   }
-  // the slow sway when the case is left alone: one swing, then it rests (nothing redraws after that)
+
   function startIdle() { if (!V || isOpen() || focus) return; V.sway.style.transition = ''; V.sway.style.transform = ''; V.sway.classList.remove('idle'); V.sway.getBoundingClientRect(); V.sway.classList.add('idle'); }
   function stopIdle() {
     if (!V || !V.sway.classList.contains('idle')) return;
-    const m = getComputedStyle(V.sway).transform; // hold it where the sway had got to, then ease back: no jump
+    const m = getComputedStyle(V.sway).transform;
     V.sway.classList.remove('idle'); V.sway.style.transition = 'none'; V.sway.style.transform = m && m !== 'none' ? m : '';
     const sw = V.sway; requestAnimationFrame(() => { sw.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1)'; sw.style.transform = 'none'; });
   }
   const restTurn = () => { const R = V.rest; P.ry = Math.round((P.ry - R.ry) / 360) * 360 + R.ry; P.rx = R.rx; };
-  // after a while untouched, a closed case drifts back to its resting turn and sways again
+
   function poke() {
     clearTimeout(idleT);
     idleT = setTimeout(() => { if (!V || isOpen() || focus || drag || flick) return; restTurn(); applySpin(true); setTimeout(startIdle, 950); }, 12000);
   }
-  // double-tap: straight back to how it rests (open: face on)
+
   function straighten() {
     if (!V) return; stopFlick(); stopIdle();
     if (isOpen()) facing(); else restTurn();
     applySpin(true); hint('', 'turn');
-    if (focus && zoom !== 1) { zoom = 1; placePos(true); } // in the focus view it also comes back to its plain size
+    if (focus && zoom !== 1) { zoom = 1; placePos(true); }
     poke();
   }
   function facing() { P.ry = Math.round(P.ry / 360) * 360 + (V.pack === 'box' ? 0 : 8); P.rx = V.pack === 'box' ? -16 : -4; }
 
-  // Opening only ever starts from the closed case: the Open button, or a tap on its opening edge (the side away from
-  // the spine; a card box's top flap). It turns face on first, then the lid swings open (or the flap lifts and the
-  // cartridge rises out of the box).
   function openCase() {
     if (!V || !V.boxed || isOpen()) return;
     stopIdle(); stopFlick();
     V.box.classList.add('open'); caseView.classList.add('opened'); openCase.at = performance.now();
-    facing(); applySpin(true); // (after the class: an open case turns about its hinge)
+    facing(); applySpin(true);
     placePos(true); paintOpenChip();
     hint('Tap the ' + (mWord(game) === 'UMD' ? 'UMD' : mWord(game).toLowerCase()) + ' to look at it' + (V.box.querySelector('.booklet') ? ' · tap the manual to read it' : ''), 'disc');
     poke();
@@ -665,10 +602,6 @@
     V.media.classList.toggle('spinning', on);
   }
 
-  // ---------- the disc on its own (0.3.2) ----------
-  // A tap on the disc in the open case: the case fades back and the disc (or cartridge) comes up big in the middle, to be
-  // turned right over any way with a finger (a flick keeps it turning, then it slows to a stop); a tap on it, or Put it
-  // back, returns it to the case. Frames run only while a finger moves or a flick slows, as for the case.
   const solo = { on: false, rx: 0, ry: 0, drag: null, raf: 0, flick: 0 };
   const dsEl = $('discSolo'), dsSpin = $('dsSpin');
   function discSolo(on) {
@@ -694,7 +627,7 @@
     const z = fit.z || 1, dx = (e.clientX - d.x) / z, dy = (e.clientY - d.y) / z;
     if (!d.moved && Math.hypot(dx, dy) < 8) return;
     d.moved = true; d.hist.push([e.clientX, e.clientY, performance.now()]); if (d.hist.length > 8) d.hist.shift();
-    solo.ry = d.ry + dx * 0.6; solo.rx = d.rx - dy * 0.6; // no tilt limit: it turns right over, both ways
+    solo.ry = d.ry + dx * 0.6; solo.rx = d.rx - dy * 0.6;
     if (!solo.raf) solo.raf = requestAnimationFrame(() => { solo.raf = 0; dsTurn(false); }); });
   const dsEnd = e => { const d = solo.drag; if (!d || e.pointerId !== d.id) return; solo.drag = null;
     if (solo.raf) { cancelAnimationFrame(solo.raf); solo.raf = 0; }
@@ -716,10 +649,6 @@
   $('openManual').addEventListener('click', () => cmd('manual'));
   function paintOpenChip() { const o = isOpen(); $('openCase').querySelector('span').textContent = o ? 'Close case' : 'Open case'; $('openBar').classList.toggle('is-open', o); }
 
-  // ---------- Inspect: the focus view ----------
-  // The case moves to the middle of the whole screen and grows; the words, buttons, tabs and arrows fade away (opacity
-  // and transforms only). Where it sits is one transform on its .pos holder: the middle, or (open) with the hinge in the
-  // middle so cover and tray both fit, times the pinch zoom. Outside the focus view the stylesheet places it.
   function placePos(anim) {
     if (!V) return;
     const p = V.pos;
@@ -747,17 +676,14 @@
     poke(); setTimeout(startIdle, 950);
   }
 
-  // ---------- touch: turn it any way, flick it to spin, double-tap to straighten, open it from its edge ----------
-  // Dragging turns the case on both axes; let go mid-swipe and it keeps spinning, slowing down by itself. The only
-  // animation-frame loop on this page runs while a finger moves or a flick is still slowing: nothing runs at rest.
   let drag = null, raf = 0, flick = 0, lastTap = null;
-  const pts = new Map(); let pinch = null, zRaf = 0; // the fingers down on the case; two of them in the focus view zoom it
-  const TURN = { x: 0.5, y: 0.42 }, TILT = 80; // degrees per stage pixel; how far over the top / underneath it goes
+  const pts = new Map(); let pinch = null, zRaf = 0;
+  const TURN = { x: 0.5, y: 0.42 }, TILT = 80;
   const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
   scene.addEventListener('pointerdown', e => {
-    if (!drag && !pinch) pts.clear(); // a first finger: forget any finger whose lift never reached us (it would fake a pinch, or block turning)
+    if (!drag && !pinch) pts.clear();
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (focus && pts.size === 2 && V) { // a second finger: zoom, not turn (the first finger's drag is dropped where it is)
+    if (focus && pts.size === 2 && V) {
       if (drag) { if (raf) { cancelAnimationFrame(raf); raf = 0; } applySpin(false); drag = null; }
       stopFlick(); lastTap = null;
       pinch = { d0: spread(), z0: zoom };
@@ -776,7 +702,7 @@
     if (pinch) {
       if (pts.size < 2) return;
       zoom = clamp(pinch.z0 * spread() / pinch.d0, ZOOM.min, ZOOM.max);
-      if (!zRaf) zRaf = requestAnimationFrame(() => { zRaf = 0; placePos(false); }); // one transform per frame, only while fingers move
+      if (!zRaf) zRaf = requestAnimationFrame(() => { zRaf = 0; placePos(false); });
       return;
     }
     if (!drag || e.pointerId !== drag.id) return;
@@ -784,17 +710,17 @@
     if (!drag.moved && Math.hypot(dx, dy) < 8) return;
     drag.moved = true;
     drag.hist.push([e.clientX, e.clientY, performance.now()]); if (drag.hist.length > 8) drag.hist.shift();
-    if (drag.onMedia && isOpen()) { drag.dy = dy; return; } // a disc drag: decided on release
+    if (drag.onMedia && isOpen()) { drag.dy = dy; return; }
     P.ry = drag.ry + dx * TURN.x; P.rx = clamp(drag.rx - dy * TURN.y, -TILT, TILT);
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySpin(false); }); // one style write per frame, only while a finger moves
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySpin(false); });
   });
   const endDrag = e => {
     pts.delete(e.pointerId);
-    if (pinch) { if (pts.size < 2) { pinch = null; if (zRaf) { cancelAnimationFrame(zRaf); zRaf = 0; } placePos(false); } return; } // the finger left behind doesn't turn it
+    if (pinch) { if (pts.size < 2) { pinch = null; if (zRaf) { cancelAnimationFrame(zRaf); zRaf = 0; } placePos(false); } return; }
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    if (d.onMedia && isOpen()) { // the disc: a tap shows it on its own (0.3.2), a flick up takes it out, down puts it back
+    if (d.onMedia && isOpen()) {
       if (!d.moved) { if (e.type !== 'pointercancel') discSolo(true); return; }
       if ((d.dy || 0) < -24) setOut(true);
       else if ((d.dy || 0) > 24) setOut(false);
@@ -805,16 +731,14 @@
       const now = performance.now(), z = fit.z || 1;
       if (lastTap && now - lastTap.t < 340 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 44 * z) { lastTap = null; straighten(); return; }
       lastTap = { t: now, x: e.clientX, y: e.clientY };
-      // open: a tap on the manual opens it on the big screen (not the tap that opened the case landing on it)
+
       if (isOpen()) { if (d.t.closest('.booklet') && now - (openCase.at || 0) > 500) cmd('manual'); poke(); return; }
-      // closed (0.3.2): the first tap on the case brings it in close (Inspect); a tap in there opens it
-      // (beta.12: a tap inside the case's outline counts too: a case left edge-on shows only its thin spine, and a finger
-      // just beside it meant nothing)
+
       const onCase = !!d.t.closest('.case') || (() => { const r = V.box.getBoundingClientRect(); return e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top && e.clientY <= r.bottom; })();
       if (V.boxed && onCase) { if (!focus) enterFocus(); else openCase(); return; }
       poke(); return;
     }
-    // a flick keeps it turning, both ways, and it slows to a stop by itself
+
     const h = d.hist, b = h[h.length - 1], now = performance.now();
     let a = h[0]; for (const p of h) if (b[2] - p[2] <= 90) { a = p; break; }
     const dt = Math.max(16, b[2] - a[2]), z = fit.z || 1, vx = (b[0] - a[0]) / z / dt, vy = (b[1] - a[1]) / z / dt;
@@ -824,13 +748,13 @@
   };
   scene.addEventListener('pointerup', endDrag);
   scene.addEventListener('pointercancel', endDrag);
-  function startFlick(vy, vx) { // degrees per millisecond, around the upright axis and across
+  function startFlick(vy, vx) {
     let last = performance.now();
     const step = now => {
       flick = 0; if (!V) return;
       const dt = Math.min(40, now - last), k = Math.exp(-dt / 330); last = now;
       P.ry += vy * dt; P.rx += vx * dt;
-      if (Math.abs(P.rx) >= TILT) { P.rx = clamp(P.rx, -TILT, TILT); vx = -vx * 0.35; } // it bumps off straight up / down
+      if (Math.abs(P.rx) >= TILT) { P.rx = clamp(P.rx, -TILT, TILT); vx = -vx * 0.35; }
       vy *= k; vx *= k;
       applySpin(false);
       if (Math.abs(vy) + Math.abs(vx) < 0.012) { poke(); return; }
@@ -840,7 +764,6 @@
   }
   function stopFlick() { if (flick) { cancelAnimationFrame(flick); flick = 0; } }
 
-  // a one-line hint, shown the first few times only
   function hint(text, key) {
     const el = $('hint');
     if (!text) { if (key) store.set('hint-' + key, '9'); el.classList.remove('on'); return; }
@@ -849,10 +772,7 @@
     el.textContent = text; el.classList.add('on');
     clearTimeout(hintT); hintT = setTimeout(() => el.classList.remove('on'), 5000);
   }
-  // ---------- Screen off (beta.12) ----------
-  // The Shortcuts tile turns this screen dark: everything fades to black (black on an OLED panel is pixels off) and
-  // stops drawing; messages from the shelf meanwhile are only kept (the newest of each kind) and shown on waking. A tap
-  // anywhere wakes it. Nothing runs while it's dark.
+
   let asleep = false; const slept = new Map();
   const sleepEl = document.createElement('div'); sleepEl.id = 'sleep'; sleepEl.innerHTML = '<span>Tap to wake</span>'; stage.appendChild(sleepEl);
   function sleep(on) {
@@ -861,8 +781,7 @@
     document.body.classList.toggle('asleep', on);
     if (!on) { const L = [...slept.values()]; slept.clear(); for (const m of L) recv(m); poke(); }
   }
-  // dark: the newest message of each kind is kept (in the order they came), icon batches all merged, and shown on waking.
-  // Back from a game (or a while later), "Tap to wake" shows again, so a black panel never looks broken
+
   function keepAsleep(m) {
     const k = m.type === 'museum' ? 'game' : m.type, was = slept.get(k);
     if (k === 'appIcons' && was) m = { type: 'appIcons', icons: Object.assign({}, was.icons, m.icons) };
@@ -871,29 +790,22 @@
   }
   const note = () => { const sp = sleepEl.firstChild; if (!sp || !asleep) return; sp.style.animation = 'none'; void sp.offsetWidth; sp.style.animation = ''; };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) note(); });
-  // (pointerdown, so the touch that wakes it never also presses whatever is under it once it's lit again)
+
   sleepEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sleepEl._t = performance.now(); sleep(false); });
   sleepEl.addEventListener('click', e => { e.stopPropagation(); });
 
-  // a short note on the top line, every time (what a hold just did)
   function say(text) { const el = $('hint'); el.textContent = text; el.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => el.classList.remove('on'), 2600); }
 
-  // ---------- the museum's companion ----------
-  // While the top screen is in the museum, this page shows the row you're on as a wooden shelf of cases (the chosen one
-  // lifted under a lamp, in the middle), and that case below: touch a case to walk the museum to it, drag the shelf to
-  // scrub along the row. Games still in their shrink-wrap show it here too; swipe across the plastic (or press Unwrap)
-  // to tear it off: it peels away here, and the same unwrap plays on the wall above. Leaving the museum brings the
-  // usual page back.
   const mTrack = $('mTrack'), mCard = $('mCard'), mWall = document.querySelector('.m-wall');
   let MU = null, mMsg = null;
-  const peeled = new Map(); // unwrapped here a moment ago: a message that left the shelf before that can't seal it again
+  const peeled = new Map();
   const isMuseum = () => document.body.classList.contains('museum');
   const sealedNow = x => !!(x && x.sealed) && !(peeled.has(String(x.id)) && performance.now() - peeled.get(String(x.id)) < 4000);
   function genCover(title) { return `<div class="gen"><b>${esc(title)}</b></div>`; }
 
   function showMuseum(m) {
     if (!m || !m.row) return;
-    if (!isMuseum()) { if (focus) exitFocus(true); else if (isOpen()) closeCase(true); stopFlick(); document.body.classList.add('museum'); $('hint').classList.remove('on'); paintTheme(null); } // (the museum has its own light)
+    if (!isMuseum()) { if (focus) exitFocus(true); else if (isOpen()) closeCase(true); stopFlick(); document.body.classList.add('museum'); $('hint').classList.remove('on'); paintTheme(null); }
     const r = m.row;
     paintGlow({ style: r.style || {}, system: { id: 'museum:' + r.id } }, mMsg ? 'museum:' + mMsg.row.id : null);
     $('sysName').textContent = 'Museum · ' + (r.name || '');
@@ -901,7 +813,7 @@
     document.body.classList.toggle('m-held', !!(m.hand && m.hand.held));
     if (roomOpen) paintRoom();
     const at = paintShelf(m);
-    // a case touched here a moment ago, which the wall hasn't caught up with yet: keep showing that one
+
     paintMCard(at !== r.sel && at >= 0 ? Object.assign({}, m, { game: null, pick: m.games.find(x => x.i === at) }) : m);
   }
   function leaveMuseum() {
@@ -933,7 +845,7 @@
       if (fresh) mTrack.classList.add('snap');
     }
     for (const x of m.games) { const b = MU.els.get(x.i); if (b) b.classList.toggle('sealed', sealedNow(x)); }
-    const p = MU.pend && performance.now() - MU.pend.t < 1200 ? MU.pend.i : r.sel; // a touch just now wins over a message from before it
+    const p = MU.pend && performance.now() - MU.pend.t < 1200 ? MU.pend.i : r.sel;
     setSel(p);
     if (mTrack.classList.contains('snap')) { mTrack.getBoundingClientRect(); mTrack.classList.remove('snap'); }
     return p;
@@ -951,10 +863,10 @@
     if (i === MU.sel) { setSel(i); return; }
     setSel(i);
     const x = mMsg && mMsg.games.find(g => g.i === i);
-    if (x) paintMCard(Object.assign({}, mMsg, { game: null, pick: x })); // show it at once; its details follow from the shelf
+    if (x) paintMCard(Object.assign({}, mMsg, { game: null, pick: x }));
     send({ type: 'cmd', cmd: 'mpick', arg: i });
   }
-  // touch on the shelf: tap a case to choose it, drag to scrub along the row (lands on the nearest case)
+
   let mDrag = null, mRaf = 0;
   const held = () => !!(mMsg && mMsg.hand && mMsg.hand.held);
   mWall.addEventListener('pointerdown', e => {
@@ -983,18 +895,17 @@
   mWall.addEventListener('pointerup', mEnd);
   mWall.addEventListener('pointercancel', mEnd);
 
-  // the chosen case, big, with what's known about it
   function paintMCard(m) {
     const g = m.game, x = m.pick || (m.row.sel >= 0 ? m.games.find(y => y.i === m.row.sel) : null);
     const id = g ? String(g.id) : x ? x.id : '', title = g ? g.title : x ? x.title : (m.hud && m.hud.title) || '';
     const sealed = g ? sealedNow({ id: g.id, sealed: g.sealed }) : x ? sealedNow(x) : false;
-    const cover = (g && g.art && g.art.front) || (x && x.cover) || null; // (the shelf's own cover if the details came without one)
+    const cover = (g && g.art && g.art.front) || (x && x.cover) || null;
     const hd = m.hand || {}, hk = hd.held ? 'H' + (hd.open ? 'o' : '') + (hd.discOut ? 'd' : '') : '';
     const artOk = !!(g && g.artOk);
     const key = [id, title, sealed, !!cover, g ? 'g' : x ? 'x' : 'h', g && g.fav, g && g.played, hk, m.row.wide ? 'w' : '', artOk ? 'a' : ''].join('|');
     const was = mCard.dataset.key ? mCard.dataset.key.split('|') : null;
     if (mCard.dataset.key === key) return;
-    // the same game going from sealed to open without a touch here (hold A on the controller): peel it here too
+
     if (was && was[0] === id && id && was[2] === 'true' && !sealed && was[7] === hk && mCard.querySelector('.mc-case.sealed')) { mCard.dataset.key = key; unwrapAnim(1, false); return; }
     mCard.dataset.key = key; mCard.dataset.id = id;
     const ratio = clamp(m.row.style && +m.row.style.ratio || 0.71, 0.5, 1.45);
@@ -1022,8 +933,7 @@
       </div>`;
     if (cover) mCard.querySelector('.mc-cover').appendChild(img(cover));
   }
-  // the second line of buttons: a row up / down and Pick up on the wall; in your hands, put it back (or first the disc
-  // back / the case shut, as B does) and open it / take the disc out (as A does)
+
   const PI = {
     up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>',
     lift: '<path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V5a1.5 1.5 0 0 1 3 0v5M13 10V6a1.5 1.5 0 0 1 3 0v6c0 4-2.2 7-5.5 7S5 17 5 14.5V11a1.5 1.5 0 0 1 3 0"/>',
@@ -1042,7 +952,7 @@
     }
     const top = row && row.i <= 0, bot = row && row.n != null && row.i >= row.n - 1;
     return pill('mrow', -1, 'up', 'Row up', top ? ' off' : '') + (has && !row.wide ? pill('mact', null, 'lift', 'Pick up', ' hi') : '') +
-      (has && !row.wide && artOk ? pill('mart', null, 'art', 'Box art') : '') + pill('mrow', 1, 'down', 'Row down', bot ? ' off' : ''); // (0.3.5) Box art: the Art Studio on this case
+      (has && !row.wide && artOk ? pill('mart', null, 'art', 'Box art') : '') + pill('mrow', 1, 'down', 'Row down', bot ? ' off' : '');
   }
   mCard.addEventListener('click', e => {
     const b = e.target.closest('.mpill'); if (!b || b.classList.contains('off')) return;
@@ -1050,9 +960,6 @@
     if (m === 'mrow') cmd('mrow', +b.dataset.a); else if (m === 'mart') cmd('art'); else cmd(m);
   });
 
-  // ---------- the case in your hands: a drag turns it on the big screen ----------
-  // The turn travels as small steps (degrees), a few times a second at most while the finger moves; the museum eases the
-  // case to them itself. Here the cover only leans a little toward the finger, then springs back.
   let turn = null;
   function turnStart(e, el) {
     if (turn) return;
@@ -1071,7 +978,7 @@
   function turnEnd(e) {
     const t = turn; if (!t || e.pointerId !== t.id) return false;
     turn = null; if (t.raf) cancelAnimationFrame(t.raf);
-    if (Math.abs(t.qx) + Math.abs(t.qy) > 0.5) cmd('mturn', { dx: +t.qx.toFixed(1), dy: +t.qy.toFixed(1) }); // the last bit of the turn
+    if (Math.abs(t.qx) + Math.abs(t.qy) > 0.5) cmd('mturn', { dx: +t.qx.toFixed(1), dy: +t.qy.toFixed(1) });
     const c = mCard.querySelector('.mc-case'); if (c) { c.style.transition = 'transform .5s cubic-bezier(.3,1.4,.5,1)'; c.style.transform = ''; }
     return true;
   }
@@ -1079,11 +986,8 @@
   mWall.addEventListener('pointerup', e => { turnEnd(e); });
   mWall.addEventListener('pointercancel', e => { turnEnd(e); });
 
-  // ---------- the Room drawer: the room's looks as buttons ----------
-  // Lighting, walls, floor, shelves and the gallery pieces (the shelf sends the lists and what's chosen with the wall). A
-  // touch marks the choice here at once and the room on the big screen changes; the shelf's next message confirms it.
   const mRoom = $('mRoom'); let roomOpen = false; const roomPend = new Map();
-  const SW = { // a little swatch for each choice, so the buttons show what they do
+  const SW = {
     light: { gallery: 'linear-gradient(135deg,#ffe0b0,#6a5a3a)', daylight: 'linear-gradient(135deg,#f4f7ff,#9fb6e0)', night: 'linear-gradient(135deg,#ffa860,#3a2a5a)', neon: 'linear-gradient(135deg,#ff2fb4,#22d8ff)', spotlit: 'radial-gradient(circle at 50% 30%,#fff 0,#fff0d6 30%,#1a1a22 70%)', lightsout: 'linear-gradient(135deg,#2a3050,#05060c)' },
     wall: { plaster: '#2a2e3c', wood: 'linear-gradient(90deg,#6b4526,#4a2e18 50%,#6b4526)', brick: 'linear-gradient(#8a3f2c 0 45%,#c9b7a0 45% 55%,#8a3f2c 55%)', wallpaper: 'repeating-linear-gradient(45deg,#3d3550 0 4px,#5a4f72 4px 8px)', green: '#1f3a2b', burgundy: '#4a1c28', navy: '#1a2a4a' },
     floor: { stone: 'linear-gradient(135deg,#6a6d78,#3a3c44)', wood: 'repeating-linear-gradient(90deg,#8a5a30 0 6px,#6e4524 6px 7px)', carpet: '#6a1f2a', checker: 'conic-gradient(#ddd 0 25%,#222 0 50%,#ddd 0 75%,#222 0) 0 0/10px 10px' },
@@ -1116,7 +1020,7 @@
     if (c.dataset.b) c.classList.toggle('on', v); else c.parentNode.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === c));
     cmd('room', { key: k, val: v });
   });
-  // tearing the plastic: drag across it, past about half way it comes off; less and it springs back
+
   let tear = null, tRaf = 0;
   mCard.addEventListener('click', e => { const b = e.target.closest('[data-m="unwrap"]'); if (b) unwrapAnim(1, true); });
   mCard.addEventListener('pointerdown', e => {
@@ -1146,7 +1050,7 @@
   };
   mCard.addEventListener('pointerup', tEnd);
   mCard.addEventListener('pointercancel', tEnd);
-  // the plastic peels off and flies away, a rainbow sweeps across the bare cover, a little glitter; tell the wall (once)
+
   function unwrapAnim(dir, tell) {
     const c = mCard.querySelector('.mc-case.sealed'); if (!c || c.classList.contains('peeling')) return;
     const f = c.querySelector('.film'), sel = MU ? MU.sel : -1, id = mCard.dataset.id || '';
@@ -1165,19 +1069,14 @@
     if (tell && sel >= 0) send({ type: 'cmd', cmd: 'unwrap', arg: sel });
   }
 
-  // ---------- the Art Studio (body.studio: while the top screen's Art Studio is up) ----------
-  // The case only, big in the middle (the focus view's place, without its buttons): the studio sends the game and, for
-  // each part, the picture under its cursor; a new picture goes into its own face (decoded first, no rebuild) and the
-  // case turns to the part being edited (the back, the spine; open on its tray for the disc). Transitions only, no loop
-  // and no sway, so it is still whenever the cursor is. Closing it hands the page back to the shelf's game.
-  let SD = null; // { id, art, tab }
+  let SD = null;
   const SD_TURN = { front: { ry: 22, rx: -6 }, back: { ry: 200, rx: -6 }, spine: { ry: 80, rx: -4 } };
   const isStudio = () => document.body.classList.contains('studio');
   function showStudio(m) {
     if (!m.open || !m.game) {
       if (!isStudio()) return;
       const t = SD && SD.tab; SD = null; document.body.classList.remove('studio'); exitFocus(true);
-      game = null; // the shelf's game comes next and is built again with the pictures really in use
+      game = null;
       if (t && t !== 'case') setTab(t, true);
       return;
     }
@@ -1199,7 +1098,7 @@
   }
   function setFace(p, u) {
     if (!V || !V.boxed) return;
-    if (!u) { game = Object.assign({}, game, { art: Object.assign({}, SD.art, { [p]: null }) }); buildCase(game); placePos(false); return; } // back to the made-up one: built again
+    if (!u) { game = Object.assign({}, game, { art: Object.assign({}, SD.art, { [p]: null }) }); buildCase(game); placePos(false); return; }
     const host = p === 'disc' ? V.box.querySelector('.media .disc') : V.box.querySelector(`.f-${p} .print`); if (!host) return;
     host._u = u; const im = img(u, p === 'spine' ? 'sp' : '');
     im.decode().catch(() => {}).then(() => { if (host._u !== u || !host.isConnected) return; host.textContent = ''; host.appendChild(im); if (p === 'disc') host.classList.add('art'); });
@@ -1211,7 +1110,7 @@
     const t = SD_TURN[part] || SD_TURN.front;
     P.ry = Math.round((P.ry - t.ry) / 360) * 360 + t.ry; P.rx = t.rx; applySpin(true);
   }
-  // ---------- start ----------
+
   window.bsBottom = { recv, demo: () => demoGame(), demoMuseum: () => demoMuseum(), setTab,
     state: () => ({ id: game && game.id, title: game && game.title, tab, open: isOpen(), out: !!(V && V.box && V.box.classList.contains('out')), sent: sent.slice(),
       rx: P.rx, ry: P.ry, pack: V && V.pack, spinning: !!flick, museum: isMuseum(), msel: MU ? MU.sel : null, mitems: MU ? MU.els.size : 0,
@@ -1220,13 +1119,11 @@
       solo: solo.on, srx: solo.rx, sry: solo.ry, shortcuts: scList(), editing: scEdit, theme: document.body.dataset.theme || '', themed: document.body.classList.contains('themed'),
       ctx: CX0 ? CX0.kind : null, apps: apps ? apps.length : null, icons: icons.size, shelves: shelvesNow.length,
       studio: isStudio() ? { id: SD && SD.id, open: isOpen(), art: Object.assign({}, SD && SD.art), menu: !!document.querySelector('.sd, .sd-grid') } : null }) };
-  addEventListener('message', e => { if (e.source === window.parent && e.data && e.data.bsBottomRecv) recv(e.data.bsBottomRecv); }); // a preview inside the main page
+  addEventListener('message', e => { if (e.source === window.parent && e.data && e.data.bsBottomRecv) recv(e.data.bsBottomRecv); });
   setTab(store.get('tab') || 'case', true);
   show(null);
   send({ type: 'ready' });
 
-  // opened directly in a browser (no shelf talking to it): a demo game, so the page can be seen and tested
-  // (?demo=museum shows the museum companion instead)
   const alone = !window.BlackstoneBottom && window.parent === window && !/[?&]demo=0/.test(location.search);
   if (alone) setTimeout(() => { if (!game && !isMuseum()) { if (/[?&]demo=museum/.test(location.search)) recv({ type: 'museum', ...demoMuseum() }); else recv({ type: 'game', game: demoGame(),
     shelves: [['gc', 'GameCube', 15, '#9d8cff', 1], ['ps2', 'PlayStation 2', 42, '#5aa0ff'], ['nds', 'DS', 23, '#c9d1ff'], ['psp', 'PSP', 8, '#ff9f6b'], ['snes', 'Super Nintendo', 31, '#b48cff'], ['media', 'Apps', 12, '#b9a6ff']]

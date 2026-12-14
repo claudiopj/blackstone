@@ -42,23 +42,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * Magazines & guides (0.3.2): the Internet Archive store's downloads, and the reading corner's files.
- * - download: one archive.org file straight to a file (never through the page), up to four ranged connections at once
- *   when the server allows them, resumed after an interruption (the half file and where each connection got to are kept
- *   in the app's storage), progress events, cancel. When complete it goes into "Blackstone Reading/Magazines|Guides/<series>"
- *   beside the ROMs (Storage Access Framework), or the app's own storage when there's no folder it may write.
- * - local: the magazines and guides kept in the app's own storage.
- * - cover: a cover picture (from archive.org, or drawn by the page) saved in the app's storage.
- * - zip: a comic archive's page pictures, unpacked into the app's cache for the reader (or just its first page, as a cover).
- * Everything runs on its own background-priority threads; every call is answered exactly once.
- */
 final class ReadingStore {
     interface Events { void emit(String event, JSObject data); }
 
     private static final String READ_DIR = "Blackstone Reading";
-    private static final int CONNS = 4;                          // ranged connections per file
-    private static final long MIN_SPLIT = 8L * 1024 * 1024;      // smaller files come down in one piece
+    private static final int CONNS = 4;
+    private static final long MIN_SPLIT = 8L * 1024 * 1024;
     private static final long MAX_BYTES = 4L * 1024 * 1024 * 1024;
     private static final int MAX_PAGES = 1500;
     private static final long MAX_UNPACK = 1536L * 1024 * 1024;
@@ -66,8 +55,8 @@ final class ReadingStore {
     private final Context ctx;
     private final String ua;
     private final Events ev;
-    private final Object dirLock = new Object();                 // two downloads finishing together must not both make a folder
-    private final Object unpackLock = new Object();              // one comic unpacked into the page cache at a time
+    private final Object dirLock = new Object();
+    private final Object unpackLock = new Object();
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "blackstone-reading");
@@ -80,7 +69,7 @@ final class ReadingStore {
     private static final class Job {
         final String id;
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        final AtomicBoolean halt = new AtomicBoolean(false);     // one connection failed for good: the others stop too
+        final AtomicBoolean halt = new AtomicBoolean(false);
         final Set<HttpURLConnection> open = Collections.newSetFromMap(new ConcurrentHashMap<>());
         Job(String id) { this.id = id; }
         boolean stopped() { return cancelled.get() || halt.get(); }
@@ -88,8 +77,8 @@ final class ReadingStore {
     }
 
     private static final class Seg {
-        final long start, end;          // inclusive byte range (end = -1: unknown length, read to the end)
-        volatile long pos;              // the next byte to fetch
+        final long start, end;
+        volatile long pos;
         Seg(long start, long end, long pos) { this.start = start; this.end = end; this.pos = pos; }
         boolean done() { return end >= 0 && pos > end; }
     }
@@ -101,7 +90,6 @@ final class ReadingStore {
 
     private static final class NoRanges extends IOException { NoRanges() { super("The server stopped answering byte ranges"); } }
 
-    // ---------- small helpers ----------
     static String safeName(String s) {
         String t = String.valueOf(s).replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
         while (t.startsWith(".")) t = t.substring(1);
@@ -118,7 +106,7 @@ final class ReadingStore {
     }
 
     private static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
-    // a wait that Cancel cuts short (a "slow down" answer can ask for a minute)
+
     private static void nap(Job j, long ms) { long until = System.currentTimeMillis() + ms; while (!j.stopped()) { long left = until - System.currentTimeMillis(); if (left <= 0) break; sleep(Math.min(250, left)); } }
 
     private static JSObject fail(String msg) { JSObject r = new JSObject(); r.put("ok", false); r.put("error", msg); return r; }
@@ -128,7 +116,6 @@ final class ReadingStore {
         return 0;
     }
 
-    // a GET on archive.org (redirects followed by hand, only ever to archive.org), with an optional byte range
     private HttpURLConnection open(Job job, String url, String range) throws IOException {
         String u = url;
         for (int hop = 0; hop < 6; hop++) {
@@ -139,7 +126,7 @@ final class ReadingStore {
             c.setConnectTimeout(20000);
             c.setReadTimeout(45000);
             c.setRequestProperty("User-Agent", ua);
-            c.setRequestProperty("Accept-Encoding", "identity"); // byte ranges are of the file itself
+            c.setRequestProperty("Accept-Encoding", "identity");
             if (range != null) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
             if (code >= 300 && code < 400 && code != 304) {
@@ -160,9 +147,6 @@ final class ReadingStore {
         try { c.disconnect(); } catch (Exception ignored) {}
     }
 
-    // ---------- download ----------
-    // { id, url (https://archive.org/download/...), size, tree, kind: magazine | guide, series, name (no extension), ext }
-    // → { ok, file, name, saved: folder | app, size, existed? } | { ok: false, error, cancelled?, missing?, busy?, status? }
     void download(PluginCall call) {
         final JSObject d = call.getData();
         final String id = call.getString("id", ""), url = call.getString("url", ""), tree = call.getString("tree", "");
@@ -194,8 +178,6 @@ final class ReadingStore {
 
     private static final class Probe { String url; long total = -1; boolean ranges; }
 
-    // where the file really is (after archive.org's redirect to its storage server), its length, and whether it answers
-    // byte ranges: a request for its first byte
     private Probe probe(Job job, String url) throws IOException {
         HttpURLConnection c = null;
         try {
@@ -238,7 +220,7 @@ final class ReadingStore {
                 int n = total >= MIN_SPLIT ? CONNS : 1; long each = total / n;
                 for (int k = 0; k < n; k++) { long s = k * each, e = k == n - 1 ? total - 1 : (k + 1) * each - 1; segs.add(new Seg(s, e, s)); }
                 try (RandomAccessFile raf = new RandomAccessFile(part, "rw")) { raf.setLength(total); }
-            } else segs.add(new Seg(0, p.total > 0 ? p.total - 1 : -1, 0)); // (never the page's guess at the size: a wrong guess cut the file short, or never let it finish)
+            } else segs.add(new Seg(0, p.total > 0 ? p.total - 1 : -1, 0));
         }
         final boolean ranged = p.ranges && total > 0;
         final String from = p.url;
@@ -247,7 +229,7 @@ final class ReadingStore {
         final long tot = total;
         List<Future<?>> fs = new ArrayList<>();
         for (Seg s : segs) if (!s.done()) fs.add(pool.submit(() -> { fetchSeg(job, from, url, part, s, done, ranged); return null; }));
-        // progress for the page (a few times a second) and where each connection got to (for a resume), until all are in
+
         long lastSave = 0;
         while (true) {
             boolean all = true; for (Future<?> f : fs) if (!f.isDone()) { all = false; break; }
@@ -271,7 +253,7 @@ final class ReadingStore {
             if (err instanceof HttpErr) { int st = ((HttpErr) err).status; return st == 429 || st == 503 ? busy(st) : refused(st); }
             JSObject r = fail("The download stopped. Press it again to carry on from where it got to."); r.put("resumable", ranged); return r;
         }
-        if (!ranged) { try (RandomAccessFile raf = new RandomAccessFile(part, "rw")) { raf.setLength(segs.get(0).pos); } } // (a retry that started over leaves nothing of the first try behind)
+        if (!ranged) { try (RandomAccessFile raf = new RandomAccessFile(part, "rw")) { raf.setLength(segs.get(0).pos); } }
         long got = part.length();
         if (got < 2048) { cleanup(part, state); return fail("That file is empty on the Internet Archive."); }
         if (ranged && got != tot) { cleanup(part, state); return fail("The download came out the wrong size. Try again."); }
@@ -288,7 +270,6 @@ final class ReadingStore {
     }
     private static void cleanup(File part, File state) { part.delete(); state.delete(); }
 
-    // one connection's share of the file, retried (carrying on where it got to) after a dropped connection
     private void fetchSeg(Job job, String from, String orig, File part, Seg s, AtomicLong done, boolean ranged) throws IOException {
         int fails = 0; String u = from;
         while (!s.done() && !job.stopped()) {
@@ -297,22 +278,22 @@ final class ReadingStore {
                 c = open(job, u, ranged ? "bytes=" + s.pos + "-" + s.end : null);
                 int code = c.getResponseCode();
                 if (code == 429 || code == 503) throw new HttpErr(code, retryAfterOf(c));
-                if (code == 403 && !u.equals(orig) && fails < 2) { u = orig; throw new IOException("storage server refused: asking again"); } // (a moved file: archive.org points to its new place)
+                if (code == 403 && !u.equals(orig) && fails < 2) { u = orig; throw new IOException("storage server refused: asking again"); }
                 if (code >= 400) throw new HttpErr(code, 0);
                 if (ranged && code != 206) throw new NoRanges();
-                if (ranged) { String cr = c.getHeaderField("Content-Range"); if (cr == null || !cr.trim().startsWith("bytes " + s.pos + "-")) throw new IOException("unexpected range answer"); } // (a different range would corrupt the file)
-                if (!ranged && s.pos > 0) { done.addAndGet(-s.pos); s.pos = 0; } // a whole-file answer starts at the beginning again
+                if (ranged) { String cr = c.getHeaderField("Content-Range"); if (cr == null || !cr.trim().startsWith("bytes " + s.pos + "-")) throw new IOException("unexpected range answer"); }
+                if (!ranged && s.pos > 0) { done.addAndGet(-s.pos); s.pos = 0; }
                 try (InputStream in = new BufferedInputStream(c.getInputStream(), 65536); RandomAccessFile raf = new RandomAccessFile(part, "rw")) {
                     raf.seek(s.pos);
                     byte[] buf = new byte[65536]; int n;
                     while ((n = in.read(buf)) > 0) {
                         if (job.stopped()) throw new IOException("stopped");
                         if (s.end >= 0) { long room = s.end - s.pos + 1; if (room <= 0) break; if (n > room) n = (int) room; }
-                        raf.write(buf, 0, n); s.pos += n; done.addAndGet(n); if (ranged) fails = 0; // (a whole-file retry starts from nothing again: not progress)
+                        raf.write(buf, 0, n); s.pos += n; done.addAndGet(n); if (ranged) fails = 0;
                         if (s.done()) break;
                     }
                 }
-                if (s.end < 0) return; // unknown length: the end of the answer is the end of the file
+                if (s.end < 0) return;
                 if (!s.done()) throw new IOException("connection closed early");
             } catch (NoRanges e) {
                 job.halt.set(true); job.drop(); throw e;
@@ -365,7 +346,6 @@ final class ReadingStore {
         }
     }
 
-    // ---------- where a finished download goes ----------
     private JSObject place(Job job, File part, String treeStr, String kind, String series, String name, String ext, long total) {
         String kindDir = "guide".equals(kind) ? "Guides" : "Magazines", base = safeName(name), file = base + "." + ext;
         String sub = series == null || series.trim().isEmpty() ? null : safeName(series);
@@ -390,7 +370,7 @@ final class ReadingStore {
                 return placed(doc.toString(), shown, "folder", total, false);
             } catch (Exception e) {
                 if (doc != null && made) { try { DocumentsContract.deleteDocument(cr, doc); } catch (Exception ignored) {} }
-                // (falls through: kept in the app's own storage instead)
+
             }
         }
         File dir = new File(new File(new File(ctx.getFilesDir(), "reading"), kindDir), sub == null ? "" : sub);
@@ -413,7 +393,6 @@ final class ReadingStore {
         return r;
     }
 
-    // a folder inside the picked one ("…/tree/<picked>/document/<sub folder>"): that sub folder's id, else the picked folder
     private static String startId(Uri u) {
         List<String> seg = u.getPathSegments();
         if (seg.size() >= 4 && "tree".equals(seg.get(0)) && "document".equals(seg.get(2))) return seg.get(3);
@@ -462,8 +441,6 @@ final class ReadingStore {
         return null;
     }
 
-    // ---------- what's kept in the app's own storage ----------
-    // → { files: [{ kind, dir (inside Magazines / Guides), name, path, size, mtime }] }
     void local(PluginCall call) {
         pool.execute(() -> {
             JSArray out = new JSArray();
@@ -486,8 +463,6 @@ final class ReadingStore {
         }
     }
 
-    // ---------- covers ----------
-    // { name, urls: [archive.org pictures, tried in order] } or { name, b64 } (drawn by the page) → { ok, file }
     void cover(PluginCall call) {
         final String name = safeName(call.getString("name", "cover")), b64 = call.getString("b64", "");
         final JSArray urls = call.getArray("urls", new JSArray());
@@ -517,9 +492,6 @@ final class ReadingStore {
         });
     }
 
-    // ---------- comic archives (.cbz / a .zip of page pictures) ----------
-    // { src (content:// or a path), key, first } → { files: [page pictures in order] }. first: only the first page, kept
-    // with the covers (persistent); else every page, unpacked once into the app's cache (the last few books are kept).
     void zip(PluginCall call) {
         final String src = call.getString("src", ""), key = safeName(call.getString("key", "book"));
         final boolean first = call.getBoolean("first", false);
@@ -542,12 +514,12 @@ final class ReadingStore {
                             }
                         }
                     }
-                } else synchronized (unpackLock) { // (one book unpacked at a time: two opens of the same one never unpack over each other, nor does a trim delete it mid-way)
+                } else synchronized (unpackLock) {
                     File base = new File(ctx.getCacheDir(), "reading-pages"), dir = new File(base, key), mark = new File(dir, ".done");
                     if (mark.isFile()) {
                         boolean whole = true;
                         for (String n : new String(readAll(new FileInputStream(mark), 1 << 20), StandardCharsets.UTF_8).split("\n")) if (!n.isEmpty()) { File f = new File(dir, n); if (f.isFile()) files.put(f.getAbsolutePath()); else whole = false; }
-                        if (!whole) files = new JSArray(); // Android cleared some of its pages: unpacked again
+                        if (!whole) files = new JSArray();
                     }
                     if (files.length() == 0) {
                         deleteTree(dir); dir.mkdirs();
@@ -582,11 +554,10 @@ final class ReadingStore {
         }
         File f = new File(src);
         String p = f.getCanonicalPath(), mine = ctx.getFilesDir().getCanonicalPath();
-        if (!p.startsWith(mine + File.separator)) throw new IOException("Not Blackstone's file"); // only the app's own files by path
+        if (!p.startsWith(mine + File.separator)) throw new IOException("Not Blackstone's file");
         return new FileInputStream(f);
     }
 
-    // a page picture inside an archive (never a folder, a hidden file or a Mac resource fork) → its extension
     private static String imgExt(ZipEntry en) {
         if (en.isDirectory()) return null;
         String n = en.getName().replace('\\', '/'), low = n.toLowerCase(Locale.ROOT);
@@ -620,7 +591,6 @@ final class ReadingStore {
         for (int k = 4; k < all.length; k++) if (!all[k].equals(keep)) deleteTree(all[k]);
     }
 
-    // "page 2" before "page 10"
     static int natural(String a, String b) {
         int i = 0, j = 0, na = a.length(), nb = b.length();
         while (i < na && j < nb) {

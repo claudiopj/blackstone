@@ -1,5 +1,5 @@
-// (beta.14, issue #28) RetroAchievements sign-in check (main/raemu.js) finds PCSX2's settings in a business OneDrive whose
-// Documents folder has its translated name, and in a portable PCSX2. node ci/raemu-test.js
+
+
 const fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
 const R = require('../../main/raemu');
@@ -15,7 +15,7 @@ const cfg = { ra: { user: 'player' }, systems: { ps2: { emulator: exe } } };
   const a = await ps2(); ok(a.state === 'ok' && a.user === 'player' && !JSON.stringify(a).includes('abc'), 'found in a business OneDrive\'s "Dokumente" folder, signed in, no token handed out');
   put(path.join(root, 'PCSX2', 'portable.txt'), ''); put(path.join(root, 'PCSX2', 'inis', 'PCSX2.ini'), '[Achievements]\nEnabled = true\nUsername = player\n');
   ok((await ps2()).state === 'signed-out', 'a portable PCSX2 uses its own folder first (here: not signed in)');
-  // (beta.14) RetroArch (one sign-in for every console it runs), DuckStation, an emulator with no achievements, pop-ups off
+
   const raExe = put(path.join(root, 'RetroArch', 'retroarch.exe'), 'x'), duck = put(path.join(root, 'Duck', 'duckstation-qt-x64-ReleaseLTCG.exe'), 'x'), mel = put(path.join(root, 'melonDS', 'melonDS.exe'), 'x');
   put(path.join(root, 'Duck', 'portable.txt'), ''); put(path.join(root, 'Duck', 'settings.ini'), '[Cheevos]\nEnabled = true\nUsername = player\nToken = t\nNotifications = false\n');
   put(path.join(root, 'RetroArch', 'retroarch.cfg'), 'cheevos_enable = "true"\ncheevos_username = "player"\ncheevos_token = "abc"\n');

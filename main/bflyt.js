@@ -1,6 +1,6 @@
-// BFLYT (Wii U / Cafe layout, big-endian): the pane tree with the bits needed to draw a page — pictures, windows
-// (frames + content), text boxes (position only; e-manual text comes pre-laid-out in a separate file), user data.
-// Layout space: y points up, a pane's translation is relative to its parent's position, its rect hangs off its origin.
+
+
+
 
 function cstr(b, o, max) { let e = o; const end = Math.min(b.length, o + (max || 1e9)); while (e < end && b[e]) e++; return b.toString('latin1', o, e); }
 const rgba = (b, o) => [b[o], b[o + 1], b[o + 2], b[o + 3]];
@@ -31,7 +31,7 @@ function pane(b, o, type) {
     p.colors = [rgba(b, d), rgba(b, d + 4), rgba(b, d + 8), rgba(b, d + 12)];
     p.mat = b.readUInt16BE(d + 16); p.uv = uvSets(b, d + 20, b[d + 18]);
   } else if (type === 'wnd') {
-    p.inflate = [b.readFloatBE(d), b.readFloatBE(d + 4), b.readFloatBE(d + 8), b.readFloatBE(d + 12)]; // l r t b
+    p.inflate = [b.readFloatBE(d), b.readFloatBE(d + 4), b.readFloatBE(d + 8), b.readFloatBE(d + 12)];
     const frames = b[d + 16], c = o + b.readUInt32BE(d + 20), ft = o + b.readUInt32BE(d + 24);
     p.colors = [rgba(b, c), rgba(b, c + 4), rgba(b, c + 8), rgba(b, c + 12)];
     p.mat = b.readUInt16BE(c + 16); p.uv = uvSets(b, c + 20, b[c + 18]);
@@ -44,7 +44,7 @@ function pane(b, o, type) {
   return p;
 }
 
-// user data: [{name, value}] — e-manual pictures name their JPEG here (JpegFileName)
+
 function userData(b, o) {
   const n = b.readUInt16BE(o + 8), out = [];
   for (let i = 0; i < n; i++) {

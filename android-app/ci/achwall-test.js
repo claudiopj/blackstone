@@ -1,8 +1,8 @@
-// Device test (beta.12): the achievements screen as a wall of badges with a card for the one you're on. The browser
-// double's pretend set (?ra=1): 40 achievements, 6 unlocked, story steps, a win condition, missables, every rarity.
-// Checks: one badge each with its rarity rim (all four tiers), the card has the full title and description, the arrows
-// move along and down the wall, S / Y sorts (rarest first, the one you were on still selected), the tabs filter, a click
-// selects, Esc closes; on a Thor-sized screen the card and the wall stay clear of the hint bar.
+
+
+
+
+
 'use strict';
 module.exports = async function achWallPass({ browser, base, check }) {
   const errors = [], o = {};
@@ -14,7 +14,7 @@ module.exports = async function achWallPass({ browser, base, check }) {
     await page.waitForTimeout(1500);
     for (let i = 0; i < 12; i++) { if (await page.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350); }
     await page.keyboard.press('i'); await page.waitForFunction(() => Shelf.getMode() === 'details' && document.querySelector('#dvNav .dv-t[data-s="ach"]'), null, { timeout: 20000, polling: 200 });
-    /* (beta.14: the wall's See all button is on the Details Achievements tab) */
+
     await page.click('#dvNav .dv-t[data-s="ach"]'); await page.waitForFunction(() => { const b = document.getElementById('dAchBtn'); return b && !b.hidden && b.getBoundingClientRect().width > 0; }, null, { timeout: 20000, polling: 200 });
     await page.click('#dAchBtn'); await page.waitForFunction(() => Shelf.getMode() === 'achv' && document.querySelectorAll('#achList .ach').length > 0, null, { timeout: 15000, polling: 200 });
     await page.waitForTimeout(700); return { ctx, page };
@@ -39,7 +39,7 @@ module.exports = async function achWallPass({ browser, base, check }) {
     await page.keyboard.press('e'); await page.waitForTimeout(250); o.got = await st(page);
     await page.keyboard.press('Escape'); await page.waitForTimeout(500); o.closed = await page.evaluate(() => Shelf.getMode());
     await ctx.close();
-    // the Thor's screen: nothing under the hint bar; Y (the controller) sorts
+
     ({ ctx, page } = await open({ width: 853, height: 480 }, true));
     o.thor = await page.evaluate(() => { const h = document.getElementById('achHints').getBoundingClientRect(), c = document.getElementById('achCard').getBoundingClientRect(), l = document.getElementById('achList').getBoundingClientRect();
       return { cardBottom: Math.round(c.bottom), listBottom: Math.round(l.bottom), hintTop: Math.round(h.top), cols: getComputedStyle(document.getElementById('achList')).gridTemplateColumns.split(' ').length }; });

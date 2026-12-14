@@ -1,11 +1,8 @@
-// Device test (beta.12): RomM on the Windows page, with the pretend API (renderer/mock.js): Settings → Accounts & services →
-// RomM (the address, Pair shows the QR card and pairs once approved, the code route, Test, the rows that need a pairing),
-// and the shelf (a RomM game not on this device has the cloud badge; B on its download stops it). Checks results only.
 'use strict';
 module.exports = async function rommUiPass({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await ctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); } catch (e) {}
-    // the scan gives one GameCube game a RomM "not downloaded" mark, as main does for RomM games
+
     let real; Object.defineProperty(window, 'blackstone', { configurable: true, get() { return real; }, set(v) { real = v; const scan = v.scan;
       v.scan = async (...a) => { const out = await scan(...a); const gc = out.find(s => s.id === 'gc'); if (gc && gc.games && gc.games[1]) gc.games[1].romm = { id: 7, cloud: true, size: 1e9 }; return out; };
       v.scanIfChanged = () => v.scan();
@@ -29,7 +26,7 @@ module.exports = async function rommUiPass({ browser, base, check }) {
       o.pairedRows = !!row('Look for new games now') && !!row('Sign out of RomM') && !!row('Show games that aren\'t on this device');
       const t = row('Test the connection'); if (t) { t.click(); for (let i = 0; i < 20 && !/Connected/.test(t.innerText); i++) await w(150); } o.test = t ? t.innerText.replace(/\s+/g, ' ') : '';
       await Settings.close(); await w(800);
-      // the shelf: GameCube's 2nd game is a RomM game not downloaded: its case has the cloud
+
       const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       for (let i = 0; i < 20 && !(Shelf._qs().s === 'gc' || /GameCube/i.test(((document.getElementById('sysWord') || {}).textContent || ''))); i++) { key('ArrowDown'); await w(400); }
       await w(1200); o.cloud = document.querySelectorAll('.slot.cloud').length;

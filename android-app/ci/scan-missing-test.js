@@ -1,11 +1,11 @@
-// Plain Node test (beta.10): games that went missing from the shelf. Builds made-up games folders and scans them with
-// main/scanner.js (sync and async). Run: node android-app/ci/scan-missing-test.js   (also run by ci/issues-test.js)
-//   - Xbox 360 Games on Demand / Arcade packages (no extension, …\00007000\<hash>) are games; a save in the same layout isn't;
-//     an extracted game's data folder adds no extra games
-//   - PS3: a US and a European copy are two boxes (region from the id); a game four folders down is found
-//   - a games folder reached through a link / junction is scanned
-//   - "Hall Pass" and a "Booster" game show on other consoles; on the Switch an update package stays hidden
-//   - a game four folders deep (genre folders) is found
+
+
+
+
+
+
+
+
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..', '..');
@@ -17,12 +17,12 @@ const mk = (p, data) => { const f = path.join(T, p); fs.mkdirSync(path.dirname(f
 const def = id => CONSOLES.find(c => c.id === id);
 const titles = list => list.map(g => g.title + (g.region ? ' [' + g.region + ']' : '')).sort();
 
-// an STFS package header: magic, content type at 0x344, title id at 0x360, display name (UTF-16BE) at 0x411
+
 function stfs(type, titleId, name) {
   const b = Buffer.alloc(0x2000); b.write('CON ', 0, 'latin1'); b.writeUInt32BE(type, 0x344); b.writeUInt32BE(parseInt(titleId, 16), 0x360);
   const u = Buffer.from(name, 'utf16le'); u.swap16(); u.copy(b, 0x411); return b;
 }
-// a PARAM.SFO with TITLE, TITLE_ID, CATEGORY
+
 function sfo(o) {
   const keys = Object.keys(o), n = keys.length; let keyTab = Buffer.concat(keys.map(k => Buffer.from(k + '\0', 'utf8')));
   const datas = keys.map(k => { const s = Buffer.from(String(o[k]) + '\0', 'utf8'); const l = Math.ceil(s.length / 4) * 4; const d = Buffer.alloc(l); s.copy(d); return d; });
@@ -34,7 +34,7 @@ function sfo(o) {
 
 (async () => {
   try {
-    // ---- Xbox 360 ----
+
     mk('x360/Content/0000000000000000/545407F2/00007000/0123456789ABCDEF0123456789ABCDEF01234567', stfs(0x7000, '545407F2', 'Made Up Racer'));
     mk('x360/Content/0000000000000000/545407F2/00007000/0123456789ABCDEF0123456789ABCDEF01234567.data/Data0000');
     mk('x360/Content/0000000000000000/58410A5D/000D0000/89ABCDEF0123456789ABCDEF0123456789ABCDEF', stfs(0xD0000, '58410A5D', 'Tiny Arcade Game'));
@@ -45,18 +45,18 @@ function sfo(o) {
       JSON.stringify(titles(x)) === JSON.stringify(['Extracted Game', 'Made Up Racer', 'Tiny Arcade Game']), JSON.stringify(titles(x)));
     check('Xbox 360: the background scan finds the same', JSON.stringify(titles(xa)) === JSON.stringify(titles(x)), JSON.stringify(titles(xa)));
 
-    // ---- PS3 ----
+
     const ps3game = (dir, id, title) => { mk(dir + '/PS3_GAME/USRDIR/EBOOT.BIN'); mk(dir + '/PS3_GAME/PARAM.SFO', sfo({ CATEGORY: 'DG', TITLE: title, TITLE_ID: id })); };
     ps3game('ps3/Made Up Quest [BLUS31234]', 'BLUS31234', 'Made Up Quest'); ps3game('ps3/Made Up Quest [BLES01234]', 'BLES01234', 'Made Up Quest');
     ps3game('ps3/Action/Shooters/Deep Shooter', 'BCUS98765', 'Deep Shooter');
     mk('ps3/dev_hdd0/game/NPUB30001/USRDIR/EBOOT.BIN'); mk('ps3/dev_hdd0/game/NPUB30001/PARAM.SFO', sfo({ CATEGORY: 'HG', TITLE: 'Download Game', TITLE_ID: 'NPUB30001' }));
-    mk('ps3/dev_hdd0/game/BLUS31234/USRDIR/EBOOT.BIN'); mk('ps3/dev_hdd0/game/BLUS31234/PARAM.SFO', sfo({ CATEGORY: 'GD', TITLE: 'Made Up Quest', TITLE_ID: 'BLUS31234' })); // (its patch: not a game)
+    mk('ps3/dev_hdd0/game/BLUS31234/USRDIR/EBOOT.BIN'); mk('ps3/dev_hdd0/game/BLUS31234/PARAM.SFO', sfo({ CATEGORY: 'GD', TITLE: 'Made Up Quest', TITLE_ID: 'BLUS31234' }));
     const p = scanner.scanSystem(def('ps3'), { romDirs: [path.join(T, 'ps3')] }, true);
     check('PS3: a US and a European copy are two boxes, a game in genre folders is found, a download game too, a patch isn\'t',
       JSON.stringify(titles(p)) === JSON.stringify(['Deep Shooter [USA]', 'Download Game [USA]', 'Made Up Quest [Europe]', 'Made Up Quest [USA]']), JSON.stringify(titles(p)));
     check('PS3: regions from ids', scanner.ps3Region('BLJM60001') === 'Japan' && scanner.ps3Region('NPEB00001') === 'Europe' && scanner.ps3Region('BCAS20001') === 'Asia' && scanner.ps3Region('XYZ') === '', '');
 
-    // ---- a link / junction to a folder elsewhere; deep folders; the update words ----
+
     mk('elsewhere/Linked Game (USA).sfc'); mk('snes/A/B/C/Deep Game (USA).sfc'); mk('snes/Plain Game (USA).sfc');
     let linked = true; try { fs.symlinkSync(path.join(T, 'elsewhere'), path.join(T, 'snes', 'Linked'), 'junction'); } catch (e) { linked = false; console.log('(no link made: ' + e.code + ')'); }
     const s = scanner.scanSystem(def('snes'), { romDirs: [path.join(T, 'snes')] }, true), sa = await scanner.scanSystemAsync(def('snes'), { romDirs: [path.join(T, 'snes')] }, true);

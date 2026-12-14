@@ -1,30 +1,25 @@
-/* Full-screen Settings (settings.js). Laid out on a 1920-wide design canvas that is scaled to the window (and by the
-   Interface size and Fit to TV settings). Every class is prefixed bss- so nothing collides with the shelf's styles.
-   One look throughout: a dark surface tinted by the theme, a clean list with hairlines, and a single gliding highlight
-   (the same family as the sidebar's selected item). */
+
 #bss{position:fixed;inset:0;z-index:55;display:none;overflow:hidden;font-family:var(--ui,'Mona Sans',system-ui,sans-serif);color:#eef0f6;user-select:none;-webkit-user-select:none;
   --line:rgba(255,255,255,.07);--ink:#f3f5fb;--ink2:#d5d9e6;--dim:#a4abbf;--faint:#7c8399;--acc:#6b8cff;--acc2:#a9bfff;--ok:#45d483;--warn:#ffb547;--bad:#ff6b6b;--tint:#6a5cff;
   --hl:linear-gradient(90deg,color-mix(in srgb,var(--acc) 30%,transparent),color-mix(in srgb,var(--acc) 13%,transparent));
   --hlRing:inset 0 0 0 2px color-mix(in srgb,var(--acc2) 85%,transparent);--hlGlow:0 10px 34px -10px color-mix(in srgb,var(--acc) 70%,transparent),0 0 0 1px rgba(0,0,0,.25)}
 #bss.on{display:block}
-/* fades in over the shelf and out to it (it used to cut in and out). The shelf behind is hidden (bss-cover) only once
-   the fade in has finished, and shown again before the fade out starts (settings.js cover), so it never flashes empty */
+
 #bss{opacity:0;transition:opacity .2s cubic-bezier(.4,0,.2,1),display .2s allow-discrete}
 #bss.on{opacity:1;transition:opacity .26s cubic-bezier(.4,0,.2,1),display .26s allow-discrete}
 @starting-style{#bss.on{opacity:0}}
-#bss.warm:not(.on){display:block;opacity:.004;pointer-events:none;transition:none} /* prewarm: drawn once, unseen */
+#bss.warm:not(.on){display:block;opacity:.004;pointer-events:none;transition:none}
 #bss:not(.on){pointer-events:none}
 body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 #bss *{box-sizing:border-box}
 .bss-stage{position:absolute;left:0;top:0;transform-origin:0 0;font:500 16px/1.35 var(--ui,'Mona Sans',system-ui,sans-serif);letter-spacing:.005em}
-/* the surface: opaque, a soft glow of the theme's colour, a little grain and a vignette; only a live preview lets the shelf through */
+
 .bss-bg{position:absolute;inset:0;transition:opacity .35s ease;will-change:transform;transform:translateZ(0);
   background:radial-gradient(1300px 760px at 78% -12%,color-mix(in srgb,var(--tint) 24%,transparent),transparent 70%),radial-gradient(1000px 640px at 18% 118%,color-mix(in srgb,var(--tint) 12%,transparent),transparent 70%),linear-gradient(180deg,#0d0f1a,#07080e 70%)}
 .bss-bg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 55% 45%,transparent 55%,rgba(0,0,0,.5))}
 .bss-bg::after{content:"";position:absolute;inset:0;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .bss-mus{position:absolute;inset:0;opacity:0;transition:opacity .35s,filter .35s;background:radial-gradient(ellipse 70% 60% at 62% 38%,var(--mus0,#3b2b1c),#0b0806 80%)}
-/* the Museum page keeps the usual Settings surface (the warm room tint read as a different theme); the room preview
-   only shows while peeking at it */
+
 .bss-stage.peek .bss-mus.on~.bss-bg{opacity:0}
 .bss-mus i{position:absolute;left:0;right:0;bottom:0;height:34%;background:var(--musFloor,#2a2520);opacity:.55;mask:linear-gradient(180deg,transparent,#000 40%)}
 .bss-root{position:absolute;inset:0;display:grid;grid-template-columns:400px 1fr 470px}
@@ -33,7 +28,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-stage.peek .bss-row:not(.cur),.bss-stage.peek .bss-head,.bss-stage.peek .bss-lead,.bss-stage.peek .bss-title,.bss-stage.peek .bss-crumb{opacity:.3}
 .bss-stage.peek .bss-info{opacity:.25}
 
-/* ---------- the sidebar (the reference look) ---------- */
+
 .bss-side{position:relative;padding:44px 0 120px 48px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;scrollbar-width:none;border-right:1px solid var(--line);min-width:0;background:rgba(5,6,11,.94)}
 .bss-side::-webkit-scrollbar{display:none}
 .bss-brand{font-weight:800;font-size:15px;line-height:1;letter-spacing:.32em;color:var(--dim);margin:0 0 18px 14px}
@@ -59,7 +54,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-nav:hover{color:var(--ink)}
 .bss-ver{margin:auto 0 0 14px;font-size:14px;color:var(--faint)}
 
-/* ---------- the page ---------- */
+
 .bss-page{position:relative;padding:44px 56px 122px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
 .bss-crumb{font-weight:700;font-size:14px;line-height:1;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin-bottom:12px;white-space:pre;transition:opacity .3s}
 .bss-title{font-weight:700;font-size:46px;line-height:1.08;letter-spacing:-.015em;margin:0 0 8px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
@@ -76,7 +71,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-scroll.enter{animation:bssenter .16s cubic-bezier(.2,.8,.2,1)}
 @keyframes bssenter{from{opacity:.35;transform:translateY(10px)}}
 .bss-list{position:absolute;left:0;right:0;top:0;padding-top:12px;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-/* the one highlight that glides from row to row */
+
 .bss-hl{position:absolute;left:0;top:0;width:100%;height:76px;border-radius:16px;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow);opacity:0;pointer-events:none;z-index:0;
   transition:transform .14s cubic-bezier(.2,.8,.2,1),height .14s cubic-bezier(.2,.8,.2,1),width .14s cubic-bezier(.2,.8,.2,1),opacity .18s,background .2s,box-shadow .2s}
 .bss-hl.on{opacity:1}
@@ -104,7 +99,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 @keyframes bsspress{40%{transform:scale(.985)}}
 .bss-row.flash{animation:bssflash 1.2s ease-out}
 @keyframes bssflash{0%,30%{box-shadow:0 0 0 6px rgba(143,176,255,.5)}100%{box-shadow:0 0 0 0 rgba(143,176,255,0)}}
-/* values */
+
 .bss-val{display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:22px;font-weight:600;color:#c9cee0;flex:none;max-width:60%;min-width:0;transition:color .14s}
 .bss-row.cur .bss-val{color:#fff}
 .bss-val .vt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:500;color:var(--dim)}
@@ -131,7 +126,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-bar i{position:absolute;inset:0;border-radius:10px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 75%,#fff 0%),var(--acc2));transform-origin:0 50%;transition:transform .14s cubic-bezier(.2,.8,.2,1)}
 .bss-bar b{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);transition:left .14s cubic-bezier(.2,.8,.2,1),transform .14s}
 .bss-row.cur .bss-bar b{transform:scale(1.08)}
-/* status chips */
+
 .bss-st{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .bss-st i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:14px;font-weight:800;color:#06210f}
 .bss-st.ok{color:#8ff0b5}.bss-st.ok i{background:var(--ok)}.bss-st.ok i::before{content:"✓"}
@@ -140,20 +135,20 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-st.warn{color:#ffd08a}.bss-st.warn i{background:var(--warn);color:#2a1800}.bss-st.warn i::before{content:"!"}
 .bss-st.busy{color:#ffd08a}.bss-st.busy i{width:18px;height:18px;margin:0 3px;background:none;border:2.5px solid var(--warn);border-right-color:transparent;animation:bssspin .8s linear infinite}
 @keyframes bssspin{to{transform:rotate(360deg)}}
-/* text being typed */
+
 .bss-edit{flex:1;min-width:0;font:500 20px/1.2 var(--ui,'Mona Sans',sans-serif);color:#fff;background:rgba(0,0,0,.4);border:0;box-shadow:inset 0 0 0 2px var(--acc2);border-radius:12px;padding:10px 14px;outline:none}
 .bss-editv{flex:1;min-width:0;font:500 20px/1.2 var(--ui,'Mona Sans',sans-serif);color:#fff;background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 2px var(--acc2);border-radius:12px;padding:10px 14px;white-space:pre;overflow:hidden;display:flex;justify-content:flex-end}
 .bss-editv .c{width:2px;height:24px;background:var(--acc2);animation:bssblink 1s steps(1) infinite;flex:none;align-self:center}
 .bss-row.editing .bss-val{min-width:0;flex:1;max-width:66%}
-/* theme tiles */
-.bss-tiles{display:flex;gap:10px;flex:0 1 auto;min-width:0;padding:6px 0} /* tiles narrow a little rather than spill out of the row (Extra large on a 16:9 screen) */
+
+.bss-tiles{display:flex;gap:10px;flex:0 1 auto;min-width:0;padding:6px 0}
 .bss-tile{position:relative;flex:0 1 auto;min-width:64px;width:112px;height:80px;border-radius:14px;overflow:hidden;opacity:.6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:opacity .18s,transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
 .bss-tile .sw2{position:absolute;inset:0}
 .bss-tile span{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 6px;font-size:14px;font-weight:600;color:#fff;background:linear-gradient(180deg,transparent,rgba(0,0,0,.75));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bss-tile.on{opacity:1;transform:translateY(-3px);box-shadow:inset 0 0 0 2px #fff,0 10px 26px -8px rgba(0,0,0,.6)}
 .bss-row.theme{min-height:118px}
 .bss-row.theme .lbl{min-width:120px}
-/* the console grid */
+
 .bss-consoles{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:8px}
 .bss-ctile{position:relative;padding:20px 22px;border-radius:16px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);cursor:pointer;min-width:0;transition:background .14s}
 .bss-ctile:hover{background:rgba(255,255,255,.06)}
@@ -165,7 +160,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-ctile.ok em::before{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 60%,transparent)}.bss-ctile.warn em::before{background:var(--warn)}.bss-ctile.off{opacity:.6}
 .bss-empty{padding:40px 22px;font-size:22px;color:var(--dim)}
 
-/* ---------- the info panel ---------- */
+
 .bss-info{padding:186px 56px 130px 36px;transition:opacity .3s;min-width:0}
 .bss-root.narrow .bss-info{padding:186px 32px 130px 22px}
 .bss-card{border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);padding:30px 32px}
@@ -182,7 +177,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-meta div::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8;flex:none}
 .bss-meta .chg{color:#ffc978}.bss-meta .pv{color:var(--acc2)}.bss-meta .ok{color:#8ff0b5}.bss-meta .bad{color:#ff9a9a}
 
-/* ---------- the on-screen keyboard ---------- */
+
 .bss-osk{position:absolute;left:400px;right:0;bottom:0;padding:22px 56px 118px;background:linear-gradient(180deg,rgba(12,14,24,.97),#090a12);border-top:1px solid rgba(255,255,255,.08);box-shadow:0 -20px 50px rgba(0,0,0,.45);transform:translateY(105%);visibility:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s;z-index:3}
 .bss-osk.on{transform:none;visibility:visible;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 .bss-krow{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
@@ -194,7 +189,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-key.go.cur{box-shadow:inset 0 0 0 2px #fff,var(--hlGlow)}
 .bss-key.lit{color:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc2)}
 
-/* ---------- the hint bar: the shelf's glass pill, at couch size ---------- */
+
 .bss-hints{position:absolute;left:400px;right:0;bottom:26px;display:flex;justify-content:center;pointer-events:none;z-index:4;transition:opacity .3s}
 .bss-pill{display:inline-flex;align-items:center;gap:4px;padding:7px 9px;border-radius:999px;background:rgba(14,16,28,.82);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 12px 30px -10px rgba(0,0,0,.6);pointer-events:auto;max-width:calc(100% - 40px);overflow:hidden}
 .bss-pill .h{display:inline-flex;align-items:center;gap:10px;padding:7px 15px;border-radius:999px;font-size:18px;font-weight:500;color:#dfe3ee;white-space:nowrap;cursor:pointer;transition:background .12s}
@@ -208,7 +203,7 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-toast{position:absolute;left:50%;top:40px;transform:translate(-50%,-20px);opacity:0;padding:13px 26px;border-radius:999px;background:rgba(18,20,32,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 14px 34px -12px rgba(0,0,0,.7);font-size:19px;transition:opacity .25s,transform .25s;pointer-events:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6}
 .bss-toast.on{opacity:1;transform:translate(-50%,0)}
 
-/* ---------- Large / Extra large: a narrower canvas ---------- */
+
 .bss-root.narrow .bss-side{padding:36px 0 110px 36px}
 .bss-root.narrow .bss-nav{height:42px;font-size:19px;margin-right:16px;padding:0 14px}
 .bss-root.narrow .bss-grp{margin:10px 0 4px 12px}
@@ -232,16 +227,13 @@ body.reduce-motion .bss-list,body.reduce-motion .bss-osk,body.reduce-motion .bss
 body.bss-reduce .bss-list,body.bss-reduce .bss-osk,body.bss-reduce .bss-hl{transition:none}
 body.bss-reduce .bss-scroll.enter,body.bss-reduce .bss-row.press,body.bss-reduce .bss-val .txt b{animation:none}
 
-/* while Settings covers the screen the shelf behind isn't painted at all (it comes back for a live preview) */
+
 body.bss-cover #app>:not(#bss):not(#setup):not(#toast):not(.bg-layer):not(.theme-fx):not(.theme-canvas):not(.vignette){visibility:hidden}
 
-/* Fit to TV: #app is scaled by --safe (style.css); Settings fills the screen itself and shrinks only its content (fit()) */
+
 body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 
-/* ---------- Art Studio (1.67, settings.js "Art Studio"): sub-views of Art & manuals, laid out like the owner's mockup
-   (scratchpad/studio/art-studio-mockup.html) on the same tokens. The page takes the info column's room; grids are
-   absolutely placed tiles (only the rows in view exist) moved with transforms; pictures fade in over placeholders of
-   the same size, so nothing shifts when a thumbnail lands. ---------- */
+
 .bss-root.studio{grid-template-columns:400px 1fr 0}
 .bss-root.studio.narrow{grid-template-columns:360px 1fr 0}
 .bss-root.studio .bss-info{display:none}
@@ -258,7 +250,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-empty.card b{display:block;font-size:23px;color:var(--ink);margin-bottom:8px}
 .bsa-empty.card p{margin:0 0 20px;font-size:18px;line-height:1.5}
 .bsa-empty .btn{display:inline-flex;align-items:center;height:46px;padding:0 22px;border-radius:999px;background:#ebebf0;color:#10121a;font-size:17px;font-weight:600;cursor:pointer;box-shadow:0 10px 30px -10px rgba(110,130,255,.6)}
-/* pictures: a placeholder underneath, the image fades in on top */
+
 .bsa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .28s ease;display:block}
 .bsa img.on{opacity:1}.bsa img.now{transition:none}.bsa img.bad{display:none}
 .bsa-ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10% 9%;background:radial-gradient(circle at 70% 25%,rgba(255,255,255,.08),transparent 60%),linear-gradient(160deg,#1c2034,#0b0d16);color:rgba(255,255,255,.55);font-weight:700;font-size:15px;line-height:1.15}
@@ -269,7 +261,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-ph.disc{border-radius:50%;background:radial-gradient(circle,#0b0d16 0 9%,rgba(220,225,235,.25) 9.5% 15%,#1c2034 15.5%,#0e1120 72%)}
 .bsa-ph.spine{align-items:center;justify-content:center;padding:0;writing-mode:vertical-rl;font-size:12px;letter-spacing:.06em;color:#fff;background:#1b1b22;text-transform:uppercase}
 .bsa-ph.mini{background:linear-gradient(160deg,#20243a,#0b0d16)}
-/* the job pill (a shelf style re-fetching in the background) */
+
 .bsa-job{position:absolute;right:56px;top:44px;display:none;align-items:center;gap:12px;padding:12px 18px 14px;border-radius:14px;background:rgba(10,12,22,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font-size:16px;color:var(--ink2);z-index:3;cursor:pointer;overflow:hidden;max-width:620px;white-space:nowrap}
 .bsa-job.on{display:flex}
 .bss-root.studio .bsa-job{right:60px}
@@ -279,7 +271,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-job .x{color:var(--faint);font-size:14px}.bsa-job:hover .x{color:#fff}.bsa-job.end .x{display:none}
 .bsa-job .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}
 .bsa-job .bar i{position:absolute;inset:0;background:var(--acc2);transform-origin:0 50%;transform:scaleX(0);transition:transform .3s}
-/* the sidebar's consoles under Art & manuals */
+
 .bss-subnav{display:none;margin:4px 22px 6px 18px;padding-left:16px;border-left:1px solid rgba(255,255,255,.14);flex-direction:column;gap:2px;flex:none}
 .bss-subnav.on{display:flex}
 .bss-snav{display:flex;align-items:center;gap:12px;height:38px;padding:0 14px;border-radius:12px;font-size:17px;color:var(--ink2);cursor:pointer;white-space:nowrap}
@@ -287,7 +279,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bss-snav .dot{width:8px;height:8px;border-radius:50%;background:var(--acc2);opacity:.55;flex:none}
 .bss-snav .n{margin-left:auto;font-size:14px;color:var(--faint)}
 .bss-snav.cur{background:rgba(255,255,255,.06);color:#fff}.bss-snav.cur .dot{opacity:1;background:var(--acc)}
-/* pills (filters, the shelf style button) */
+
 .bsa-top{height:104px}
 .bsa-pills{display:flex;gap:10px;align-items:center}
 .bsa-sp{flex:1}
@@ -302,22 +294,18 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-legend span{display:flex;align-items:center;gap:8px}.bsa-legend .k{color:var(--faint)}
 .bsa-legend i{width:16px;height:12px;border-radius:4px;display:inline-block;background:rgba(69,212,131,.35)}
 .bsa-legend i.lo{background:rgba(255,181,71,.35)}.bsa-legend i.miss{background:none;box-shadow:inset 0 0 0 1.5px #ff8f8f}.bsa-legend i.lk{background:rgba(107,140,255,.35);box-shadow:inset 0 0 0 1.5px var(--acc2)}
-/* the games grid */
-/* no mask on the scrolling grids: a mask makes the compositor draw every tile layer into an offscreen surface on each
-   frame of a scroll (software compositing: 41 → 56 fps on a held d-pad, 600 games). The edges fade with two overlays in
-   the page's own background colours instead */
+
+
 .bsa-vp{position:absolute;left:-14px;right:-14px;top:104px;bottom:0;overflow:hidden;padding:0 14px}
 .bsa-vp::before,.bsa-vp::after,.bsa-cvp::before,.bsa-cvp::after{content:"";position:absolute;left:0;right:0;z-index:3;pointer-events:none}
-/* each strip is painted with the page background itself (.bss-bg's gradients, lined up with the stage through --fx / --fy0
-   / --fy1 / --fw / --fh, set once per build by fadeFix in settings.js; the flat grey stands in for its 3.5% noise) and masked from opaque to clear. A static strip:
-   its mask is painted once, never per frame */
+
 .bsa-vp::before,.bsa-vp::after,.bsa-cvp::before,.bsa-cvp::after{
   background:linear-gradient(rgba(128,128,128,.03),rgba(128,128,128,.03)),radial-gradient(ellipse 85% 80% at 55% 45%,transparent 55%,rgba(0,0,0,.5)),radial-gradient(1300px 760px at 78% -12%,color-mix(in srgb,var(--tint) 24%,transparent),transparent 70%),radial-gradient(1000px 640px at 18% 118%,color-mix(in srgb,var(--tint) 12%,transparent),transparent 70%),linear-gradient(180deg,#0d0f1a,#07080e 70%);
   background-size:calc(var(--fw,1920) * 1px) calc(var(--fh,1080) * 1px);background-repeat:no-repeat}
 .bsa-vp::before,.bsa-cvp::before{top:0;height:12px;background-position:calc(var(--fx,0) * -1px) calc(var(--fy0,0) * -1px);-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
 .bsa-vp::after,.bsa-cvp::after{bottom:0;height:34px;background-position:calc(var(--fx,0) * -1px) calc(var(--fy1,0) * -1px);-webkit-mask:linear-gradient(transparent,#000);mask:linear-gradient(transparent,#000)}
 .bsa-grid{position:relative;margin-top:14px;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-/* each tile (and card) is its own layer: one added while the grid scrolls doesn't make the others draw again */
+
 .bsa-grid,.bsa-cgrid{will-change:transform}
 .bsa-tile,.bsa-card{will-change:transform;contain:layout paint style}
 .bsa-tile{position:absolute;left:0;top:0;cursor:pointer}
@@ -328,7 +316,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-chl{border-radius:18px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 2px rgba(255,255,255,.9),0 18px 44px -14px color-mix(in srgb,var(--acc) 75%,transparent)}
 .bsa-thl.on,.bsa-chl{opacity:1}
 .bsa-tile .cv{position:relative;border-radius:6px;overflow:hidden;background:#0b0d16}
-.bsa-tile .t{font-size:15px;font-weight:500;margin-top:9px;overflow:hidden;color:var(--ink2);height:40px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere} /* (1.80: two lines before the ellipsis) */
+.bsa-tile .t{font-size:15px;font-weight:500;margin-top:9px;overflow:hidden;color:var(--ink2);height:40px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .bsa-tile.sel .t{color:#fff}
 .bsa-tile .lock{position:absolute;top:16px;right:16px;width:28px;height:28px;border-radius:50%;background:rgba(10,12,20,.85);display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.2);color:#fff;z-index:1}
 .bsa-tile .lock svg{width:14px;height:14px}
@@ -337,7 +325,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-tile .sl.miss{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,107,107,.7);color:#ff8f8f}
 .bsa-tile .sl.lo{background:rgba(255,181,71,.16);color:#ffc977}
 .bsa-tile .sl.lk{background:rgba(107,140,255,.2);color:var(--acc2);box-shadow:inset 0 0 0 1.5px rgba(169,191,255,.6)}
-/* (1.80) each part as a little picture of itself plus a mark (✓ ! × •): readable without the letters or the colours */
+
 .bsa-tile .sl{display:flex;align-items:center;justify-content:center;gap:3px;height:26px}
 .bsa-tile .sl svg{width:15px;height:15px;flex:none}
 .bsa-tile .sl b{font-size:12px;font-weight:700;line-height:1;width:8px;text-align:center}
@@ -351,14 +339,14 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-legend .st.miss b{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,107,107,.7);color:#ff8f8f}
 .bsa-legend .st.lk b{background:rgba(107,140,255,.2);color:var(--acc2)}
 .bsa-legend .pk+.st{margin-left:10px;padding-left:22px;border-left:1px solid var(--line)}
-/* the highlighted game's strip under the grid */
+
 .bsa-gi{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;align-items:center;gap:16px;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line);font-size:15px;color:var(--dim);overflow:hidden;white-space:nowrap}
 .bsa-gi:empty{opacity:0}
 .bsa-gi b{color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 .bsa-gi span{flex:none}
 .bsa-pill.zero{opacity:.45}
 .bsa-pill.fix{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc2) 70%,transparent);color:#fff;background:color-mix(in srgb,var(--acc) 22%,transparent)}
-/* fake covers on the style cards */
+
 .bsa-fc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:10% 8%;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6);line-height:1.02;font-size:13px;
   background:radial-gradient(circle at 70% 30%,hsl(var(--h),85%,60%),transparent 60%),linear-gradient(160deg,hsl(var(--h),58%,30%),#05060c)}
 .bsa-fc .ban{position:absolute;left:0;right:0;top:0;height:13%;display:flex;align-items:center;padding-left:6%;font-size:.62em;font-weight:700;letter-spacing:.05em;text-shadow:none}
@@ -367,7 +355,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-fc.scan{filter:blur(.5px) saturate(.85) contrast(.95)}
 .bsa-fc.scan::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
 .bsa-fc.jp{background:radial-gradient(circle at 70% 35%,hsl(var(--h),72%,62%),transparent 62%),linear-gradient(160deg,#f5f1e6,#e2dccb);color:#111;text-shadow:none}
-/* the shelf style screen */
+
 .bsa-presets{display:grid;grid-template-columns:repeat(6,1fr);gap:18px;margin-top:6px}
 .bsa-pre{position:relative;border-radius:20px;padding:14px 14px 18px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1),background .14s,box-shadow .14s;min-width:0}
 .bsa-pre.sel{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px #fff,0 18px 44px -14px color-mix(in srgb,var(--acc) 75%,transparent);transform:translateY(-4px)}
@@ -389,14 +377,13 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-ppi .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
 .bsa-ppi .v{font-size:19px;font-weight:600;margin-top:6px;display:flex;align-items:center;gap:8px;color:#fff;white-space:nowrap}.bsa-ppi .v small{font-size:13px;color:var(--faint);font-weight:500}
 .bsa-ppi.follow:not(.cur) .v span{color:var(--ink2)}
-/* the case preview */
+
 .bsa-pv{position:relative;border-radius:22px;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 65%),rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;align-items:center;padding:26px 26px 22px;min-width:0;height:100%;max-height:640px}
 .bsa-pv .k{align-self:flex-start;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);font-weight:600}
 .bsa-scene{position:relative;perspective:1400px;width:100%;height:430px;display:grid;place-items:center;flex:none}
 .bsa-turn{transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,.7,.2,1);cursor:pointer}
 .bsa-turn.turned{transform:rotateY(180deg)}
-/* (beta.9) the case takes the shape of the game's front art (--ar, its width : height, set by casePaint), at the same
-   height, never wider than --mw: a 3DS, PSP, Switch, Blu-ray or cartridge box shows whole instead of cropped to a DVD case */
+
 .bsa-case{--h:350px;--ar:.714;--mw:340px;position:relative;width:min(calc(var(--h) * var(--ar)),var(--mw));height:calc(min(calc(var(--h) * var(--ar)),var(--mw)) / var(--ar));transform-style:preserve-3d;animation:bsaturn 9s ease-in-out infinite;transition:width .25s,height .25s}
 @keyframes bsaturn{0%,100%{transform:rotateY(-24deg) rotateX(6deg)}50%{transform:rotateY(18deg) rotateX(4deg)}}
 .bsa-case>div{position:absolute;overflow:hidden;background:#15161c}
@@ -417,7 +404,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-pv .why{font-size:15px;color:var(--dim);margin-top:6px;text-align:center;line-height:1.5;max-width:440px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .bsa-ghl{position:absolute;left:0;top:0;right:0;height:76px;border-radius:16px;background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow);transition:transform .14s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:0}
 .bsa-card.dk .use{left:auto;right:16px;top:16px}
-/* 1.68: the whole-game lock switch (under the picker's parts list); action cards after the candidates */
+
 .bsa-glock{position:relative;display:flex;align-items:center;gap:16px;height:84px;padding:0 20px;margin-bottom:12px;border-radius:16px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:background .14s,box-shadow .14s}
 .bsa-glock.cur{background:var(--hl);box-shadow:var(--hlRing),var(--hlGlow)}
 .bsa-glock .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);color:var(--dim);flex:none;transition:background .14s,color .14s}.bsa-glock .ic svg{width:18px;height:18px}
@@ -429,15 +416,15 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-glock .sw i{position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#cfd2dc;transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s}
 .bsa-glock.on .sw{background:var(--acc2)}.bsa-glock.on .sw i{transform:translateX(26px);background:#fff}
 .bsa-glock .v{width:34px;font-size:15px;font-weight:600;color:var(--dim);flex:none}.bsa-glock.on .v{color:#fff}
-/* the shelf-style screen: pictures kept because they may be the user's */
-/* a locked game on the grid */
+
+
 .bsa-tile .in.fz{box-shadow:inset 0 0 0 1.5px rgba(169,191,255,.45)}
 .bsa-legend .lki{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(10,12,20,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25);color:#fff}.bsa-legend .lki svg{width:10px;height:10px}
-/* Pick exact */
+
 .bsa-pk{display:grid;height:100%}
 .bsa-parts{position:relative;display:flex;flex-direction:column;gap:10px}
 .bsa-parts .bsa-ghl{height:92px}
-/* the parts column has the cursor (left from the cards): the ring is on the part; otherwise the current part is only lit */
+
 .bsa-parts .bsa-ghl:not(.focus){box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)}.bsa-pk.inparts .bsa-cgrid .bsa-chl{transition:opacity .14s}
 .bsa-part{position:relative;z-index:1;display:flex;align-items:center;gap:14px;height:92px;padding:0 16px;border-radius:16px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;flex:none}
 .bsa-part.on{background:transparent;box-shadow:none}
@@ -470,7 +457,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 .bsa-card .chip.wait{color:var(--faint)}
 .bsa-card.failed .im,.bsa-card.failed .ed,.bsa-card.failed .src{opacity:.4}
 .bsa-card .q{display:flex;gap:3px;margin-left:auto;align-items:center}.bsa-card .q i{width:7px;height:7px;border-radius:2px;background:rgba(255,255,255,.18)}.bsa-card .q i.f{background:var(--acc2)}
-/* Large / Extra large (narrower canvas) */
+
 .bss-root.narrow .bsa-pre .bsa-fc{font-size:10px}
 .bss-root.narrow .bsa-presets{gap:12px}.bss-root.narrow .bsa-pre .im{height:190px}.bss-root.narrow .bsa-pre b{font-size:19px}.bss-root.narrow .bsa-pre>span{font-size:13.5px}
 .bss-root.narrow .bsa-pre .opt i{padding:6px 8px;font-size:12.5px}
@@ -480,7 +467,7 @@ body.safe-area #app>#bss{scale:var(--safe-inv,1)}
 body.reduce-motion .bsa-case,body.reduce-motion .bsa-disc,body.reduce-motion .bsa-ph.wait::after{animation:none}body.reduce-motion .bsa-grid,body.reduce-motion .bsa-cgrid,body.reduce-motion .bsa-turn{transition:none}
 body.bss-reduce .bsa-case,body.bss-reduce .bsa-disc,body.bss-reduce .bsa-ph.wait::after{animation:none}
 body.bss-reduce .bsa-grid,body.bss-reduce .bsa-cgrid{transition:none}
-/* Pick exact for the disc (mockup screen 4): a full-width row of big discs; the chosen one spins (X stops it) */
+
 .bsa-card.dk .in{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 14px 14px}
 .bsa-card.dk .im{flex:none}
 .bsa-card.dk .ed,.bsa-card.dk .src{max-width:100%}
@@ -488,7 +475,7 @@ body.bss-reduce .bsa-grid,body.bss-reduce .bsa-cgrid{transition:none}
 .bsa-card.dk.sel .im.disc img{animation:bsaspin 8s linear infinite}
 .bsa-cgrid.still .bsa-card.dk.sel .im.disc img{animation-play-state:paused}
 .bsa-chl.dk{border-radius:20px}
-/* next to its neighbours: this game's spine among the games beside it on the shelf (mockup screen 2) */
+
 .bsa-pk .bsa-pv{max-height:none}
 .bsa-pv.nb .bsa-scene{height:380px}
 .bsa-nb{display:none;flex-direction:column;align-items:center;margin-top:auto;padding-top:14px}
@@ -498,7 +485,7 @@ body.bss-reduce .bsa-grid,body.bss-reduce .bsa-cgrid{transition:none}
 .bsa-nb .sp .bsa-ph.spine{font-size:9px}
 .bsa-nb .sp.me{width:30px;height:156px;opacity:1;box-shadow:0 0 0 2px #fff,0 8px 22px -6px color-mix(in srgb,var(--acc) 80%,transparent)}
 .bsa-nb .cap{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);font-weight:600;margin-top:12px}
-/* the sidebar's console list: a console re-fetching */
+
 .bss-snav.job .n{color:var(--acc2)}.bss-snav.job .dot{opacity:1;background:transparent;border:2px solid rgba(255,255,255,.2);border-top-color:var(--acc2);width:10px;height:10px;box-sizing:border-box;animation:bssspin .8s linear infinite}
 body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 
@@ -508,12 +495,12 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsa-card .in.act .im{display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14);border:0}
 .bsa-card .in.act .im span{font-size:54px;font-weight:300;color:var(--dim)}.bsa-card.sel .in.act .im span{color:#fff}
 .bsa-card .in.act .im.disc{border-radius:50%}
-/* (beta.9) the "add an account" slot: an empty, dashed blue slot that stands out from My picture / Undo (static: no animation) */
+
 .bsa-card .in.act.acct .im{background:linear-gradient(165deg,rgba(107,140,255,.16),rgba(107,140,255,.03) 70%);box-shadow:inset 0 0 0 1.5px rgba(107,140,255,.22);border:1.5px dashed rgba(107,140,255,.75)}
 .bsa-card .in.act.acct .im span{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:rgba(107,140,255,.14);color:#9fb3ff}
 .bsa-card.sel .in.act.acct .im{border-color:#6b8cff;background:linear-gradient(165deg,rgba(107,140,255,.28),rgba(107,140,255,.06) 70%)}.bsa-card.sel .in.act.acct .im span{color:#fff;background:rgba(107,140,255,.3)}
 .bsa-card .in.act.acct .ed{color:#b9c7ff}.bsa-card.sel .in.act.acct .ed{color:#fff}
-/* Settings → Museum: the preview's Retro TV (stand, size, place) and the scene's own light, so every change shows at once */
+
 .bss-mtv{position:absolute;left:var(--x,70%);bottom:14%;width:calc(8.5vw * var(--s,1));aspect-ratio:1.28;transform:translateX(-50%);display:none;transition:left .45s,width .45s,bottom .45s}
 .bss-mus.tv .bss-mtv{display:block}
 .bss-mtv s{position:absolute;inset:0;border-radius:9%;background:linear-gradient(180deg,#34353b,#1d1e22);box-shadow:0 6px 18px rgba(0,0,0,.5)}
@@ -526,17 +513,16 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bss-mus[data-scene=neon]{box-shadow:inset 80px 0 120px -40px rgba(255,47,180,.45),inset -80px 0 120px -40px rgba(34,216,255,.45)}
 .bss-mus[data-scene=spotlit]::before{content:"";position:absolute;left:30%;top:0;width:40%;height:80%;background:radial-gradient(ellipse 50% 100% at 50% 0,rgba(255,240,214,.35),transparent 70%)}
 .bss-mus[data-scene=lightsout] .bss-mtv s::after{box-shadow:0 0 calc(60px * var(--k,.6) + 20px) rgba(150,185,255,.8)}
-.bss-stage.peek .bss-mus.on{opacity:1} /* on the Museum page a peek shows the room preview (the shelf behind isn't the room) */
+.bss-stage.peek .bss-mus.on{opacity:1}
 
-/* spines: each version lies on its side across the card (spines are ~1:13, upright they'd be a hairline), and the
-   preview shows the chosen spine standing up big; X turns back to the whole case */
+
 .bsa-card .im.sp img{position:absolute;left:50%;top:50%;width:var(--T,76px);height:var(--L,260px);max-width:none;transform:translate(-50%,-50%) rotate(-90deg);object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .bsa-card .im.sp{background:linear-gradient(180deg,#0b0d16,#121524)}
 .bsa-spinebig{display:none;position:absolute;left:50%;top:50%;width:46px;height:calc(100% - 26px);transform:translate(-50%,-50%);border-radius:3px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.12);background:#15161c}
 .bsa-spinebig img{width:100%;height:100%;object-fit:fill}
 .spinemode .bsa-turn{display:none}.spinemode .bsa-spinebig{display:block}.spinemode .bsa-disc{display:none}
 .bss-root.narrow .bsa-spinebig{height:350px;width:38px}
-/* Settings → Phone companion: the pairing card (QR code, address, PIN). Not a row: nothing on it to select */
+
 .bss-pairbox{position:relative;z-index:1;margin:4px 0 14px;padding:22px 24px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09)}
 .bss-pair{display:flex;gap:30px;align-items:center}
 .bss-pair .qr{flex:none;width:232px;height:232px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -548,10 +534,9 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bss-pair .note{color:var(--faint);font-size:15px;line-height:1.4;margin-top:6px}
 .bss-pair .warn,.bss-pairmsg.bad{color:#ffd08a}
 .bss-pairmsg{color:var(--dim);font-size:18px;line-height:1.4}
-/* the parts list has the cursor: the versions wait, slightly dimmed and without a ring, until A opens them */
+
 .bsa-cvp{transition:opacity .18s,filter .18s}.bsa-pk.inparts .bsa-cvp{opacity:.55;filter:saturate(.75)}.bsa-pk.inparts .bsa-card.sel{box-shadow:none}
-/* Manual Studio (Art & manuals → <console> manuals, Details → Choose manual…, the box art picker's Manual row): the same
-   frame as the art picker; a manual's first page stands where the case is */
+
 .bsa-pk.onman .bsa-cgrid{visibility:hidden}
 .bsa-part.man .th .bsa-ph{align-items:center;justify-content:center;padding:0;font-size:22px}
 .bsm-pv{justify-content:flex-start}
@@ -564,21 +549,21 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsm-prefs .bsa-pre .im{height:120px;display:grid;place-items:center;padding:0}
 .bsm-flag{font-size:40px;font-weight:800;letter-spacing:.04em;color:#fff;opacity:.9}
 .bsm-note{margin-top:22px;max-width:1100px;font-size:15.5px;line-height:1.5;color:var(--dim)}
-/* 1.72: the picker's filter row (fixed height: chips coming and going never move the grid) */
+
 .bsa-flt{display:flex;align-items:center;gap:8px;height:36px;margin-top:-6px;overflow:hidden;white-space:nowrap}
 .bsa-flt i{font-style:normal;font-size:14px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;transition:background .14s,box-shadow .14s,color .14s;flex:none}
 .bsa-flt i:hover{color:#fff}.bsa-flt i.on{background:#ebebf0;color:#10121a;font-weight:600}.bsa-flt i.clr{background:none;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line)}
 .bsa-flt i.cur{box-shadow:0 0 0 2px var(--acc2);color:#fff}.bsa-flt i.on.cur{color:#10121a;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc2)}
 .bsa-flt .k{margin-left:auto;font-size:13px;color:var(--faint);display:flex;align-items:center;gap:6px;flex:none}.bsa-flt .k.none{margin-left:0}
 .bsa-flt .k .bss-g,.bsa-flt .k .bss-kc{transform:scale(.85)}
-/* Matching sets: the row at the top of the parts list, and a set's card (front · spine · back · disc in one picture) */
+
 .bsa-part .th.bsa-sx4{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px;background:rgba(107,140,255,.12)}.bsa-part .th.bsa-sx4 i{border-radius:2px;background:rgba(169,191,255,.45)}.bsa-part .th.bsa-sx4 i:last-child{border-radius:50%}
 .bsa-card .im.sx{display:grid;grid-template-columns:5fr 1fr 5fr;grid-template-rows:1fr auto;gap:6px;padding:8px;background:#0b0d16;border-radius:8px}
 .bsa-card .im.sx>i{position:relative;overflow:hidden;border-radius:4px;background:#15161c;min-height:0}
 .bsa-card .im.sx>i.d{grid-column:1/4;justify-self:center;width:34%;aspect-ratio:1;border-radius:50%}
 .bsa-card .im.sx>i img{object-fit:cover}
-.bsa-pre .opt.so{flex-wrap:wrap;row-gap:6px} /* Complete sets: USA / Europe / Japan / HD wrap inside the card */
-/* Switch / 3DS (1.73.5): the "disc" part is a cartridge, so its pictures are shown whole, not cut to a spinning circle */
+.bsa-pre .opt.so{flex-wrap:wrap;row-gap:6px}
+
 .bsa-pk.cart .bsa-card .im.disc,.bsa-pk.cart .bsa-card .in.act .im.disc,.bsa-pk.cart .bsa-ph.disc{border-radius:10px}
 .bsa-pk.cart .bsa-card .im.disc{box-shadow:none;background:transparent}
 .bsa-pk.cart .bsa-card .im.disc img{object-fit:contain;animation:none}
@@ -588,7 +573,7 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsa-disc.cart::after{display:none}
 .bsa-pk.cart .bsa-part .th.round{width:46px;height:60px;border-radius:5px;background:transparent}.bsa-pk.cart .bsa-part .th.round img{object-fit:contain}
 
-/* ---------- 1.80: the game's art page — parts as tabs across the top, the case on the left, the versions on the right ---------- */
+
 .bsa-pk.ptabs{grid-template-rows:68px minmax(0,1fr);row-gap:18px;column-gap:30px}
 .bsa-pk.ptabs .bsa-parts{grid-column:1/-1;grid-row:1;flex-direction:row;gap:10px;align-items:stretch;height:68px}
 .bsa-pk.ptabs .bsa-pv{grid-column:1;grid-row:2;min-height:0}
@@ -599,7 +584,7 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsa-pk.ptabs .bsa-part .th.round{width:40px;height:40px}
 .bsa-pk.ptabs.cart .bsa-part .th.round{width:34px;height:44px}
 .bsa-pk.ptabs .bsa-part .nm{font-size:16.5px}
-/* (beta.11) the tabs show their picture and name only: the cards below say each part's state */
+
 .bsa-pk.ptabs .bsa-part .st{display:none}
 .bsa-pk.ptabs .bsa-part .badge{display:none}
 .bsa-pk.ptabs .bsa-parts .bsa-ghl{height:68px;right:auto;width:0;border-radius:14px;transition:transform .14s cubic-bezier(.2,.8,.2,1),width .14s cubic-bezier(.2,.8,.2,1)}
@@ -614,13 +599,12 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsa-pk.ptabs .bsa-card .meta .chip.sz{margin-left:auto}
 .bsa-pk.ptabs .bsa-card .use{top:16px;left:16px}
 .bsa-card .use.best{background:color-mix(in srgb,var(--acc) 85%,#000);color:#fff}
-/* the picture in use now, small, in the case panel's corner while another version is being tried */
+
 .bsa-now{position:absolute;top:18px;right:18px;z-index:2;display:none;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
 .bsa-now.on{display:flex}
 .bsa-now .im{position:relative;width:62px;height:88px;border-radius:5px;overflow:hidden;background:#0b0d16;box-shadow:0 0 0 1px rgba(255,255,255,.18);opacity:.8}
 .bsa-now .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-/* (beta.12) the Spine page (spmode, set by pickCards): an "Up close" strip across the page with the spine lying flat (--L
-   long, --T thick, sized in pkGeo), the versions as short wide cards, and the left column's room for the neighbours shelf */
+
 .bsa-up{display:none}
 .bsa-pk.ptabs.spmode{grid-template-rows:68px var(--upH,120px) minmax(0,1fr)}
 .bsa-pk.ptabs.spmode .bsa-pv,.bsa-pk.ptabs.spmode .bsa-cw{grid-row:3}
@@ -647,7 +631,7 @@ body.bss-reduce .bsa-card.dk.sel .im.disc img{animation:none}
 .bsa-pv.sbig .bsa-nb .sp.me{height:100%;aspect-ratio:30/156}
 .bsa-pv.sbig .bsa-nb .sp .bsa-ph.spine{font-size:12px}
 
-/* (beta.14) the theme grid opens with A: closed, the chosen tile has a quiet ring; open, a bright one and the other tiles brighten */
+
 .bss-row.cur.theme .bss-tile.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 10px 26px -8px rgba(0,0,0,.6)}
 .bss-root.tgrid .bss-row.cur.theme .bss-tile{opacity:.8}
 .bss-root.tgrid .bss-row.cur.theme .bss-tile.on{opacity:1;box-shadow:0 0 0 3px #6b8cff,inset 0 0 0 2px #fff,0 12px 30px -8px rgba(107,140,255,.7)}

@@ -1,9 +1,3 @@
-// Device test pass "whatsnew" (beta.7), run by web-device-test.js: the demo page as Windows on a 1920x1080 TV.
-//   The first start of a new version shows its highlights once (a card over the dimmed shelf: left / right move between
-//   its buttons, the shelf doesn't move behind it, Esc closes, the version is remembered); a fresh install shows nothing.
-//   A newer version on GitHub: a card with the release's highlights as plain text (no Markdown or HTML), shown once;
-//   See what's new opens Settings → System → What's new with its notes, its download and this version's notes.
-//   Screenshots: whatsnew-*.png.
 'use strict';
 const path = require('path');
 
@@ -22,7 +16,7 @@ module.exports = async function whatsNewPass({ browser, base, check, OUT }) {
       wide: c.classList.contains('wide'), h: Math.round(r.height), title: (c.querySelector('.nc-title') || {}).textContent || '', items: [...c.querySelectorAll('.nc-list li')].map(l => l.textContent), html: c.innerHTML,
       lit: [...c.querySelectorAll('.nc-btns .btn')].findIndex(b => b.classList.contains('pad-focus')), mode: Shelf.getMode(), sel: (Shelf._lib.cur() || {}).id }; });
   try {
-    // What's new after updating
+
     await ready('?platform=windows&shelf=1&ver=1.82.0-beta.8');
     let c = null; for (let i = 0; i < 40 && !c; i++) { await pause(300); c = await card(); }
     await pause(400); await page.screenshot({ path: path.join(OUT, 'whatsnew-card.png') });
@@ -35,9 +29,6 @@ module.exports = async function whatsNewPass({ browser, base, check, OUT }) {
       !!c2 && c2.lit === 1 && c2.sel === c.sel && after.gone && after.mode === 'browse' && after.seen === '1.82.0-beta.8', JSON.stringify({ lit: c2 && c2.lit, same: c2 && c2.sel === c.sel, ...after }));
     check('What\'s new: once a key is pressed the card shows its keys (Enter to read, Esc to close)', !!c2 && c2.keys.join() === 'Enter,Esc', JSON.stringify(c2 && c2.keys));
 
-    // (beta.14) a test build gets its release's notes; an update that skipped versions gets theirs too, newest first;
-    // the next test build of the same release shows them again once; Settings calls the test build's release "This version"
-    // (A on the card opens the notes in the same card; they scroll with Down; Esc closes them)
     const cardFor = async q => { await ready(q); let k = null; for (let i = 0; i < 40 && !k; i++) { await pause(300); k = await card(); }
       if (k) { await page.keyboard.press('Enter'); let n = null; for (let i = 0; i < 20 && !(n && n.pn); i++) { await pause(250); n = await card(); }
         k.notes = n; if (n && n.pn) { await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await pause(300); k.scrolled = (await card()).body.st; }
@@ -46,7 +37,7 @@ module.exports = async function whatsNewPass({ browser, base, check, OUT }) {
     const t2 = await cardFor('?platform=windows&shelf=1&ver=1.82.0-beta.14-test.4&seen=1.82.0-beta.8');
     const t3 = await cardFor('?platform=windows&shelf=1&ver=1.82.0-beta.14-test.5&seen=1.82.0-beta.14-test.4');
     await ready('?platform=windows&shelf=1&ver=1.82.0-beta.14-test.4&seen=1.82.0-beta.14-test.4'); await pause(7000); const t4 = await card();
-    // (beta.14) Settings → What's new: a row per version (yours marked), and choosing one opens its changes
+
     await page.evaluate(() => Setup.open({ page: 'whatsnew' })); await pause(1800); const wst = await page.evaluate(() => document.body.innerText);
     const wv = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), rows = () => [...document.querySelectorAll('#bss .bss-row')];
       const vers = rows().map(r => r.innerText.replace(/\n+/g, ' | ')).filter(t => /^Blackstone \d/.test(t));
@@ -66,12 +57,10 @@ module.exports = async function whatsNewPass({ browser, base, check, OUT }) {
       !!t3 && /beta\.14/.test(t3.title) && !t4, JSON.stringify({ t3: t3 && t3.title, t4: t4 && t4.title }));
     check('What\'s new in Settings: a test build\'s release is "This version"', /Blackstone 1\.82\.0-beta\.14\s+This version/i.test(wst), wst.split('\n').filter(l => /version|Blackstone 1\./i.test(l)).slice(0, 4).join(' | '));
 
-    // a fresh install (the first run): no card, the version is just remembered
     await page.goto(base + '?platform=windows&ver=1.82.0-beta.8'); await page.waitForSelector('#setup.on', { timeout: 90000 }); await pause(7000);
     const fresh = await page.evaluate(async () => ({ card: !!document.querySelector('.note-card'), seen: (await window.blackstone.getConfig()).config.ui.lastSeenVersion }));
     check('What\'s new: a fresh install shows no card (it remembers the version for next time)', !fresh.card && fresh.seen === '1.82.0-beta.8', JSON.stringify(fresh));
 
-    // a newer version out
     await ready('?platform=windows&shelf=1&update=1');
     let u = null; for (let i = 0; i < 60 && !u; i++) { await pause(300); u = await card(); }
     await page.screenshot({ path: path.join(OUT, 'whatsnew-update.png') });
@@ -86,10 +75,7 @@ module.exports = async function whatsNewPass({ browser, base, check, OUT }) {
     await page.evaluate(() => window.Settings && Settings.close && Settings.close()); await pause(600);
     await ready('?platform=windows&shelf=1&update=1'); await pause(7500);
     check('Update: the same version\'s card isn\'t shown twice', !(await card()));
-    // (beta.8) a Steam Deck in Desktop Mode, Blackstone not started by Steam: a card says once how to get the controller in
-    // games (start from Steam), and its button adds Blackstone to Steam. Started by Steam: no card
-    // (beta.11) each page here is a separate pretend install, but they share the browser's storage: the shelf tour owed by
-    // an earlier first run (tour.js, bs-tour-pending) isn't this one's
+
     await page.evaluate(() => { try { localStorage.removeItem('bs-tour-pending'); } catch (e) {} });
     await ready('?platform=windows&shelf=1&deck=desktop'); let dk = null; for (let w = 0; w < 40 && !dk; w++) { await pause(400); dk = await card(); }
     if (dk) { await page.screenshot({ path: path.join(OUT, 'whatsnew-deck.png') }); await page.keyboard.press('Enter'); await pause(900); }

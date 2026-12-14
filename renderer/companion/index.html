@@ -16,7 +16,7 @@
 </head>
 <body>
 <div id="app">
-  <!-- pairing: the PIN from the TV (filled in by the QR code) -->
+
   <section id="pair" class="screen" hidden>
     <div class="pair-card">
       <img class="logo" src="/icon.svg" alt="">
@@ -31,7 +31,6 @@
     </div>
   </section>
 
-  <!-- the paired app -->
   <section id="main" class="screen" hidden>
     <header class="top">
       <div class="brand"><img src="/icon.svg" alt=""><span>Blackstone</span></div>
@@ -87,7 +86,6 @@
     </nav>
   </section>
 
-  <!-- a game -->
   <section id="game" class="sheet" hidden aria-modal="true" role="dialog">
     <div class="g-hero"><img id="gHero" alt=""><button class="close" id="gClose" aria-label="Back">‹</button></div>
     <div class="g-body">
@@ -101,13 +99,11 @@
     </div>
   </section>
 
-  <!-- the manual's pages -->
   <section id="manual" class="sheet dark" hidden aria-modal="true" role="dialog">
     <header class="m-top"><button class="close" id="mClose" aria-label="Back">‹</button><span id="mTitle"></span><span id="mCount" class="muted small"></span></header>
     <div id="mPages" class="m-pages"></div>
   </section>
 
-  <!-- "Quit the running game?" -->
   <div id="ask" class="ask" hidden role="alertdialog" aria-modal="true">
     <div class="ask-card"><h3 id="askTitle"></h3><p id="askText" class="muted"></p><div class="row"><button class="btn" id="askNo" type="button">Cancel</button><button class="btn primary warnbg" id="askYes" type="button">Quit and play</button></div></div>
   </div>

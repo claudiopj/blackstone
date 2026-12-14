@@ -1,5 +1,3 @@
-// (beta.14, issue #34) A Steam library on a drive that never answers (asleep, unplugged, a lost network share) is left out
-// after a few seconds instead of freezing Blackstone while it reads the libraries. node ci/steam-dead-drive-test.js
 const fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
 const S = require('../../main/steam');
@@ -10,7 +8,7 @@ const esc = p => p.replace(/\\/g, '\\\\');
 fs.writeFileSync(path.join(st, 'steamapps', 'libraryfolders.vdf'), `"libraryfolders"\n{\n "0" { "path" "${esc(st)}" }\n "1" { "path" "${esc(lib2)}" }\n "2" { "path" "Q:\\\\SteamLibrary" }\n}\n`);
 const man = (d, id, n) => fs.writeFileSync(path.join(d, 'steamapps', `appmanifest_${id}.acf`), `"AppState"\n{\n "appid" "${id}"\n "name" "${n}"\n "StateFlags" "4"\n "installdir" "${n}"\n}\n`);
 man(st, 10, 'First Game'); man(lib2, 20, 'Second Game');
-const stat = fs.promises.stat; fs.promises.stat = p => /^Q:/i.test(String(p)) ? new Promise(() => {}) : stat(p); // Q: never answers
+const stat = fs.promises.stat; fs.promises.stat = p => /^Q:/i.test(String(p)) ? new Promise(() => {}) : stat(p);
 (async () => {
   const logs = [], t0 = Date.now(), g = await S.scanSteamSafe(st, { log: m => logs.push(m), timeout: 800 }), ms = Date.now() - t0;
   ok(g.map(x => x.title).join(',') === 'First Game,Second Game', 'the libraries that answer still give their games');

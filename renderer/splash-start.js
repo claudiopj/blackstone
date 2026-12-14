@@ -1,5 +1,5 @@
-// Hands the start-up logo to its own thread (see splash-worker.js). Until that thread has drawn it, the page's own
-// copy (same look, standing still) shows, so there's never a blank moment. Without OffscreenCanvas the page copy stays.
+
+
 (function () {
   try {
     const sp = document.getElementById('splash'); if (!sp || document.documentElement.classList.contains('no-splash')) return;

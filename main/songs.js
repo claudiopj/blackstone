@@ -1,5 +1,3 @@
-// Your own songs for the Melody sound: MIDI files in <Blackstone folder>\Songs\ (sub-folders too).
-// The renderer reads each file's notes itself; this side only lists the folder and hands over the bytes.
 const path = require('path');
 const fs = require('fs');
 const { appRoot } = require('./paths');
@@ -24,7 +22,7 @@ function list() {
   walk(root, 0);
   return out;
 }
-// file is relative to the Songs folder (as list() gives it); never a path outside it
+
 function read(file) {
   const root = folder(), full = path.resolve(root, String(file || ''));
   if (!full.startsWith(root + path.sep) || !/\.(mid|midi)$/i.test(full)) throw new Error('Not a song in the Songs folder.');

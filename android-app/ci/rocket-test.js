@@ -1,9 +1,3 @@
-// RocketLauncher (beta.12, main/rocket.js), plain Node on a made-up RocketLauncher folder: its systems and ROM folders
-// (relative, several with |, a UTF-16 ini, a system with no emulator yet), each console's name (RocketLauncher's own
-// folder name wins), the command line (by name inside a ROM folder, by full path outside, -p only when set, never -f),
-// the first error of a run from its log, which consoles start through it, and {romname} / {romdir} in launch options.
-// On Windows also a stand-in RocketLauncher that records what it was started with, closed through its "emulator".
-// node android-app/ci/rocket-test.js  → exits 1 on a failure.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const Module = require('module'); const load0 = Module._load;
@@ -53,7 +47,7 @@ let bad = 0; const ok = (name, cond, info) => { console.log((cond ? 'ok   ' : 'F
   const ba = launcher.buildArgs('-x "{romname}" --dir "{romdir}" "{rom}"', inside);
   ok('launch options: {romname} and {romdir}', ba[1] === "Metroid Prime (USA) [!] & Co's" && ba[3] === roms && ba[4] === inside, ba);
 
-  if (win) { // a stand-in RocketLauncher (a .cmd: launcher.js runs those through cmd.exe) that writes down its command line
+  if (win) {
     const cmd = path.join(tmp, 'rl-stand-in.cmd'), out = path.join(tmp, 'args.txt');
     fs.writeFileSync(cmd, `@echo off\r\n> "${out}" echo %*\r\n`);
     const got = await new Promise(res => { try { launcher.launchRocket(cmd, a1.args, info => res(info)); } catch (e) { res({ error: e.message }); } setTimeout(() => res({ timeout: true }), 15000); });

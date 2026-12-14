@@ -1,10 +1,3 @@
-// Device test pass "addto" (beta.14), run by web-device-test.js (windows group). Checks results, never speed.
-//   + Add to… on the Windows page (?platform=windows&shelf=1&pcx=1): the quick menu's game buttons have Add to… in place of
-//   ♡; it opens in place with Favourites, My shelves (+ New shelf…) and the console shelves, PC and Custom, the game's own
-//   shelf ticked and fixed. A GameCube game added to the Wii shelf shows on both (by title among the Wii games, saved in
-//   ui.shelfAdds) and Play from the Wii shelf still starts it as a GameCube game; unticked on the Wii shelf it goes from there.
-//   A My shelf and Favourites toggle; New shelf… types a name in Settings and makes the shelf with the game. Details' ··· →
-//   Add to… opens the same list (B goes back to Details). Kid mode: no Add to…, the ♡ is back. No script errors.
 'use strict';
 const path = require('path');
 
@@ -28,18 +21,17 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
       __at.close = async () => { if (Shelf._tour.qmOn()) { Shelf._tour.qmClose(); await __at.w(500); } };`;
     await page.evaluate(H);
 
-    // ---- the list, its own shelf, adding to the Wii shelf ----
     const a = await page.evaluate(async () => { const { w, key, cfg, lines, cur, openAdd, pick, toast, close } = __at, out = {};
       Shelf._find.go('gc0'); await w(900); out.at = Shelf._adds.on();
       Shelf._tour.qmOpen(); await w(700); out.acts = [...document.querySelectorAll('.qm-act')].map(b => b.dataset.k);
       out.btn = ((document.querySelector('.qm-act[data-k="add"]') || {}).textContent || '').trim();
       out.opened = await openAdd(); out.lines = lines();
-      // the keyboard: Esc folds it back onto the buttons, Enter opens it again, ↓ goes down its lines
+
       key('Escape'); await w(400); out.folded = Shelf._qs().sub === null && Shelf._qs().open && Shelf._qs().id === 'acts';
       key('Enter'); await w(500); out.reopened = Shelf._qs().sub === 0; key('ArrowDown'); await w(200); key('ArrowDown'); await w(200); out.down = Shelf._qs().sr;
-      // its own shelf can't be unticked
+
       const before = JSON.stringify((await cfg()).ui.shelfAdds || {}); await pick('sh:gc'); out.ownSame = JSON.stringify((await cfg()).ui.shelfAdds || {}) === before; out.ownCur = cur('sh:gc'); out.ownToast = toast();
-      // add it to the Wii shelf
+
       await pick('sh:wii', async () => (((await cfg()).ui.shelfAdds || {}).wii || []).includes('gc0'));
       out.saved = ((await cfg()).ui.shelfAdds || {}).wii || []; out.menuOpen = Shelf._tour.qmOn(); out.wiiCur = cur('sh:wii'); out.wiiText = ((__at.opt('sh:wii') || {}).textContent || ''); out.addToast = toast();
       out.wii = Shelf._adds.ids('wii'); out.gc = Shelf._adds.ids('gc'); out.stillOn = Shelf._adds.on();
@@ -59,7 +51,6 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
       !!a.wii && a.wii.all.includes('gc0') && a.wii.added.join() === 'gc0' && !a.wii.own.includes('gc0') && a.wii.all[0] === 'gc0' && a.gc.own.includes('gc0') && a.stillOn.game === 'gc0' && a.stillOn.shelf === 'gc',
       JSON.stringify({ wii: a.wii, gcOwn: a.gc && a.gc.own.length, on: a.stillOn }).slice(0, 500));
 
-    // ---- on the Wii shelf: Play starts it as a GameCube game; then taken off the Wii shelf ----
     const b = await page.evaluate(async () => { const { w, key, cfg, browse, lines, cur, openAdd, pick, close } = __at, out = {};
       out.went = Shelf._adds.go('wii', 'gc0'); await w(900); out.on = Shelf._adds.on();
       window.__launched = []; key('Enter'); await w(600); if (Shelf.getMode() === 'details') { document.getElementById('dPlay').click(); await w(300); }
@@ -76,7 +67,6 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
       b.opened && b.wiiCur === true && b.gcCur === true && !('wii' in b.saved) && !b.menu && b.after.shelf === 'wii' && b.after.game !== 'gc0' && !b.wii.all.includes('gc0') && b.gc.own.includes('gc0'),
       JSON.stringify({ on2: b.on2, opened: b.opened, wiiCur: b.wiiCur, saved: b.saved, menu: b.menu, after: b.after, wii: b.wii && b.wii.all.slice(0, 4) }));
 
-    // ---- a My shelf, Favourites ----
     const c = await page.evaluate(async () => { const { w, cfg, cur, openAdd, pick, close } = __at, out = {};
       { const k = await cfg(); k.ui.collections = [{ id: 't1', name: 'Couch', ids: [] }]; await window.blackstone.saveConfig(k); await Shelf.refresh(true); await w(900); }
       Shelf._find.go('gc0'); await w(900); out.opened = await openAdd(); out.colText = ((__at.opt('col:t1') || {}).textContent || '');
@@ -92,7 +82,6 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
       c.opened && c.colText === 'Couch' && c.colIn.includes('gc0') && c.colCur === true && c.colShelf === true && c.onCol.shelf === 'col-t1' && !c.colOut.includes('gc0') && c.colCur2 === false, JSON.stringify(c).slice(0, 500));
     check('Add to… → Favourites toggles (♡ / ✓)', c.favIn && /^✓ Favourites/.test(c.favText) && c.favCur === true && c.favOut && /^♡ Favourites/.test(c.favText2), JSON.stringify({ favIn: c.favIn, t: c.favText, out: c.favOut, t2: c.favText2 }));
 
-    // ---- + New shelf…: Settings' New shelf row, typed into, makes the shelf with the game ----
     const d0 = await page.evaluate(async () => { const { w, openAdd, pick } = __at, out = {};
       Shelf._find.go('gc0'); await w(900); await openAdd(); await pick('colnew');
       for (let i = 0; i < 40 && !(document.activeElement && document.activeElement.classList.contains('bss-edit')); i++) await w(150);
@@ -104,7 +93,6 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
     check('Add to… → + New shelf…: Settings opens typing the new shelf\'s name; Enter makes it with the game on it',
       d0.settings && d0.editing && !d0.menu && !!d.made && JSON.stringify(d.made.ids) === '["gc0"]', JSON.stringify({ d0, made: d.made }));
 
-    // ---- Details' ··· → Add to… ----
     const e = await page.evaluate(async () => { const { w, key, lines, close } = __at, out = {};
       Shelf._find.go('gc0'); await w(900); Shelf._tour.qmOpen(); await w(700); const det = document.querySelector('.qm-act[data-k="det"]'); if (det) det.click(); await w(1200);
       out.mode = Shelf.getMode(); const btn = document.getElementById('dAddTo'); out.btn = !!btn && !btn.hidden && btn.textContent; out.inMenu = !!(btn && btn.closest('#dMenu'));
@@ -114,7 +102,6 @@ module.exports = async function addToPass({ browser, base, check, newPage, OUT }
     check('Details (Windows): ··· → Add to… opens the quick menu straight at the Add to… list; B goes back to Details',
       e.mode === 'details' && e.btn === 'Add to…' && e.inMenu && e.qm && e.sub === 0 && e.n === 3 && e.back === 'details', JSON.stringify(e));
 
-    // ---- Kid mode: no Add to…, the ♡ instead ----
     const k = await page.evaluate(async () => { const { w, cfg, browse, close } = __at, out = {};
       { const c = await cfg(); c.ui.kid = { on: true, pin: 'pretend', hidden: [] }; await window.blackstone.saveConfig(c); await Shelf.refresh(true); await w(900); }
       Shelf._find.go('gc0'); await w(900); Shelf._tour.qmOpen(); await w(700); out.acts = [...document.querySelectorAll('.qm-act')].map(b => b.dataset.k); out.subs = document.querySelectorAll('.qm-opt[data-k="addto"]').length;

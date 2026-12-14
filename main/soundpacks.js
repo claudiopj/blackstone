@@ -1,17 +1,3 @@
-// Sound packs, real instruments and Your music (Settings > Sound).
-// - A pack is a folder <Blackstone data>/sounds/<id>/ holding the sound files and a pack.json:
-//   { name, matches: { move, open, back, play, problem, music }, where: 'all' | [console ids], files, unsupported, kenney }
-//   Packs come in as a ZIP, a folder or loose files. Files are matched to moments by name (matchName), and any match can
-//   be changed by hand later. Only WAV, OGG, MP3 and FLAC are copied; anything else is listed as unsupported.
-// - ZIPs: the entries are read from the ZIP's own index first (names and sizes, nothing unpacked) so paths with "..",
-//   absolute paths, too many files or too many bytes are turned away before anything is written; then only the chosen
-//   entries are unpacked the way modelfind.js does it (tar, or Expand-Archive with the paths in environment variables,
-//   or the Linux helper), into a fresh temporary folder that is deleted afterwards.
-// - Kenney's free packs (CC0): kenney.nl has no stable download address, so the asset page opens in the browser and
-//   the Downloads folder is watched for its ZIP (as modelfind.js does for models), which is then imported as a pack.
-// - Real instruments: a few notes per instrument from VSCO 2 Community Edition (CC0, its GitHub repository, pinned to
-//   one commit), fetched with ranged requests (only the first seconds of each note), turned into small mono WAVs.
-// - Your music: <Blackstone data>/Music (MP3, OGG, FLAC, WAV, MIDI), played under the shelf.
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -23,25 +9,23 @@ let log = () => {};
 function init(logger) { if (logger) log = logger; }
 let rootOverride = '';
 const dataRoot = () => rootOverride || require('./paths').appRoot();
-function setRoot(p) { rootOverride = p || ''; } // (tests)
+function setRoot(p) { rootOverride = p || ''; }
 const packsDir = () => path.join(dataRoot(), 'sounds');
 const instDir = () => path.join(dataRoot(), 'instruments');
 const musicDir = () => path.join(dataRoot(), 'Music');
 const electron = () => { try { const e = require('electron'); return typeof e === 'object' ? e : null; } catch { return null; } };
 
 const AUDIO = /\.(wav|ogg|mp3|flac)$/i;
-// files that are plainly not sounds (a pack's readme, licence, pictures): skipped without a warning
+
 const IGNORE = /\.(txt|md|url|pdf|png|jpe?g|gif|webp|bmp|json|nfo|html?|ini|db|ds_store|lnk|sfv|xml|csv|rtf|doc|docx)$/i;
 const MAX_BYTES = 50 << 20, MAX_FILES = 300, MAX_ZIP = 200 << 20, MAX_FILE = 20 << 20;
 const MOMENTS = ['move', 'open', 'back', 'play', 'problem', 'music'];
 
-// ---------- name matching ----------
-// A file's name, split into lower-case words (camelCase, digits and punctuation split too): "SelectMove_02.wav" -> select move
 function words(name) {
   const base = String(name || '').replace(/\.[a-z0-9]{1,5}$/i, '');
   return base.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/).filter(Boolean);
 }
-// The moment a file name suggests, or '' (checked in this order: music, problem, back, play a game, move, open)
+
 function matchName(name) {
   const w = words(name), has = (...L) => w.some(x => L.some(l => l === 'ok' ? x === 'ok' : x.startsWith(l)));
   const joined = w.join(' ');
@@ -54,7 +38,7 @@ function matchName(name) {
   return '';
 }
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-// every moment's first matching file (in natural order, so _001 before _002)
+
 function matchAll(files, defaults) {
   const m = {}, list = [...files].sort(natural), have = new Set(list.map(f => f.toLowerCase()));
   for (const k of MOMENTS) m[k] = '';
@@ -62,14 +46,12 @@ function matchAll(files, defaults) {
   if (defaults) for (const k of MOMENTS) { const d = defaults[k]; if (d && have.has(d.toLowerCase())) m[k] = list.find(f => f.toLowerCase() === d.toLowerCase()); }
   return m;
 }
-// a console named in the pack's name: "PS2 menu sounds" -> only on PS2 (you can change it)
+
 const GUESS = [[/\bps ?2\b|playstation ?2/i, ['ps2']], [/\bps ?3\b|playstation ?3/i, ['ps3']], [/\bps ?4\b|playstation ?4/i, ['ps4']], [/\bps ?5\b|playstation ?5/i, ['ps5']],
   [/\bpsp\b/i, ['psp']], [/\bps ?1\b|\bpsx\b|\bpsone\b/i, ['psx']], [/\bwii ?u\b/i, ['wiiu']], [/\bwii\b/i, ['wii']], [/gamecube|\bngc\b/i, ['gc']],
   [/switch ?2/i, ['sw2']], [/\bswitch\b/i, ['sw']], [/\b3ds\b/i, ['n3ds']], [/xbox ?360|\bx360\b/i, ['x360']], [/dreamcast/i, ['dreamcast']]];
 function guessWhere(name) { for (const [re, ids] of GUESS) if (re.test(name || '')) return ids; return 'all'; }
 
-// ---------- ZIP: reading the index, writing a ZIP ----------
-// The entries of a ZIP from its central directory: [{ name, size, csize, dir }]. Throws on something that isn't a ZIP.
 function zipIndex(file) {
   const fd = fs.openSync(file, 'r');
   try {
@@ -92,7 +74,7 @@ function zipIndex(file) {
     return out;
   } finally { fs.closeSync(fd); }
 }
-// a ZIP entry name that stays inside the folder it is unpacked into
+
 function safeEntry(name) {
   const n = String(name).replace(/\\/g, '/');
   if (!n || n.startsWith('/') || /^[a-z]:/i.test(n) || n.includes('\0')) return false;
@@ -104,7 +86,7 @@ function crc32(b) {
   if (!CRC) { CRC = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c; } }
   let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0;
 }
-// a ZIP from [{ name, data }] (deflated; names as UTF-8)
+
 function makeZip(entries) {
   const parts = [], cds = []; let off = 0;
   for (const e of entries) {
@@ -121,13 +103,13 @@ function makeZip(entries) {
   return Buffer.concat([...parts, cd, end]);
 }
 const run = (cmd, args, opts = {}) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true, timeout: 120e3, maxBuffer: 16 << 20, ...opts }, (err, out) => err ? rej(err) : res(String(out))));
-// unpack `members` of `zip` into the fresh folder `out` (the modelfind.js way)
+
 async function unpack(zip, out, members) {
   if (process.platform === 'linux') { const L = require('./linux'); for (const m of members) if (!(await L.unzipAsync(zip, out, m))) throw new Error('Couldn\'t unpack the ZIP (install unzip or bsdtar).'); return; }
   try { await run('tar', ['-xf', zip, '-C', out, ...members]); }
   catch { await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath $env:BS_SRC -DestinationPath $env:BS_DST -Force'], { env: { ...process.env, BS_SRC: zip, BS_DST: out } }); }
 }
-// delete `p` only if it really is a folder below `root`
+
 function rmInside(root, p) {
   const rel = path.relative(path.resolve(root), path.resolve(p));
   if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) { log('sound packs: refusing to delete', p); return false; }
@@ -135,7 +117,6 @@ function rmInside(root, p) {
 }
 const inside = (root, p) => { const rel = path.relative(path.resolve(root), path.resolve(p)); return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel); };
 
-// ---------- import ----------
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'pack';
 const cleanName = s => String(s || '').replace(/\.(zip)$/i, '').replace(/^kenney[_ -]*/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'My sounds';
 const safeFile = s => String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '_').slice(0, 120);
@@ -145,13 +126,11 @@ function walkFiles(dir, depth = 0, out = [], base = dir) {
     if (out.length > MAX_FILES * 4 || e.name.startsWith('.') || e.name === '__MACOSX') continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) { if (depth < 6) walkFiles(p, depth + 1, out, base); }
-    else if (e.isFile()) out.push({ abs: p, rel: path.relative(base, p) }); // (isFile: no links out of the folder)
+    else if (e.isFile()) out.push({ abs: p, rel: path.relative(base, p) });
   }
   return out;
 }
-// Import sound files from `sources` (one ZIP, one folder, or loose files; several of any are merged into one pack).
-// opts: { name, id (Kenney packs use their own id; an existing pack with it is replaced), kenney, defaults, only (a RegExp
-// a ZIP entry / file path must match) }. Returns the new pack (see list()).
+
 async function importFrom(sources, opts = {}) {
   sources = (Array.isArray(sources) ? sources : [sources]).map(String).filter(Boolean);
   if (!sources.length) throw new Error('Nothing to add.');
@@ -167,11 +146,11 @@ async function importFrom(sources, opts = {}) {
         if (st.size > MAX_ZIP) throw new Error('That ZIP is too big (over 200 MB).');
         if (!guessName) guessName = path.basename(src);
         const ents = zipIndex(src).filter(e => !e.dir);
-        // (a Kenney pack's own folder of sounds; a ZIP laid out differently is taken whole)
+
         const onlyOk = opts.only && ents.some(e => safeEntry(e.name) && opts.only.test(e.name)) ? opts.only : null;
         const pick = [];
         for (const e of ents) {
-          if (!safeEntry(e.name)) { skipped.push(e.name); continue; } // a path that would land outside: ignored
+          if (!safeEntry(e.name)) { skipped.push(e.name); continue; }
           const base = e.name.split('/').pop();
           if (/^__MACOSX\//.test(e.name) || base.startsWith('.')) continue;
           if (onlyOk && !onlyOk.test(e.name)) continue;
@@ -195,7 +174,7 @@ async function importFrom(sources, opts = {}) {
       cands.push({ abs: src, rel: path.basename(src) });
       if (!guessName) guessName = sources.length === 1 ? path.basename(src).replace(/\.[a-z0-9]+$/i, '') : 'My sounds';
     }
-    // what goes in: audio files under the caps; everything else that isn't plainly a document is listed as unsupported
+
     const keep = [], unsupported = [], names = new Set(); total = 0;
     for (const c of cands) {
       const base = path.basename(c.rel.replace(/\\/g, '/').split('/').pop());
@@ -248,7 +227,7 @@ function read(id, file) {
   const f = path.join(packsDir(), id, String(file)); const st = fs.statSync(f); if (st.size > MAX_FILE) throw new Error('That sound is too big.');
   return fs.readFileSync(f);
 }
-// patch: { name, matches: { moment: file | '' }, where: 'all' | [ids] }
+
 function update(id, patch = {}) {
   const p = readPack(id); if (!p) throw new Error('That pack is gone.');
   const raw = JSON.parse(fs.readFileSync(path.join(packsDir(), id, 'pack.json'), 'utf8'));
@@ -259,7 +238,7 @@ function update(id, patch = {}) {
   return readPack(id);
 }
 function remove(id) { const p = readPack(id); if (!p) return false; return rmInside(packsDir(), path.join(packsDir(), id)); }
-// the pack as one ZIP (its sounds and pack.json), written to `dest`
+
 function exportZip(id, dest) {
   const p = readPack(id); if (!p) throw new Error('That pack is gone.');
   const dir = path.join(packsDir(), id), entries = p.files.map(f => ({ name: f, data: fs.readFileSync(path.join(dir, f)) }));
@@ -268,8 +247,6 @@ function exportZip(id, dest) {
   return dest;
 }
 
-// ---------- Kenney's free packs ----------
-// (the ids are Blackstone's; defaults: the file for each moment when the pack is first added)
 const KENNEY = {
   'kenney-clicky': { slug: 'ui-audio', name: 'Clicky', size: '0.4 MB', only: /(^|\/)Audio\/[^/]+\.ogg$/i,
     defaults: { move: 'click3.ogg', open: 'switch2.ogg', back: 'switch3.ogg', play: 'switch30.ogg', problem: '' } },
@@ -282,9 +259,9 @@ const kenneyUrl = kid => KENNEY[kid] ? `https://kenney.nl/assets/${KENNEY[kid].s
 function downloadsDir() { const e = electron(); try { if (e && e.app) return e.app.getPath('downloads'); } catch {} return path.join(os.homedir(), 'Downloads'); }
 let kwatch = null;
 function kenneyStop() { if (kwatch) { try { kwatch.watcher && kwatch.watcher.close(); } catch {} clearInterval(kwatch.poll); clearTimeout(kwatch.timer); clearTimeout(kwatch.debounce); kwatch = null; } }
-// the Kenney ZIP for `kid` in the Downloads folder: "kenney_ui-audio.zip", "kenney_ui-audio (1).zip"…
+
 const kenneyRe = kid => new RegExp('^kenney[ _-]?' + KENNEY[kid].slug.replace(/-/g, '[ _-]?') + '.*\\.zip$', 'i');
-// Opens the asset page and watches Downloads; onDone(err, pack). A matching ZIP that's already there is used at once.
+
 function kenneyStart(kid, onDone, openUrl) {
   const K = KENNEY[kid]; if (!K) return { ok: false, error: 'Unknown pack.' };
   kenneyStop();
@@ -299,7 +276,7 @@ function kenneyStart(kid, onDone, openUrl) {
     for (const n of L) {
       if (before.has(n) || !re.test(n)) continue;
       const f = path.join(dir, n); let st; try { st = fs.statSync(f); } catch { continue; }
-      const prev = seen.get(n); seen.set(n, st.size); if (prev == null || prev !== st.size || st.size < 1024) continue; // (still being written)
+      const prev = seen.get(n); seen.set(n, st.size); if (prev == null || prev !== st.size || st.size < 1024) continue;
       me.busy = true; before.add(n);
       take(f).then(() => { if (kwatch === me) kenneyStop(); }).catch(e => { me.busy = false; log('kenney import', e.message); onDone(e); });
       return;
@@ -312,10 +289,6 @@ function kenneyStart(kid, onDone, openUrl) {
   return { ok: true, waiting: true, url };
 }
 
-// ---------- real instruments (VSCO 2 Community Edition, CC0) ----------
-// github.com/sgossner/VSCO-2-CE, pinned to one commit so the files never change under us. Each note: [path, MIDI note
-// (its real pitch, checked against the samples)]. Only the first `secs` seconds are fetched (a ranged request) and kept
-// as a mono 16-bit WAV with a short fade, about 10 MB to download in all.
 const VSCO_BASE = 'https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/';
 const VSCO = {
   piano: { secs: 2.6, notes: [['Keys/Upright%20Nr1/UR1_C3_mf_RR1.wav', 48], ['Keys/Upright%20Nr1/UR1_C4_mf_RR1.wav', 60], ['Keys/Upright%20Nr1/UR1_C5_mf_RR1.wav', 72], ['Keys/Upright%20Nr1/UR1_C6_mf_RR1.wav', 84]] },
@@ -326,7 +299,7 @@ const VSCO = {
   marimba: { secs: 1.4, notes: [['Percussion/Marimba/Marimba_hit_Outrigger_C2_loud_01.wav', 48], ['Percussion/Marimba/Marimba_hit_Outrigger_F3_loud_01.wav', 65], ['Percussion/Marimba/Marimba_hit_Outrigger_C4_loud_01.wav', 72], ['Percussion/Marimba/Marimba_hit_Outrigger_C6_loud_01.wav', 96]] },
   bells: { secs: 2.2, notes: [['Percussion/Glock/glock_medium_C5.wav', 84], ['Percussion/Glock/glock_medium_C6.wav', 96], ['Percussion/Glock/glock_medium_C7.wav', 108]] },
 };
-const HEAD_ROOM = 4096; // the WAV header and chunks before the samples (the largest seen is 654 bytes)
+const HEAD_ROOM = 4096;
 function instStatus() {
   let m = null; try { m = JSON.parse(fs.readFileSync(path.join(instDir(), 'manifest.json'), 'utf8')); } catch {}
   if (!m || !m.insts) return { got: false, bytes: 0, insts: {}, size: '10 MB' };
@@ -345,7 +318,7 @@ function getRange(url, end, onData) {
     req.on('timeout', () => req.destroy(new Error('The download stalled.'))); req.on('error', rej);
   });
 }
-// a WAV's first `secs` seconds as a small mono 16-bit WAV: leading silence trimmed, peak evened out, faded at the end
+
 function wavTrim(buf, secs) {
   if (buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WAVE') throw new Error('Not a WAV file');
   let p = 12, fmt = null, dataAt = -1, dataLen = 0;
@@ -368,7 +341,7 @@ function wavTrim(buf, secs) {
   return out;
 }
 let instJob = null;
-// onProgress({ done, total }); resolves to instStatus(). One download at a time; a failed note leaves that instrument built in.
+
 async function instDownload(onProgress) {
   if (instJob) return instJob;
   instJob = (async () => {
@@ -396,7 +369,6 @@ function instRead(inst, midi) {
   return fs.readFileSync(path.join(instDir(), inst, String(midi) + '.wav'));
 }
 
-// ---------- Your music ----------
 const MUSIC = /\.(mp3|ogg|flac|wav|mid|midi)$/i;
 function musicList() {
   const root = musicDir(), out = []; try { fs.mkdirSync(root, { recursive: true }); } catch {}
@@ -412,13 +384,13 @@ function musicRead(file) {
   if (fs.statSync(full).size > 40 << 20) throw new Error('That song is too big.');
   return fs.readFileSync(full);
 }
-// copy picked files into a folder (Add songs…); returns how many were added
+
 function copyInto(dir, files, re) {
   fs.mkdirSync(dir, { recursive: true }); let n = 0;
   for (const f of files || []) { if (!re.test(f)) continue; try { const st = fs.statSync(f); if (!st.isFile() || st.size > 40 << 20) continue; let to = path.join(dir, safeFile(path.basename(f))); if (path.resolve(to) === path.resolve(f)) continue; fs.copyFileSync(f, to); n++; } catch (e) { log('copy song', e.message); } }
   return n;
 }
-// MIDI files in Downloads that the Songs folder doesn't have yet
+
 function midiInDownloads(songsDir) {
   const d = downloadsDir(); let L; try { L = fs.readdirSync(d); } catch { return []; }
   let have = new Set(); try { have = new Set(fs.readdirSync(songsDir).map(n => n.toLowerCase())); } catch {}

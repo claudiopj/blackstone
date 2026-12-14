@@ -1,10 +1,10 @@
-// main/artstudio.js cands() with pretend sources: the list goes back after firstWait with the fast source, the slow ones
-// arrive as art:cand { late, cand }, then listDone; a reopen within 5 min reuses the list; fresh asks again.
-// Plain Node (beta.12, ci/artlate-main-test.js): node ci/artlate-main-test.js
+
+
+
 'use strict';
 const path = require('path'), fs = require('fs'), os = require('os');
-// GitHub's test job installs only the Android tooling (no Electron): main's modules get a stand-in 'electron' whose
-// network always fails (nothing here goes online: every source is a pretend one)
+
+
 { const Module = require('module'), real = Module._resolveFilename, ID = path.join(os.tmpdir(), 'bs-electron-stub.js');
   Module._resolveFilename = function (req, ...a) { return req === 'electron' ? ID : real.call(this, req, ...a); };
   const offline = async () => { throw new Error('offline (test)'); };

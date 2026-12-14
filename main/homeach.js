@@ -1,18 +1,18 @@
-// (beta.14) The Home menu's Achievements item: the running game's achievements / trophies, read-only, from the same
-// places Details' Achievements tab uses: RetroAchievements (main/ra.js), Xbox 360 through Xenia's own files
-// (main/xeniaach.js), PS3 through RPCS3's (main/rpcs3troph.js). Nothing here runs while the game simply plays: whether
-// the game has any is worked out the first time the menu opens over it (from files on this PC and RetroAchievements'
-// game list as last downloaded), and the list is read when the item is chosen. RetroAchievements is asked at most once
-// every couple of minutes (an answer from before the game started is never shown: it can't have this session's unlocks).
+
+
+
+
+
+
 'use strict';
 let d = {};
-// deps: { ra, xeniaach, rpcs3troph, xeniaExe(), rpcs3Exe(), fileUrl(p), trophyCache, game(systemId, file) → library game }
+
 function init(deps) { d = deps || {}; }
 
 const SRC = { ra: 'RetroAchievements', x360: 'Xenia', ps3: 'RPCS3' };
 const RA_MAX_MS = 2 * 60e3, LOCAL_MS = 15e3;
 
-// the running game as the library knows it: its title, Xbox 360 title id and file
+
 function gameOf(meta) {
   meta = meta || {}; let g = null;
   try { if (d.game && meta.file) g = d.game(meta.systemId, meta.file); } catch {}
@@ -29,7 +29,7 @@ async function local(kind, g) {
   return d.rpcs3troph.progress(d.rpcs3Exe(), { title: g.title, file: g.file }, d.fileUrl || (f => f), d.trophyCache || null);
 }
 
-// { on, label, src } for the menu; s: the game's session (kept there: asked once per game)
+
 async function available(meta, s) {
   const kind = kindOf(meta); if (!kind) return { on: false };
   const g = gameOf(meta); if (!g.title && !g.titleId) return { on: false };
@@ -39,7 +39,7 @@ async function available(meta, s) {
   return out;
 }
 
-// the list, trimmed to what the menu shows. null: nothing for this game (yet)
+
 async function list(meta, force, s) {
   const kind = kindOf(meta); if (!kind) return null;
   const g = gameOf(meta); let p;

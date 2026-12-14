@@ -1,12 +1,6 @@
-// What's new: each version's notes, shipped with the app (so the card after an update works offline, and on the Thor).
-// The shelf shows a version's highlights once, the first time it starts; Settings → System → What's new lists the
-// items (a short headline per row; the side card says more). scripts/release-notes.js prints the same notes as Markdown
-// for the GitHub release, so the app and the release page always say the same thing.
-// { version (Windows / Linux), android (the Android build with the same changes, if any), date, title, highlights[],
-//   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
-    // (android: the Thor's APK for this round calls itself 1.82.0-beta.14 too; it gets Everywhere + Android)
+
     version: '1.82.0-beta.14', android: '1.82.0-beta.14', date: '2026-11-11', title: 'New themes and sounds, a new Details page, and Xbox 360 and PS3 achievements',
     highlights: [
       "Seventeen new themes, all in the quick menu",
@@ -75,7 +69,7 @@ window.BS_WHATSNEW = [
     ]
   },
   {
-    // (android: the APK published with beta.12 was built a day later and calls itself 1.82.0-beta.13)
+
     version: '1.82.0-beta.12', android: '1.82.0-beta.13', date: '2026-11-11', title: 'Find any game, manuals you can read, and a new Thor bottom screen',
     highlights: [
       "Find a game: search every shelf by name, by keyboard, controller or touch",
@@ -188,7 +182,7 @@ window.BS_WHATSNEW = [
       'Ten more consoles, including Saturn, Neo Geo, Arcade and DOS',
       'Set up for me: one switch sets up RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP'
     ],
-    // (scripts/release-notes.js prints these under the notes: where each part works)
+
     platforms: [
       'Windows: everything above.',
       'Linux / Steam Deck (experimental): everything except Set up for me, console trailers, scanning a folder of games and the Playnite import. On a Steam Deck, add Blackstone to Steam (it offers to) and play from Game Mode.',

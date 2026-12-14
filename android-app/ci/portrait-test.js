@@ -1,9 +1,3 @@
-// Device test pass "portrait" (Android 0.5), run by web-device-test.js (screens group). Checks results, never speed.
-// Phones, tablets and foldables in portrait and landscape (android-early.js lays the page out from the window: a wide
-// window keeps the Thor's numbers, a tall or narrow one gets 360-756 CSS px and the app's narrow layout). On each size
-// the pretend device (?fakeNative=1) comes up with a filled shelf; checked: the layout width, nothing spills sideways,
-// the shelf, Details, the quick menu and Settings open and fit, the key text is big enough to read, a rotation lays the
-// page out again (once) without script errors, and the Thor's layout is unchanged (1280). Screenshots: portrait-*.png.
 'use strict';
 const path = require('path');
 
@@ -20,12 +14,12 @@ const SIZES = [
 module.exports = async function portraitPass({ browser, base, check, OUT }) {
   const shot = (page, f) => page.screenshot({ path: path.join(OUT, 'portrait-' + f + '.png'), scale: 'css', timeout: 90000 }).catch(() => {});
   const wait = (page, ms) => page.waitForTimeout(ms);
-  // the box of an element, the page's size, and whether anything spills sideways
+
   const fit = (page, sel) => page.evaluate(sel => { const e = document.querySelector(sel); if (!e) return { sel, missing: true }; const b = e.getBoundingClientRect();
     return { sel, l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height), vw: innerWidth, vh: innerHeight,
       sw: document.scrollingElement.scrollWidth }; }, sel);
   const fits = b => !b.missing && b.w > 0 && b.l >= -2 && b.r <= b.vw + 2 && b.t >= -2 && b.b <= b.vh + 2 && b.sw <= b.vw + 1;
-  // the smallest visible text inside an element (CSS px of the layout), with what it is
+
   const smallest = (page, sel) => page.evaluate(sel => { const root = document.querySelector(sel); if (!root) return { px: 0, what: 'missing ' + sel };
     let px = 999, what = '';
     for (const e of root.querySelectorAll('*')) {
@@ -46,7 +40,7 @@ module.exports = async function portraitPass({ browser, base, check, OUT }) {
     const page = await ctx.newPage(), errors = errorsOf(page), narrow = sz.want[1] <= 760;
     try {
       await page.goto(base + '?fakeNative=1'); await wait(page, 4000);
-      // a fresh install: the setup wizard fits the screen
+
       const su = await fit(page, '#setup .su-card');
       if (!su.missing) await shot(page, sz.name + '-firstrun');
       check(`Portrait pass (${sz.name}): a fresh install's setup wizard fits the screen`, fits(su), JSON.stringify(su));
@@ -80,7 +74,7 @@ module.exports = async function portraitPass({ browser, base, check, OUT }) {
       const minF = 15;
       check(`Portrait pass (${sz.name}): the shelf has the tabs, the chosen case and the hints on screen, with readable labels (${minF}+ px)`,
         on(shelf.tabs) && on(shelf.mid) && shelf.mid.h > shelf.vh * (narrow ? .18 : .25) && !shelf.hintOut && shelf.f.tab >= 16 && shelf.f.meta >= minF && (!shelf.f.hint || shelf.f.hint >= minF), JSON.stringify(shelf).slice(0, 600));
-      // Details
+
       await page.keyboard.press('i'); await wait(page, 1600);
       const det = await fit(page, '#details'), detMode = await page.evaluate(() => Shelf.getMode()), detSmall = await smallest(page, '#details');
       const detBtns = await page.evaluate(() => { const L = [...document.querySelectorAll('#details .d-actions > button')].filter(b => b.offsetWidth), vw = innerWidth;
@@ -89,13 +83,13 @@ module.exports = async function portraitPass({ browser, base, check, OUT }) {
       check(`Portrait pass (${sz.name}): Details opens and fits, its buttons are on screen and tall enough for a thumb, its text is readable`,
         detMode === 'details' && fits(det) && detBtns.n >= 2 && detBtns.inside && detBtns.minH >= 44 && (!narrow || detSmall.px >= 13), JSON.stringify({ det, detBtns, detSmall }));
       await page.keyboard.press('Escape'); await wait(page, 900);
-      // the quick menu
+
       await page.evaluate(async () => { Shelf.quickMenu(); for (let i = 0; i < 30 && !Shelf._qs().open; i++) await new Promise(r => setTimeout(r, 150)); await new Promise(r => setTimeout(r, 700)); });
       const qm = await fit(page, '#quickMenu'), qmSmall = await smallest(page, '#quickMenu');
       await shot(page, sz.name + '-quickmenu');
       check(`Portrait pass (${sz.name}): the quick menu opens and fits, its text readable`, fits(qm) && (!narrow || qmSmall.px >= 13), JSON.stringify({ qm, qmSmall }));
       await page.keyboard.press('Escape'); await wait(page, 900);
-      // Settings
+
       const st = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
         Setup.open(); for (let i = 0; i < 40 && !document.querySelector('#bss.on .bss-row'); i++) await w(150); await w(900);
         const rows = [...document.querySelectorAll('#bss .bss-row')].filter(r => r.offsetWidth), vw = innerWidth;
@@ -106,7 +100,7 @@ module.exports = async function portraitPass({ browser, base, check, OUT }) {
       check(`Portrait pass (${sz.name}): Settings opens and fits, rows on screen and at least 44 px tall, sections reachable, text readable`,
         fits(bss) && st.rows >= 1 && st.rowsIn && st.minRowH >= 44 && st.navs >= 5 && (!narrow || bssSmall.px >= 13), JSON.stringify({ bss, st, bssSmall }));
       await page.evaluate(async () => { if (window.Settings && Settings.isOpen && Settings.isOpen()) await Settings.close(); await new Promise(r => setTimeout(r, 900)); });
-      // a rotation: the page is laid out again for the new shape (once), and back
+
       if (sz.rotate) {
         const relayouts = await page.evaluate(() => { window.__bsMetaWrites = 0; const m = document.querySelector('meta[name="viewport"]');
           new MutationObserver(l => { window.__bsMetaWrites += l.length; }).observe(m, { attributes: true }); return 0; });
@@ -126,7 +120,6 @@ module.exports = async function portraitPass({ browser, base, check, OUT }) {
     await ctx.close();
   }
 
-  // a phone in portrait: the achievements screen (the browser double's pretend set) and the museum's way in
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     ctx.setDefaultTimeout(90000);

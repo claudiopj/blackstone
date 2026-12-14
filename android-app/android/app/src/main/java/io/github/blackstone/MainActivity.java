@@ -18,22 +18,11 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
-/**
- * Blackstone on Android (AYN Thor). The shared UI runs in Capacitor's WebView; this activity only makes it feel like a
- * console front end: full screen with the system bars hidden, the screen kept on while it's being used, and controller
- * buttons left to the page's Gamepad API instead of Android turning B into "Back" and closing the app.
- */
 public class MainActivity extends BridgeActivity {
     private long lastPadButton = 0;
 
-    // ---------- keeping the screen on (beta.12) ----------
-    // The screen stays on while Blackstone is in front and was used in the last few minutes (the page's "Dim the screen
-    // after" setting, else IDLE_DEFAULT), or while a RomM download runs (holdAwake). After that the flag is cleared and
-    // Android's own screen timeout takes over, so a phone left on the shelf (or in attract mode) sleeps like any app.
-    // It's never held while Blackstone is paused: a game in front owns the screen then.
     private static final long IDLE_DEFAULT = 10 * 60_000L;
-    // a pause longer than this (a game, the screen off) also pauses the page's WebView and its timers until Blackstone is
-    // back; short ones (a permission prompt, the folder picker) leave it running, and the launch's own short timers finish
+
     private static final long WEB_PAUSE_AFTER = 2500L;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastInput = SystemClock.uptimeMillis();
@@ -48,10 +37,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(BlackstoneNativePlugin.class); // folders, emulator detection, launching (must come before super.onCreate)
+        registerPlugin(BlackstoneNativePlugin.class);
         super.onCreate(savedInstanceState);
-        // (beta.12) phones and tablets turn with the screen (the manifest says fullUser); the Thor's two screens are laid
-        // out side by side for landscape, so it stays landscape whatever its auto-rotate setting says
+
         if (android.os.Build.MODEL != null && android.os.Build.MODEL.toLowerCase(java.util.Locale.ROOT).contains("thor")) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         }
@@ -62,15 +50,13 @@ public class MainActivity extends BridgeActivity {
 
         WebView wv = getBridge() != null ? getBridge().getWebView() : null;
         if (wv != null) {
-            wv.getSettings().setMediaPlaybackRequiresUserGesture(false); // menu sounds play without a touch first
-            wv.getSettings().setUseWideViewPort(true);      // the page's <meta viewport width=1440> sets the layout size…
-            wv.getSettings().setLoadWithOverviewMode(true); // …and it's scaled to fill the screen, like the TV layout
+            wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            wv.getSettings().setUseWideViewPort(true);
+            wv.getSettings().setLoadWithOverviewMode(true);
             wv.getSettings().setSupportZoom(false);
             wv.setBackgroundColor(0xFF0B0B14);
         }
 
-        // System back (gesture / nav bar) becomes Esc on the page, so it steps back through Blackstone's screens instead of
-        // closing the app. Skipped right after a controller button, which the page already read through the Gamepad API.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -83,9 +69,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         paused = false;
-        lastInput = SystemClock.uptimeMillis(); // coming back counts as being used
+        lastInput = SystemClock.uptimeMillis();
         ui.removeCallbacks(webPause);
-        resumeWeb(); // before the plugins hear "resume", so the page's timers run when it answers
+        resumeWeb();
         super.onResume();
         applyAwake();
     }
@@ -94,7 +80,7 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         super.onPause();
         paused = true;
-        applyAwake(); // the flag goes at once: whatever is in front now owns the screen
+        applyAwake();
         ui.removeCallbacks(webPause);
         ui.postDelayed(webPause, WEB_PAUSE_AFTER);
     }
@@ -102,26 +88,20 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         ui.removeCallbacksAndMessages(null);
-        // a screen closing while its timers are paused starts them again on its way out: they belong to the whole app
+
         if (webPaused) { WebView wv = getBridge() != null ? getBridge().getWebView() : null; if (wv != null) { try { wv.resumeTimers(); } catch (RuntimeException ignored) {} } webPaused = false; }
         super.onDestroy();
     }
 
-    // the page's WebView stops drawing and its JavaScript timers stop (Android pauses the timers of every WebView in the
-    // app: the bottom screen's too, which is hidden by then). Capacitor itself never does this (its KeepRunning is on)
     private void pauseWeb() {
         if (!paused || webPaused) return;
-        if (BlackstoneNativePlugin.topStaysUp) return; // (beta.13) an app opened on the bottom screen: the shelf stays live
+        if (BlackstoneNativePlugin.topStaysUp) return;
         WebView wv = getBridge() != null ? getBridge().getWebView() : null;
         if (wv == null) return;
-        // (beta.13) Blackstone's bottom page still on show (a game on top that doesn't use it): only this page stops drawing,
-        // because pauseTimers() would freeze the bottom page's timers too
+
         try { wv.onPause(); if (!BlackstoneNativePlugin.bottomStaysUp) wv.pauseTimers(); webPaused = true; } catch (RuntimeException ignored) {}
     }
 
-    // (beta.12) the timers are restarted every time Blackstone comes to the front, paused here or not: pauseTimers() stops the
-    // timers of every WebView in the app, and a Blackstone screen made again (Android switching the Home app can close the
-    // old one and start a new one) would otherwise never start them, and look frozen
     private void resumeWeb() {
         WebView wv = getBridge() != null ? getBridge().getWebView() : null;
         if (wv == null) { webPaused = false; return; }
@@ -129,24 +109,20 @@ public class MainActivity extends BridgeActivity {
         webPaused = false;
     }
 
-    /** Someone used Blackstone (a key, a stick, a touch on either screen). Main thread only. */
     void noteInput() {
         lastInput = SystemClock.uptimeMillis();
         if (!keptOn && !paused) applyAwake();
     }
 
-    /** The page's "Dim the screen after" (minutes; 0 or less = the default). Any thread. */
     void setIdleMinutes(int minutes) {
         final long ms = minutes > 0 ? Math.min(minutes, 240) * 60_000L : IDLE_DEFAULT;
         ui.post(() -> { idleMs = ms; ui.removeCallbacks(awakeCheck); checkPending = false; applyAwake(); });
     }
 
-    /** Something long is running that the player is waiting on (a RomM download): the screen stays on. Any thread. */
     void holdAwake(boolean on) {
         ui.post(() -> { holds = Math.max(0, holds + (on ? 1 : -1)); if (!on) lastInput = SystemClock.uptimeMillis(); applyAwake(); });
     }
 
-    // sets or clears FLAG_KEEP_SCREEN_ON, and checks again when the idle time is up (one timer, never a loop)
     private void applyAwake() {
         long now = SystemClock.uptimeMillis(), left = idleMs - (now - lastInput);
         boolean on = !paused && (holds > 0 || left > 0);
@@ -160,11 +136,6 @@ public class MainActivity extends BridgeActivity {
         if (on && holds == 0 && !checkPending) { checkPending = true; ui.postDelayed(awakeCheck, Math.max(1000L, left)); }
     }
 
-    /**
-     * Blackstone runs at 60 Hz, like the Windows build on a TV. The Thor's main screen runs at 120 Hz, which asked the phone
-     * GPU to draw the 3D shelf and the museum twice as often as a PC does, and any frame that missed the 8 ms budget showed
-     * as a stutter. Only this window asks for it: games and emulators launched from Blackstone keep the screen's full rate.
-     */
     private void pinRefreshRate() {
         try {
             Display d = getWindowManager().getDefaultDisplay();
@@ -179,14 +150,14 @@ public class MainActivity extends BridgeActivity {
             lp.preferredRefreshRate = 60f;
             getWindow().setAttributes(lp);
         } catch (Throwable ignored) {
-            // a screen without a 60 Hz mode simply keeps its own rate
+
         }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars(); // bars come back after a swipe or returning from another app
+        if (hasFocus) hideSystemBars();
     }
 
     @Override
@@ -197,8 +168,8 @@ public class MainActivity extends BridgeActivity {
                 || (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
         if (pad && (KeyEvent.isGamepadButton(e.getKeyCode()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
             lastPadButton = SystemClock.uptimeMillis();
-            super.dispatchKeyEvent(e); // the WebView still sees it, which feeds navigator.getGamepads()
-            return true;               // but Android doesn't turn an unused B into Back and close the app
+            super.dispatchKeyEvent(e);
+            return true;
         }
         return super.dispatchKeyEvent(e);
     }
@@ -211,7 +182,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        noteInput(); // sticks and triggers (the page reads them through the Gamepad API)
+        noteInput();
         return super.dispatchGenericMotionEvent(e);
     }
 

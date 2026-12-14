@@ -1,6 +1,3 @@
-// (beta.14) PS3 trophies from RPCS3 (main/rpcs3troph.js), on a pretend RPCS3 with one game's trophy folder: the list with
-// grades and pictures, which are earned and when, hidden ones kept hidden, the game found by its own TROPDIR (and an .iso by
-// its name); RPCS3's pop-up switch changes only its own line. node ci/rpcs3troph-test.js
 const fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) fails++; };
 const T = require('../../main/rpcs3troph');
@@ -14,7 +11,7 @@ put(path.join(tdir, 'TROP.SFM'), `<?xml version="1.0" encoding="utf-8"?><trophyc
 <trophy id="001" hidden="no" ttype="B" pid="000"><name>First flight</name><detail>Finish the first level</detail></trophy>
 <trophy id="002" hidden="yes" ttype="G" pid="000"><name>The twist</name><detail>A secret</detail></trophy></trophyconf>`);
 put(path.join(tdir, 'TROP001.PNG'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])); put(path.join(tdir, 'ICON0.PNG'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
-// TROPUSR.DAT: header, one table (type 6) with three entries; trophy 1 earned at a known time
+
 const head = Buffer.alloc(48); head.writeUInt32BE(0x818F54AD, 0); head.writeUInt32BE(1, 8);
 const th = Buffer.alloc(32); th.writeUInt32BE(6, 0); th.writeUInt32BE(0x60, 4); th.writeUInt32BE(3, 12); th.writeBigUInt64BE(80n, 16);
 const when = Date.UTC(2026, 10, 9, 20, 0, 0), ent = (id, got) => { const e = Buffer.alloc(0x70); e.writeUInt32BE(6, 0); e.writeUInt32BE(0x60, 4); e.writeUInt32BE(id, 8); e.writeUInt32BE(id, 16); e.writeUInt32BE(got ? 1 : 0, 20); if (got) e.writeBigUInt64BE(BigInt(when + 62135596800000) * 1000n, 32); return e; };
@@ -32,7 +29,7 @@ const game = path.join(root, 'Games', 'Sky Ruins', 'PS3_GAME'); put(path.join(ga
   ok(iso && iso.id === NP, 'an .iso is matched by its name');
   ok(await T.progress(exe, { title: 'Unknown', file: path.join(root, 'x.iso') }, url) === null, 'a game RPCS3 has nothing for gives nothing');
   ok((await T.status(exe)).popups === false, 'RPCS3\'s pop-ups being off is seen');
-  // a game never played: its own pack (TROPDIR\<id>\TROPHY.TRP) gives the whole list, all locked
+
   const NP2 = 'NPWR05678_00', g2 = path.join(root, 'Games', 'Second', 'PS3_GAME'); put(path.join(g2, 'USRDIR', 'EBOOT.BIN'), 'x');
   const sfm2 = Buffer.from(`<trophyconf><title-name>Second Game</title-name><trophy id="000" hidden="no" ttype="G" pid="-1"><name>Gold one</name><detail>Do it all</detail></trophy><trophy id="001" hidden="no" ttype="B" pid="-1"><name>Bronze one</name><detail>Start</detail></trophy></trophyconf>`);
   const pngA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 9]), files = [['TROP.SFM', sfm2], ['TROP001.PNG', pngA], ['../evil.PNG', pngA]];

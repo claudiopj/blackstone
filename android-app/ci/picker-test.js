@@ -1,6 +1,6 @@
-// Device test (beta.12): Linux Game Mode's own file and folder browser (renderer/picker.js), with the browser double's
-// made-up home folder. A folder pick with the keyboard (down, Enter into Emulation, Space uses it); a file pick with the
-// controller (into roms/snes, A on Game.sfc, only .sfc / .zip shown); Esc cancels; a click picks; nothing underneath moves.
+
+
+
 'use strict';
 module.exports = async function pickerPass({ browser, base, check }) {
   const errors = [], o = {};
@@ -13,18 +13,18 @@ module.exports = async function pickerPass({ browser, base, check }) {
   try {
     await page.goto(base + '?platform=windows&shelf=1'); await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && Shelf.getMode() === 'browse' && typeof window.__pickOpen === 'function', null, { timeout: 90000, polling: 250 });
     await page.waitForTimeout(800); const g0 = await page.evaluate(() => Shelf._qs().g);
-    // a folder, with the keyboard
+
     await page.evaluate(() => { window.__picked = null; window.__pickOpen({ id: 7, folder: true, title: 'Choose your games folder', start: '', exts: [] }); }); await page.waitForTimeout(500);
     o.f0 = await st();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); o.f1 = await st();
     await page.keyboard.press(' '); await page.waitForTimeout(300); o.f2 = await st();
     o.g1 = await page.evaluate(() => Shelf._qs().g);
-    // a file, with the controller (only the files it takes are shown)
+
     await page.evaluate(() => { window.__picked = null; window.__pickOpen({ id: 8, folder: false, title: 'Choose a game', start: '/home/deck/Emulation/roms', exts: ['sfc', 'zip'] }); }); await page.waitForTimeout(500);
-    await page.waitForFunction(() => document.querySelectorAll('.bsp.on .bsp-item').length > 1, null, { timeout: 8000, polling: 150 }).catch(() => {}); // (the folder listed first)
-    await press(13); await press(0); await page.waitForFunction(() => /snes$/.test(((document.querySelector('.bsp-path') || {}).textContent || '').replace(/[‎‏]/g, '')) && document.querySelectorAll('.bsp.on .bsp-item').length > 0, null, { timeout: 8000, polling: 150 }).catch(() => {}); o.p1 = await st(); // (down to snes, A opens it)
+    await page.waitForFunction(() => document.querySelectorAll('.bsp.on .bsp-item').length > 1, null, { timeout: 8000, polling: 150 }).catch(() => {});
+    await press(13); await press(0); await page.waitForFunction(() => /snes$/.test(((document.querySelector('.bsp-path') || {}).textContent || '').replace(/[‎‏]/g, '')) && document.querySelectorAll('.bsp.on .bsp-item').length > 0, null, { timeout: 8000, polling: 150 }).catch(() => {}); o.p1 = await st();
     await press(0); o.p2 = await st();
-    // Esc cancels; a click picks
+
     await page.evaluate(() => { window.__picked = null; window.__pickOpen({ id: 9, folder: false, start: '/home/deck/Applications', exts: [] }); }); await page.waitForTimeout(400);
     await page.keyboard.press('Escape'); await page.waitForTimeout(250); o.c = await st();
     await page.evaluate(() => { window.__picked = null; window.__pickOpen({ id: 10, folder: false, start: '/home/deck/Applications', exts: [] }); }); await page.waitForTimeout(400);
@@ -32,7 +32,7 @@ module.exports = async function pickerPass({ browser, base, check }) {
     o.g0 = g0;
   } catch (e) { o.err = e.message; }
   await ctx.close();
-  // (beta.12) the tour on Linux has "Leaving a game" (hold View + Menu); on Windows it doesn't
+
   const tourSteps = async plat => { const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
     try { await p.goto(base + '?platform=' + plat + '&shelf=1'); await p.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && window.BS_TOUR, null, { timeout: 90000, polling: 250 }); await p.waitForTimeout(1500);
       return await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BS_TOUR.start(); for (let i = 0; i < 30 && !BS_TOUR.on(); i++) await w(100); const seen = [];

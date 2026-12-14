@@ -1,22 +1,16 @@
-// Blackstone on Android: the first-run wizard's own questions (setup.js shows them right after Welcome).
-// One question per page, with big choices that work with a finger and with the controller (D-pad + A), and a short plain
-// explanation each: where your games are, box art (download it? full cases? where to keep it?), the bottom screen and
-// Blackstone as the Home app. Every answer can be changed later in Settings. The Windows wizard never loads this file.
 (function () {
   const api = window.blackstone;
-  if (!api || typeof api.romRoot !== 'function') return; // the Android adapter isn't running (a plain browser)
+  if (!api || typeof api.romRoot !== 'function') return;
 
-  // the main ROMs folder's last look: { path, found: [{ id, name, dir, folder, games, by }], other: [{ folder, why }] }
   let root = null, busy = false, err = '';
 
-  // a big choice: a title, one line under it, "Recommended" when it is
   function choice(x, { title, note, on, rec, primary, click }) {
     const b = x.el('button', { type: 'button', class: 'wz-choice' + (on ? ' on' : '') + (primary ? ' primary' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: click },
       rec ? x.el('i', { class: 'wz-rec', text: 'Recommended' }) : null, x.el('b', { text: title }), note ? x.el('span', { text: note }) : null);
     return b;
   }
   const choices = (x, ...kids) => x.el('div', { class: 'wz-choices' }, ...kids);
-  // a yes / no page: the answer is saved and the wizard moves on
+
   function yesNo(b, x, { kicker, title, lead, value, yes, no, set }) {
     x.head(b, kicker, title, lead);
     b.append(choices(x,
@@ -25,19 +19,18 @@
   }
   const ui = x => (x.cfg.ui = x.cfg.ui || {});
 
-  // ---------- your games ----------
   function applyRoot(x) {
     if (!root) return;
     x.cfg.romRoot = root.path;
-    // switched off here stays off: the next look for games (detect) skips these folders too
+
     x.cfg.romRootOff = root.found.filter(f => f.off).map(f => f.dir);
     for (const f of root.found) { const c = x.cfg.systems[f.id]; if (!c) continue;
-      if (f.was === undefined) f.was = c.enabled; // as it was before this folder was picked, to put back when switched off
+      if (f.was === undefined) f.was = c.enabled;
       if (f.off) { c.romDirs = (c.romDirs || []).filter(d => d !== f.dir); if (!c.romDirs.length) c.enabled = f.was; continue; }
       c.enabled = true; if (!(c.romDirs || []).includes(f.dir)) c.romDirs = [...(c.romDirs || []), f.dir]; }
     x.changed();
   }
-  // another main folder instead: the consoles the first one added are taken off again
+
   function dropRoot(x) {
     if (!root) return;
     for (const f of root.found) f.off = true;
@@ -78,7 +71,6 @@
       x.el('button', { type: 'button', class: 'btn', onclick: () => { dropRoot(x); pickRoot(x); } }, 'Pick a different folder')));
   }
 
-  // ---------- box art ----------
   const artPage = (b, x) => yesNo(b, x, { kicker: 'Box art', title: 'Download box art automatically?', lead: 'Blackstone finds a cover for each game in the background, while you\'re not scrolling. It sends game file names to libretro and GameTDB (free, no account). Art you already have is never downloaded again.',
     value: ui(x).autoCovers === false ? false : ui(x).autoCovers === true ? true : undefined, yes: ['Yes, get box art', 'Covers appear on their own', true], no: ['No thanks', 'Plain cases with the game\'s name'], set: v => { ui(x).autoCovers = v; } });
   const fullPage = (b, x) => yesNo(b, x, { kicker: 'Box art', title: 'Full case art (backs and spines) too?', lead: 'The back and spine of each case as well, where a source has them, so a case looks complete when you turn it around. Takes a bit more space. ' +
@@ -93,12 +85,10 @@
       choice(x, { title: 'Inside Blackstone', note: 'Private to the app; nothing is written to your games folders. Removed if you uninstall.', on: w === 'app', click: () => set('app') })));
   }
 
-  // ---------- game manuals (0.3.0): yes = every console with games; pick them one by one later in Settings ----------
   const manualPage = (b, x) => yesNo(b, x, { kicker: 'Manuals', title: 'Download game manuals too?', lead: 'Each game\'s instruction booklet from the Internet Archive, as pages you can read in Inspect. Fetched in the background and saved in a "Blackstone Manuals" folder beside your games. Manuals you copied from your PC are used either way.',
     value: ui(x).autoManuals === true ? true : ui(x).autoManuals === false ? false : undefined, yes: ['Yes, get manuals', 'For every console found'], no: ['Not now', 'Choose consoles later in Settings'],
     set: v => { ui(x).autoManuals = v; for (const [id, s] of Object.entries(x.cfg.systems || {})) if (s && (s.romDirs || []).length) ui(x)['manual_' + id] = v; } });
 
-  // ---------- the Thor's bottom screen and Home ----------
   const hasBottom = () => { try { return !!(api.bottomScreen && api.bottomScreen.available()); } catch { return false; } };
   const bottomPage = (b, x) => yesNo(b, x, { kicker: 'Bottom screen', title: 'Use the bottom screen?', lead: 'The small screen shows the game you\'re on: its case to turn with a finger, its details and big touch buttons. While you play, the screen always belongs to the game.',
     value: ui(x).bottomScreen === 'off' ? false : ui(x).bottomScreen === 'on' ? true : undefined, yes: ['Yes, use it', 'Game info and touch buttons', true], no: ['Leave it off', 'You can switch it on later'],
@@ -111,7 +101,6 @@
       choice(x, { title: isHome ? 'Keep it' : 'Not now', note: 'Change it any time in Settings', click: () => x.next() })));
   }
 
-  // ---------- welcome ----------
   function welcome(b, x) {
     x.head(b, 'Welcome', 'Let\'s set up your Blackstone', 'A few quick questions: where your games are, box art and your screens. Blackstone finds your emulator apps by itself. Everything can be changed later in Settings.');
     b.append(x.el('div', { class: 'wz-choices one' }, choice(x, { title: 'Get started', note: 'Finds your emulators, then asks about your games', primary: true, rec: false, click: async () => { await x.detect(); x.next(); } })));
@@ -119,7 +108,7 @@
 
   window.BS_WIZARD_EXTRA = {
     welcome,
-    // when: shown only if it applies (asked again each time the list is made)
+
     pages: () => [
       { id: 'wz-games', label: 'Your games', render: gamesPage },
       { id: 'wz-art', label: 'Box art', render: artPage },
@@ -130,10 +119,9 @@
       { id: 'wz-home', label: 'Home screen', render: homePage }
     ]
   };
-  // the Home screen question knows whether Blackstone already is it
+
   if (api.homeStatus) Promise.resolve().then(() => api.homeStatus()).then(h => { isHome = !!(h && h.isDefault); }).catch(() => {});
 
-  // looks: big, even cards two across (one across on a narrow screen), plain enough for a TV-style launcher
   const css = document.createElement('style');
   css.textContent = `
 .wz-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:22px;max-width:880px}

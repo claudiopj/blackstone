@@ -1,8 +1,3 @@
-// Device test (beta.14): box art arriving for games already on the shelf (library:changed while you rest on it) swaps
-// just those pictures on the cases in place: no case is taken down or built again, and only the changed covers load.
-// It used to rebuild the whole shelf (every case and every cover again). A picture taken away still rebuilds.
-// The scan is wrapped so chosen games come back with art, and the shelf hears library:changed as it does from main.
-// Windows 1440x810 and the Android build (853x480 @2.25, touch).
 'use strict';
 module.exports = async function artSwapPass({ browser, base, check }) {
   const INIT = () => {
@@ -31,13 +26,13 @@ module.exports = async function artSwapPass({ browser, base, check }) {
         const titleOf = el => (el.querySelector('.spine-title') || {}).textContent, slotEls = () => [...document.querySelectorAll('#track .slot')];
         const selT = Shelf._qs().g, gs = (await window.blackstone.scan()).find(s => (s.games || []).some(g => g.title === selT)).games, si = gs.findIndex(g => g.title === selT);
         const pick = gs.slice(si, si + 3);
-        // the selected game and the two after it get a cover; the second also a spine
+
         pick.forEach((g, k) => { window.__art[g.id] = { t: g.title.replace(/\W/g, ''), spine: k === 1 }; });
         const run = async () => { const before = slotEls(); let adds = 0, rems = 0, srcs = 0;
           const mo = new MutationObserver(l => { for (const m of l) { if (m.type === 'childList' && m.target.id === 'track') { adds += m.addedNodes.length; rems += m.removedNodes.length; } if (m.type === 'attributes' && m.target.matches('.f-front img')) srcs++; } });
           mo.observe(document.getElementById('track'), { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
           window.__libFns.forEach(f => f({ covers: 3 }));
-          // (Android: each swap waits for its picture's decode and a frame of its own)
+
           await w(3500); mo.disconnect();
           return { kept: before.filter(e => e.isConnected).length, of: before.length, adds, rems, srcs }; };
         const shown = t => { const el = slotEls().find(e => titleOf(e) === t), im = el && el.querySelector('.f-front img'); const m = im && /ART-\w+/.exec(decodeURIComponent(im.getAttribute('src') || '')); return m ? m[0] : 'none'; };
@@ -45,7 +40,7 @@ module.exports = async function artSwapPass({ browser, base, check }) {
         const fronts = pick.map(g => shown(g.title)), want = pick.map(g => 'ART-' + g.title.replace(/\W/g, ''));
         const spEl = slotEls().find(e => titleOf(e) === pick[1].title), spines = spEl ? [...spEl.querySelectorAll('.spine-img')].filter(i => /SP-/.test(decodeURIComponent(i.getAttribute('src') || ''))).length : -1;
         const selAfter = Shelf._qs().g;
-        // a picture taken away: that still rebuilds the shelf (a case can't go back to a made-up cover in place)
+
         delete window.__art[pick[2].id];
         const gone = await run();
         return { sel: selT, selAfter, swap, fronts, want, spines, gone, goneFront: shown(pick[2].title) };

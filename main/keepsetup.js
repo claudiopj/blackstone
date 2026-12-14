@@ -1,21 +1,3 @@
-// (beta.14) Keeping your setup: the safety copy before an update, the "Undo" after one, "Bring my setup over" from
-// another Blackstone folder, and the extra parts of Back up / Restore settings. Plain files only; main/updateflow.js wires
-// it to the screen. Box art beside your games is never touched by any of it.
-//
-// What "your setup" is (data\ is Blackstone's own data folder; app\ the Blackstone folder itself):
-//   STATE (small, made by you; in every safety copy, brought over, and in a backup file):
-//     data\config.json        settings, favourites, your shelves, Art Studio styles and locks, per-game emulators, keys (sealed)
-//     data\history.json       play history
-//     data\art-provenance.json  which art set each game uses (Art Studio picks)
-//     data\manual-studio.json, manual-auto.json, manual-rejects.json  manual picks and the ones you turned down
-//     data\emu-setup.json     what "Set up for me" changed (so Undo still works)
-//     data\romm-local.json, romm-device.json  RomM games kept on this PC, this device's RomM id
-//     data\companion.json     paired phones (private: in a backup file only with "Include keys and passwords")
-//   DEFINITIONS (app\sounds\<pack>\pack.json, app\Custom themes\<theme>\theme.json): in the safety copy and a backup file
-//   BROUGHT OVER WHOLE (a setup from another folder): app\sounds, app\Custom themes, app\themes, data\pc-covers
-//     (not Chromium's Local Storage: two of its databases can't be merged file by file)
-//   EXTRAS ("Also copy downloaded extras"): the caches listed in EXTRA_DATA, and app\Music
-//   NEVER: Chromium's own folders, the log, data\update, data\backups, crash dumps
 'use strict';
 const fs = require('fs'), fsp = fs.promises, path = require('path');
 
@@ -38,7 +20,6 @@ const readJson = f => { try { const st = fs.statSync(f); if (!st.isFile() || st.
 function writeAtomic(f, text) { fs.mkdirSync(path.dirname(f), { recursive: true }); const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); }
 const samePath = (a, b) => { const x = path.resolve(String(a || '')), y = path.resolve(String(b || '')); return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y; };
 
-// the definition files (sounds\<id>\pack.json, Custom themes\<id>\theme.json): [[rel ('/'), full path]]
 function defFiles(appRoot) {
   const out = [];
   for (const [dir, file] of DEF_DIRS) { let ents = []; try { ents = fs.readdirSync(path.join(appRoot, dir), { withFileTypes: true }); } catch { continue; }
@@ -46,8 +27,6 @@ function defFiles(appRoot) {
   return out;
 }
 
-// ---------- the safety copy (before every update) ----------
-// data\backups\<version>\ { manifest.json, data\…, app\… }; the newest KEEP are kept
 function safetyCopy({ dataDir, appRoot, version, keep = KEEP, now = Date.now() }) {
   const dir = path.join(dataDir, 'backups', safeVer(version));
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -66,9 +45,6 @@ function safetyList(dataDir) {
 function rotate(dataDir, keep = KEEP) { for (const m of safetyList(dataDir).slice(keep)) fs.rmSync(m.dir, { recursive: true, force: true }); }
 const latestSafety = dataDir => safetyList(dataDir)[0] || null;
 
-// the first start after an update: is everything from the safety copy still there and readable? A missing or damaged
-// config.json is put back at once (otherwise Blackstone would start over); anything else is only listed (Settings offers
-// Undo). Each safety copy is checked once per version
 function checkAfterUpdate({ dataDir, appRoot, version, log = () => {} }) {
   const m = latestSafety(dataDir); if (!m || m.version === String(version) || m.checked === String(version)) return null;
   const problems = []; let fixedConfig = false;
@@ -86,9 +62,6 @@ function checkAfterUpdate({ dataDir, appRoot, version, log = () => {} }) {
   return { from: m.version, problems, fixedConfig };
 }
 
-// ---------- changes applied at the next start (data\.pending) ----------
-// .pending\data\… goes into data\, .pending\app\… into the Blackstone folder, .pending\chromium\… is the helper's (Local
-// State, copied while Blackstone is closed). ready.json is written last: a half-made .pending is never applied
 const pendingDir = dataDir => path.join(dataDir, '.pending');
 function pendingBegin(dataDir) { const d = pendingDir(dataDir); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; }
 function pendingCommit(dataDir, meta) { writeAtomic(path.join(pendingDir(dataDir), 'ready.json'), JSON.stringify({ ...meta, at: Date.now() })); }
@@ -104,7 +77,7 @@ function moveTree(from, to) {
   }
   return n;
 }
-// at start, before anything reads its files: returns ready.json's meta (+ n: files put in) or null
+
 function applyPending({ dataDir, appRoot, log = () => {} }) {
   const d = pendingDir(dataDir); if (!isDir(d)) return null;
   const meta = readJson(path.join(d, 'ready.json'));
@@ -115,7 +88,7 @@ function applyPending({ dataDir, appRoot, log = () => {} }) {
   pendingDrop(dataDir); log('Put in a waiting change:', meta.kind || '?', n, 'file(s)');
   return { ...meta, n };
 }
-// Undo the last update's settings change: the newest safety copy, applied at the next start
+
 function stageUndo({ dataDir }) {
   const m = latestSafety(dataDir); if (!m) throw new Error('There is no safety copy to go back to.');
   const d = pendingBegin(dataDir); let n = 0;
@@ -123,9 +96,6 @@ function stageUndo({ dataDir }) {
   pendingCommit(dataDir, { kind: 'undo', from: m.version }); return { n, version: m.version };
 }
 
-// ---------- installs.json: where each Blackstone has run from ----------
-// Windows %APPDATA%\Blackstone\installs.json, Linux ~/.config/blackstone/installs.json:
-// { installs: [{ dataDir, appRoot, version, lastRun, setupDone }] }, newest first, at most 8. Only paths on this PC
 const registryFile = (appDataDir, platform = process.platform) => path.join(appDataDir, platform === 'linux' ? 'blackstone' : 'Blackstone', 'installs.json');
 function readRegistry(file) {
   const j = readJson(file), L = j && Array.isArray(j.installs) ? j.installs : [];
@@ -137,8 +107,7 @@ function noteRun(file, { dataDir, appRoot, version, setupDone, now = Date.now() 
   L.unshift({ dataDir, appRoot, version: String(version || ''), lastRun: now, setupDone: !!setupDone });
   writeAtomic(file, JSON.stringify({ installs: L.sort((a, b) => b.lastRun - a.lastRun).slice(0, 8) }, null, 1));
 }
-// another Blackstone's setup this one could start from: the most recently run one whose data folder still has a finished
-// setup (its config.json says so). null when there is none
+
 function findOther(file, { dataDir }) {
   for (const x of readRegistry(file).sort((a, b) => b.lastRun - a.lastRun)) {
     if (samePath(x.dataDir, dataDir)) continue;
@@ -147,9 +116,7 @@ function findOther(file, { dataDir }) {
   }
   return null;
 }
-// a Blackstone folder (or its data folder) with a finished setup in it: an installs.json-style line, else null. The version
-// is the one whose What's new it last showed, else the one in the folder's name or its zip folder's
-// (Blackstone-1.82.0-beta.12-windows\Blackstone)
+
 function setupAt(dir) {
   if (typeof dir !== 'string' || !dir || dir.length > 1024 || !path.isAbsolute(dir)) return null;
   dir = path.resolve(dir);
@@ -164,9 +131,7 @@ function setupAt(dir) {
   }
   return null;
 }
-// (beta.14) for a Blackstone from before installs.json (beta.13 and older): the newest finished setup in a folder inside one of
-// roots (the folder this Blackstone is in, Downloads, Desktop, Documents), or one level further down in a folder whose name
-// says Blackstone (a zip unpacked into a folder of its own). A few hundred folder checks at most
+
 function findNearby({ dataDir, roots = [], maxPerRoot = 400, maxInner = 40 }) {
   let best = null; const seen = new Set();
   const consider = d => { const k = process.platform === 'win32' ? path.resolve(d).toLowerCase() : path.resolve(d); if (seen.has(k)) return; seen.add(k);
@@ -179,13 +144,12 @@ function findNearby({ dataDir, roots = [], maxPerRoot = 400, maxInner = 40 }) {
   return best;
 }
 
-// ---------- bringing a setup over ----------
 async function walk(root, cb, cap = { n: 0, max: 400000 }) {
   let ents = []; try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch { return; }
   for (const e of ents) { if (cap.n >= cap.max) return; const f = path.join(root, e.name);
     if (e.isDirectory()) await walk(f, cb, cap); else if (e.isFile()) { cap.n++; await cb(f); } }
 }
-// [[source file, '/'-path under .pending]] for what's chosen
+
 async function bringList({ from, to, extras }) {
   const L = [], sameApp = samePath(from.appRoot, to.appRoot);
   const addFile = (src, rel) => { if (isFile(src)) L.push([src, rel]); };
@@ -201,11 +165,9 @@ async function bringList({ from, to, extras }) {
 }
 async function sizeOf(list) { let n = 0; for (const [f] of list) { try { n += (await fsp.stat(f)).size; } catch {} } return n; }
 async function extrasSize({ from, to }) { const all = await bringList({ from, to, extras: true }), base = new Set((await bringList({ from, to, extras: false })).map(x => x[1])); return sizeOf(all.filter(x => !base.has(x[1]))); }
-// does that setup's settings file hold sealed keys (Windows: they open only with that folder's "Local State")?
+
 function hasSealedKeys(dataDir) { const c = readJson(path.join(dataDir, 'config.json')); return !!(c && ((c.keysEnc && Object.values(c.keysEnc).some(Boolean)) || (c.ra && c.ra.keyEnc))); }
-// copies it all into .pending (applied at the next start). Paths written as {app} in the old settings point at the old
-// folder (its emulators and games stay where they are). Returns { n, bytes, localState } (localState: the staged
-// Chromium file the helper puts in place, or '')
+
 async function bringStage({ from, to, extras, version, platform = process.platform, onProgress, signal }) {
   const list = await bringList({ from, to, extras }), total = await sizeOf(list), d = pendingBegin(to.dataDir);
   let done = 0, lastT = 0;
@@ -229,17 +191,13 @@ async function bringStage({ from, to, extras, version, platform = process.platfo
   } catch (e) { pendingDrop(to.dataDir); throw e; }
 }
 
-// ---------- the backup file's extra parts ----------
-// { files: { 'art-provenance.json': {...} }, defs: { 'sounds/<id>/pack.json': {...} } } (config.json and history.json
-// are the backup's own parts); private files only when asked
 function backupState({ dataDir, appRoot, withPrivate = false }) {
   const files = {}, defs = {};
   for (const f of STATE_FILES) { if (f === 'config.json' || f === 'history.json' || (PRIVATE.has(f) && !withPrivate)) continue; const j = readJson(path.join(dataDir, f)); if (j !== undefined) files[f] = j; }
   for (const [rel, full] of defFiles(appRoot)) { const j = readJson(full); if (j !== undefined) defs[rel] = j; }
   return { files, defs };
 }
-// a backup's extra parts into .pending (applied at the next start): only known file names; a definition only for a pack
-// or theme whose folder is here (its sound / picture files aren't in a backup). Returns how many were staged
+
 function stageRestore({ dataDir, appRoot, state, from }) {
   if (!state || typeof state !== 'object') return 0;
   const put = []; const files = state.files && typeof state.files === 'object' ? state.files : {}, defs = state.defs && typeof state.defs === 'object' ? state.defs : {};

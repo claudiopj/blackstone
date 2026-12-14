@@ -1,5 +1,5 @@
 @echo off
-REM Copies the Android build recipe to where GitHub looks for it (.github\workflows). Safe to run more than once.
+
 cd /d "%~dp0..\.."
 if not exist ".github\workflows" mkdir ".github\workflows"
 copy /Y "android-app\ci\android.yml" ".github\workflows\android.yml" >nul

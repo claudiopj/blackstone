@@ -1,5 +1,3 @@
-// Demo data so the screen can be previewed in a normal browser (no Electron).
-// The real app replaces window.blackstone from preload.js, so this file does nothing there.
 (function(){
 if(window.blackstone)return;
 const titles={
@@ -7,7 +5,7 @@ const titles={
   wii:["Bubble Bay Bowling","Clockwork Carnival","Felt Friends","Jumble Jam","Paper Pilots","Snowglobe Party","Woolly Wonders"],
   wiiu:["Canopy Cup","Glimmer Gorge","Hollow Harbor Heroes","Pixel Plaza","Sunfield Saga","Tumble Town"],
   sw:["Astra Vanguard","Driftlight","Ember Hollow","Kitebound","Mosslight","Riftrunners","Tanuki Trail"],
-  // ?big=N (beta.4 large-library check): every console gets N made-up titles instead (see the end of this list)
+
   psp:["Ashen Blade","Dusk Legion","Gridlock GP","Nova Ronin","Shardfall"],
   ps3:["Iron Meridian","Lanternfall","Saltwind","Velvet Static"],
   n3ds:["Pocket Pilots","Bramble Quest","Starfold","Chime Island"]
@@ -26,12 +24,10 @@ const consoles=[
 const root="C:\\Users\\you\\Desktop\\Blackstone";
 const emu={gc:"Dolphin\\Dolphin.exe",wii:"Dolphin\\Dolphin.exe",wiiu:"Cemu\\Cemu.exe",sw:"Eden\\eden.exe",psp:"PPSPP\\PPSSPPWindows64.exe",ps3:"RPCS3\\rpcs3.exe",n3ds:"Azahar\\azahar.exe"};
 const folder={gc:"Gamecube",wii:"Wii",wiiu:"Wii U",sw:"Switch",psp:"PSP",ps3:"PS3",n3ds:"3DS"};
-// ?sw2=1 (beta.3 device test): a Switch 2 shelf with three Eglantine builds, for Settings → Switch 2 → Builds. Off by default,
-// so the other passes keep their console counts
+
 const SW2=/[?&]sw2=1/.test(location.search),PCX=/[?&]pcx=1/.test(location.search);
 if(SW2){consoles.push({id:"sw2",name:"Switch 2",emulatorName:"Eglantine",exeNames:["eglantine.exe"],extensions:["nsp","xci","nup"],gameArgs:'-f -g "{rom}"'});titles.sw2=["Glimmer Kart","Hollow Ridge","Tidal Run"];emu.sw2="Switch 2 emu\\Selvet Forks\\performance-6\\eglantine.exe";folder.sw2="Switch 2"}
-// ?retro=1 (beta.6 device test): a few of the retro shelves (RetroArch, DuckStation) with games, for their cases, titles,
-// Settings pages and the wizard
+
 const RETRO=/[?&]retro=1/.test(location.search);
 if(RETRO){[["psx","PlayStation","DuckStation","DuckStation\\duckstation-qt-x64-ReleaseLTCG.exe","PS1","cue",["Crystal Cavern","Neon Drift","Polygon Knights"]],
   ["snes","SNES","RetroArch","RetroArch-Win64\\retroarch.exe","SNES","sfc",["Super Moon Quest","Pixel Paddle","Kart Comet"]],
@@ -39,31 +35,30 @@ if(RETRO){[["psx","PlayStation","DuckStation","DuckStation\\duckstation-qt-x64-R
   ["megadrive","Mega Drive","RetroArch","RetroArch-Win64\\retroarch.exe","Mega Drive","md",["Blast Hedgehog","Street Rage"]],
   ["dreamcast","Dreamcast","RetroArch","RetroArch-Win64\\retroarch.exe","Dreamcast","chd",["Soul Spiral","Crazy Courier"]]].forEach(([id,name,en,ex,fo,e,ts])=>{
   consoles.push({id,name,emulatorName:en,exeNames:[ex.split("\\").pop()],extensions:[e],gameArgs:'"{rom}"'});titles[id]=ts;emu[id]=ex;folder[id]=fo})}
-// ?x360=1 (beta.11): an Xbox 360 shelf, for its wrap-around cover
+
 if(/[?&]x360=1/.test(location.search)){consoles.push({id:"x360",name:"Xbox 360",emulatorName:"Xenia",exeNames:["xenia_canary.exe"],extensions:["iso","xex"],gameArgs:'"{rom}"'});titles.x360=["Halo Frontier","Gear Storm","Forza Lane"];emu.x360="Xenia\\xenia_canary.exe";folder.x360="Xbox 360"}
-// ?wave2=1 (beta.7): RetroArch installed and every other retro console it can run, without games, for the first run's
-// tidy "More consoles" (RetroArch alone ticks none of them)
+
 const WAVE2=/[?&]wave2=1/.test(location.search);
 if(WAVE2)[["nes","NES"],["n64","Nintendo 64"],["gb","Game Boy"],["gbc","Game Boy Color"],["nds","DS"],["mastersystem","Master System"],["gamegear","Game Gear"],["saturn","Saturn"],["pcengine","TurboGrafx-16"],["neogeo","Neo Geo"],["arcade","Arcade"],["segacd","Sega CD"],["sega32x","32X"],["atari2600","Atari 2600"],["atarilynx","Lynx"],["wonderswan","WonderSwan"],["dos","DOS"]]
   .forEach(([id,name])=>{if(consoles.some(c=>c.id===id))return;consoles.push({id,name,emulatorName:"RetroArch",retro:true,exeNames:["retroarch.exe"],extensions:["zip"],gameArgs:'"{rom}"'});titles[id]=[];emu[id]="RetroArch-Win64\\retroarch.exe"});
-// three of them with games, for their cases and wordmarks
+
 if(WAVE2){Object.assign(titles,{saturn:["Astral Knights","Panzer Skies"],arcade:["Street Brawlers II","Metal Squad"],atari2600:["Pit Runner"]});Object.assign(folder,{saturn:"Saturn",arcade:"Arcade",atari2600:"Atari 2600"})}
-// ?dos=1 (beta.11, with wave2): a DOS game, for its floppy disk (off by default: the first-run test wants DOS without games)
+
 if(WAVE2&&/[?&]dos=1/.test(location.search)){titles.dos=["Dungeon Quest"];folder.dos="DOS"}
-// ?cases=1 (beta.14, with retro and wave2): N64 and DS games too, so every case shape has a shelf of its own (case-shelf-test)
+
 const CASES=WAVE2&&/[?&]cases=1/.test(location.search);
 if(CASES){Object.assign(titles,{n64:["Canyon Courier 64","Mole Mountain"],nds:["Stylus Story","Pocket Atelier"]});Object.assign(folder,{n64:"N64",nds:"DS"})}
 function mockSw2Builds(){const s=config.systems.sw2||{},B=[["Switch 2 emu\\Selvet Forks\\performance-6\\eglantine.exe","Selvet · Performance 6",false],["Switch 2 emu\\Lichii\\pgo\\lichii.exe","Lichii pgo",true],["Switch 2 emu\\Orchid v0.7.0\\orchid.exe","Orchid v0.7.0",false]].map(([e,label,nup],i)=>({exe:root+"\\"+e,group:"",name:label,label,date:Date.UTC(2026,9,20+i),nup}));
   (Array.isArray(s.buildDirs)?s.buildDirs:[]).forEach((d,i)=>B.push({exe:d+"\\fork-"+i+"\\eglantine.exe",group:"",name:"Fork "+(i+1),label:"Fork "+(i+1),date:Date.UTC(2026,10,1),nup:false}));
   (Array.isArray(s.buildExes)?s.buildExes:[]).forEach(x=>B.push({exe:x,group:"",name:x.split("\\").pop(),label:"Added · "+x.split("\\").pop(),date:Date.UTC(2026,10,2),nup:false}));
-  const hid=new Set((Array.isArray(s.buildHidden)?s.buildHidden:[]).map(x=>String(x).toLowerCase())); // (beta.11) removed in Settings, as main.js does
+  const hid=new Set((Array.isArray(s.buildHidden)?s.buildHidden:[]).map(x=>String(x).toLowerCase()));
   return B.filter(b=>!hid.has(b.exe.toLowerCase()))}
 let config={version:1,setupDone:false,systems:{},steam:{enabled:true,path:""},apps:{stremio:{enabled:true,path:""},nuvio:{enabled:true,path:""}},ui:{sound:true,startFullscreen:true}};
-{const q=(location.search.match(/[?&]previews=(\w+)/)||[])[1];if(q)Object.assign(config.ui,{previews:q,previewDelay:1})} // (beta.7) ?previews=details|shelf: video previews on
-{const s=(location.search.match(/[?&]seen=([\w.-]+)/)||[])[1];if(s)config.ui.lastSeenVersion=s} /* (beta.14) ?seen=: the version last started, for What's new after an update */
-if(/[?&]igdb=1/.test(location.search))config.keys={igdbId:"pretend-id",igdbSecret:"pretend-secret"}; /* (beta.14) ?igdb=1: IGDB connected (pretend keys) */
+{const q=(location.search.match(/[?&]previews=(\w+)/)||[])[1];if(q)Object.assign(config.ui,{previews:q,previewDelay:1})}
+{const s=(location.search.match(/[?&]seen=([\w.-]+)/)||[])[1];if(s)config.ui.lastSeenVersion=s}
+if(/[?&]igdb=1/.test(location.search))config.keys={igdbId:"pretend-id",igdbSecret:"pretend-secret"};
 consoles.forEach(c=>config.systems[c.id]={enabled:true,emulator:"",gameArgs:c.gameArgs,emulatorArgs:"",romDirs:[],artDir:"",bootOnLaunch:true});
-// Inside the Android shell (or with ?shelf=1) skip the wizard and open on a filled demo shelf, for performance testing
+
 if(window.Capacitor||/[?&]shelf=1/.test(location.search)){config.setupDone=true;consoles.forEach(c=>{config.systems[c.id].emulator=root+"\\"+emu[c.id];config.systems[c.id].romDirs=[root+"\\ROMS\\"+folder[c.id]];});}
 const ext={gc:"rvz",wii:"rvz",wiiu:"wua",sw:"nsp",psp:"iso",ps3:"iso",n3ds:"3ds",sw2:"nsp"};
 if(RETRO)Object.assign(ext,{psx:"cue",snes:"sfc",gba:"gba",megadrive:"md",dreamcast:"chd"});
@@ -72,27 +67,26 @@ if(CASES)Object.assign(ext,{n64:"z64",nds:"nds"});
 let onExit=()=>{};const apiHooks={};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));const mockDl={};
 window.blackstone={
-  // Demo platform: 'android' inside the Capacitor shell (window.Capacitor), else 'web'; ?platform=windows|android overrides for testing
+
   platform:(()=>{const q=(location.search.match(/[?&]platform=(\w+)/)||[])[1];const os=q||(window.Capacitor?'android':'web');const all=os==='windows';
-    const lx=os==='linux'; /* (beta.12) ?platform=linux: what preload.js reports there (power and start at login on, no Home menu or Windows-only rows) */
+    const lx=os==='linux';
  return {os,caps:{steam:all||lx,power:all||lx,homeMenu:all,emuSettings:all,autostart:all||lx,displays:all||lx,folders:all||lx,companionServer:all||lx,winMode:all,dolphinIpl:all,raAutoConfig:all}};})(),
-  // Phone companion (Settings → Phone companion): a fake server state; the code is a stand-in picture (the real one is drawn in main/companion.js)
+
   ...(()=>{const qr='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/><path d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4zM13 13h3v3h-3zM18 18h2v2h-2zM22 21h3v3h-3z" fill="#000"/></svg>';
     let st={enabled:false,on:false,url:"",port:8730,wantPort:8730,pin:"",qr:"",error:"",note:"",locked:0,phones:[{id:"a1",name:"Pixel 7",added:Date.now()-864e5*3,seen:Date.now()-3600e3}]};
     const view=()=>JSON.parse(JSON.stringify(st)),up=()=>{st.on=st.enabled;st.port=st.wantPort;st.url=st.on?`http://192.168.1.40:${st.port}`:"";st.pin=st.on?"482910":"";st.qr=st.on?qr:""};
     return {companionState:async()=>view(),companionSet:async o=>{await wait(150);if(o.enabled!=null)st.enabled=!!o.enabled;if(o.port!=null)st.wantPort=+o.port;up();return view()},
       companionForget:async id=>{st.phones=id==="all"?[]:st.phones.filter(p=>p.id!==id);return view()},companionPin:async()=>{st.pin="173064";return view()},onCompanionState:()=>{},onCompanionInput:fn=>{window.__companionIn=fn}}})(),
   history:async()=>({}),findModel:async()=>({ok:true,dir:"Downloads"}),cancelFindModel:async()=>true,onModelInstalled:()=>{},historyTouch:async()=>true,openTrailer:async()=>({external:false}),
-  // (beta.7) video previews: a short clip the page records itself (no video file shipped), YouTube answered as playing
-  ...(()=>{let demo=null;const ytFns=[];const demoUrl=()=>window.__previewUrl?Promise.resolve(window.__previewUrl) /* (the device test hands in a real clip: android-app/ci/fixtures/preview.webm) */:demo||(demo=new Promise(res=>{try{const c=document.createElement("canvas");c.width=480;c.height=270;const x=c.getContext("2d"),st=c.captureStream(24),rec=new MediaRecorder(st,{mimeType:"video/webm"}),parts=[];
+
+  ...(()=>{let demo=null;const ytFns=[];const demoUrl=()=>window.__previewUrl?Promise.resolve(window.__previewUrl) :demo||(demo=new Promise(res=>{try{const c=document.createElement("canvas");c.width=480;c.height=270;const x=c.getContext("2d"),st=c.captureStream(24),rec=new MediaRecorder(st,{mimeType:"video/webm"}),parts=[];
       rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};rec.onstop=()=>res(URL.createObjectURL(new Blob(parts,{type:"video/webm"})));const t0=performance.now();
       const iv=setInterval(()=>{const s=(performance.now()-t0)/1000;const g=x.createLinearGradient(0,0,480,270);g.addColorStop(0,`hsl(${220+s*40},70%,30%)`);g.addColorStop(1,`hsl(${300+s*40},70%,18%)`);x.fillStyle=g;x.fillRect(0,0,480,270);
         for(let i=0;i<6;i++){x.fillStyle=`hsla(${(i*60+s*90)%360},80%,60%,.55)`;x.beginPath();x.arc(240+Math.cos(s*1.6+i)*150,135+Math.sin(s*2+i*1.3)*80,22+i*4,0,7);x.fill()}
         x.fillStyle="rgba(255,255,255,.9)";x.font="bold 30px sans-serif";x.fillText("Preview",176,145);if(s>2.6){clearInterval(iv);rec.stop()}},40);rec.start(250)}catch(e){res(null)}}));
     const hash=s=>[...String(s||"")].reduce((a,ch)=>(a*31+ch.charCodeAt(0))>>>0,7);
-    // (beta.8) ?clips=1: console trailers. Every console game has only a YouTube trailer; its clip is "made" 1.5 s after
-    // the first ask (api.onPreviewClip), then kept. The helper starts missing; clipHelper "fetches" it with progress.
-    const CLIPS=/[?&]clips=1/.test(location.search),clipFns=[],progFns=[],kept=new Set();let helper=!CLIPS||/[?&]clips=1&helper=1/.test(location.search); /* (only ?clips=1 alone starts without the helper) */
+
+    const CLIPS=/[?&]clips=1/.test(location.search),clipFns=[],progFns=[],kept=new Set();let helper=!CLIPS||/[?&]clips=1&helper=1/.test(location.search);
     return {previewFind:async o=>{const m=(config.ui||{}).previews||"off";if(m==="off")return null;await wait(60);
         if(/^steam-/.test(String(o.id||""))){const u=await demoUrl();return u?{type:"file",url:u,steam:true}:null}
         if(CLIPS&&o.file){const id="c"+hash(o.title).toString(36).slice(0,8);if(kept.has(id)){const u=await demoUrl();return {type:"file",url:u,yt:id}}
@@ -101,47 +95,45 @@ window.blackstone={
         if(o.file&&hash(o.title)%3!==0){const u=await demoUrl();return u?{type:"file",url:u}:null}
         return o.youtube&&(config.ui||{}).previewYoutube!==false?{type:"youtube",id:"aaaaaaaaaaa"}:null},
       previewYt:async(id,rect,muted)=>{window.__ytRect=rect;window.__ytOn=true;window.__ytMuted=muted;setTimeout(()=>ytFns.forEach(f=>f({id,state:"playing"})),500);return true},
-      // (beta.12) a clip's sound for Details' box: a few seconds of silence as a WAV (made here, nothing fetched); window.__noClipAudio:
-  // the sound can't be had; window.__ownSound: the video has its own (a Steam trailer)
+
   previewClipAudio:async url=>{await new Promise(r=>setTimeout(r,250));if(window.__ownSound)return {clip:false};if(window.__noClipAudio)return {clip:true,url:null};
     const n=8000*3,b=new Uint8Array(44+n),dv=new DataView(b.buffer),s=(p,t)=>{for(let i=0;i<t.length;i++)b[p+i]=t.charCodeAt(i)};
     s(0,"RIFF");dv.setUint32(4,36+n,true);s(8,"WAVEfmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,8000,true);dv.setUint32(28,8000,true);dv.setUint16(32,1,true);dv.setUint16(34,8,true);s(36,"data");dv.setUint32(40,n,true);b.fill(128,44);
-    window.__clipAudioAsked=(window.__clipAudioAsked||0)+1;return {clip:true,url:URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}}, /* (blob:, as the page's media-src allows; data: isn't) */
+    window.__clipAudioAsked=(window.__clipAudioAsked||0)+1;return {clip:true,url:URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}},
   previewYtMove:async(rect,show)=>{window.__ytOn=!!show;if(rect)window.__ytRect=rect},previewYtStop:async()=>{window.__ytOn=false;window.__ytStops=(window.__ytStops||0)+1},
       onPreviewYt:fn=>{ytFns.push(fn)},previewClearSteam:async()=>true,
       onPreviewClip:fn=>{clipFns.push(fn)},onClipProgress:fn=>{progFns.push(fn)},
-      /* (beta.12) the Linux Game Mode browser (picker.js): window.__pickOpen(d) asks, window.__picked is the answer; a made-up home folder */
+
       onPickOpen:fn=>{window.__pickOpen=fn},pickDone:(id,p)=>{window.__picked={id,path:p}},onNotice:fn=>{window.__notice=fn},
       fsPlaces:async()=>[{label:"Home",path:"/home/deck"},{label:"SD card",path:"/run/media/mmcblk0p1"},{label:"Emulation (EmuDeck)",path:"/home/deck/Emulation"}],
       fsList:async dir=>{const T={"/home/deck":[{n:"Applications",d:true},{n:"Emulation",d:true},{n:"notes.txt",d:false}],"/home/deck/Emulation":[{n:"roms",d:true},{n:"bios",d:true}],"/home/deck/Emulation/roms":[{n:"gc",d:true},{n:"snes",d:true}],"/home/deck/Emulation/roms/snes":[{n:"Game.sfc",d:false},{n:"Other.zip",d:false}],"/home/deck/Applications":[{n:"Dolphin.AppImage",d:false}],"/run/media/mmcblk0p1":[{n:"Emulation",d:true}]};
         const d=dir||"/home/deck",up=d.replace(/\/[^/]+$/,"")||"/";return {dir:d,parent:d==="/"?"":up,entries:T[d]||[]}},
-      // (beta.8) ?deck=desktop: a Steam Deck in Desktop Mode, Blackstone not started by Steam (?deck=steam: started by Steam)
+
       deckInfo:async()=>{const m=(location.search.match(/[?&]deck=(\w+)/)||[])[1];return m?{linux:true,deck:true,steam:m==="steam",gameMode:false,canAdd:true,inSteam:!!window.__inSteam,flags:[]}:{linux:false,deck:false,steam:false,gameMode:false,canAdd:false}},
       addToSteam:async()=>{await wait(200);window.__added=(window.__added||0)+1;window.__inSteam=true;return {ok:true,users:1,updated:false,reopened:true}},
       clipStatus:async()=>({supported:true,helper,getting:false,n:kept.size,bytes:kept.size*4e6}),
       clipHelper:async()=>{for(const p of [10,45,80,100]){await wait(120);progFns.forEach(f=>f({pct:p}))}helper=true;progFns.forEach(f=>f({done:true,ok:true}));return true},
       clipClear:async()=>{kept.clear();return true},
-      /* (beta.14) Details → Change trailer: pretend finds (a gameplay clip, an IGDB trailer, LaunchBox's link that looks wrong, a search
-         result) and the choice kept per game (window.__trailerSet: what was last saved) */
+
       trailerChoices:async o=>{await wait(150);const k=(o&&o.systemId)+":"+(o&&o.file);window.__trailerAsked=(window.__trailerAsked||0)+1;
         return {cur:(window.__trailerChoice||{})[k]||"",list:[{key:"ss",label:"Gameplay clip",from:"ScreenScraper"},{key:"yt:igdbTrail01",label:"Launch Trailer",from:"IGDB"},{key:"yt:lbDemoDisc1",label:"GameCube Interactive Multi-Game Demo Disc",from:"LaunchBox",note:"Looks like another video"},{key:"yt:searchRes01",label:"Official Trailer",from:"YouTube search"}]}},
       trailerSet:async o=>{await wait(60);const k=o.systemId+":"+o.file,s=String(o.choice||"").trim();let v=s;
         if(s&&!/^(ss|none|yt:[\w-]{6,20})$/.test(s)){const m=/(?:v=|youtu\.be\/)([\w-]{11})/.exec(s)||/^([\w-]{11})$/.exec(s);if(!m)throw new Error("That isn't a YouTube link.");v="yt:"+m[1]}
         window.__trailerChoice=window.__trailerChoice||{};window.__trailerChoice[k]=v;window.__trailerSet={key:k,choice:v};return {ok:true,choice:v}},
       previewCount:async()=>{await wait(300);return {total:23,systems:[{id:"gc",name:"GameCube",n:9,of:13},{id:"wii",name:"Wii",n:5,of:7},{id:"psp",name:"PSP",n:4,of:5},{id:"ps3",name:"PS3",n:5,of:7}],steamBytes:18874368}}}})(),closeTrailer:async()=>true,onTrailerClosed:()=>{},
-  getConfig:async()=>({...((location.search.match(/[?&]ver=([\w.-]+)/)||[])[1]?{version:(location.search.match(/[?&]ver=([\w.-]+)/)||[])[1]}:{}) /* (beta.7) ?ver=: the app version, for What's new */,config:JSON.parse(JSON.stringify(config)),consoles,apps:[{id:"stremio",name:"Stremio",exeNames:["stremio.exe"]},{id:"nuvio",name:"Nuvio",exeNames:["Nuvio.exe"]}],appRoot:root}),
+  getConfig:async()=>({...((location.search.match(/[?&]ver=([\w.-]+)/)||[])[1]?{version:(location.search.match(/[?&]ver=([\w.-]+)/)||[])[1]}:{}) ,config:JSON.parse(JSON.stringify(config)),consoles,apps:[{id:"stremio",name:"Stremio",exeNames:["stremio.exe"]},{id:"nuvio",name:"Nuvio",exeNames:["Nuvio.exe"]}],appRoot:root}),
   saveConfig:async c=>{config=JSON.parse(JSON.stringify(c));return config},
   detect:async()=>{await wait(700);const systems={};consoles.forEach(c=>systems[c.id]={emulator:root+"\\"+emu[c.id],romDirs:folder[c.id]?[root+"\\ROMS\\"+folder[c.id]]:[]});return {systems,steam:{path:"C:\\Program Files (x86)\\Steam"},apps:{stremio:{path:"C:\\Users\\you\\AppData\\Local\\Programs\\LNV\\Stremio-4\\stremio.exe"},nuvio:{path:null}},appRoot:root}},
   scan:async()=>{
     const out=[];
     consoles.forEach(c=>{const s=config.systems[c.id];if(!s.enabled||(!s.emulator&&!s.romDirs.length))return;
       out.push({id:c.id,kind:"console",name:c.name,emulatorName:c.emulatorName,hasEmulator:!!s.emulator,emulator:s.emulator,gameArgs:s.gameArgs,bootOnLaunch:s.bootOnLaunch,
-        games:s.romDirs.length?titles[c.id].map((t,i)=>({kind:"rom",id:c.id+i,...(()=>{const o=(config.games||{})[c.id+":"+`${s.romDirs[0]}\\${t} (USA).${ext[c.id]}`];return o&&o.title?{title:o.title,fileTitle:t}:{title:t}})(),region:"USA",ext:ext[c.id],sizeBytes:(400+i*97)*1048576,file:`${s.romDirs[0]}\\${t} (USA).${ext[c.id]}`,discs:[1],info:{release:String(1999+((i*7)%12))+"-06-01",dev:["Moonbeam Works","Hollow Pine","Studio Kite"][i%3],pub:["Northlight","Moonbeam Works"][i%2],genres:["Platform","Racing","Puzzle","Adventure"][i%4],rating:(2.8+((i*13)%22)/10).toFixed(1),...(window.__TRAILERS&&i%2===0?{video:"https://www.youtube.com/watch?v=aaaaaaaaaaa"}:{}),...(/[?&]desc=1/.test(location.search)?{overview:"Race hovercraft through floating sky cities in this arcade racer. Drift through wind tunnels to charge your boost, take shortcuts through the clouds and battle up to three friends in split screen. Sixteen tracks across four sky islands, each with a mirror version once you win its cup.",players:String(1+i%4),coop:i%2?"true":"false",esrb:"E - Everyone"}:{}) /* (beta.14, ?desc=1: a description, players and an age rating, for Details' header and facts) */,...(/[?&]shots=[12]\b/.test(location.search)?{shots:Array.from({length:/[?&]shots=2\b/.test(location.search)?2:8},(_,k)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${k*40},50%,40%)"/></svg>`))}:{})} /* __TRAILERS: some games with a trailer (the museum TV's trailers channel); ?shots=1: eight screenshots each */,art:i===0&&c.id==="gc"?{manual:window.__mockManual||[]}:{}})):[]})});
+        games:s.romDirs.length?titles[c.id].map((t,i)=>({kind:"rom",id:c.id+i,...(()=>{const o=(config.games||{})[c.id+":"+`${s.romDirs[0]}\\${t} (USA).${ext[c.id]}`];return o&&o.title?{title:o.title,fileTitle:t}:{title:t}})(),region:"USA",ext:ext[c.id],sizeBytes:(400+i*97)*1048576,file:`${s.romDirs[0]}\\${t} (USA).${ext[c.id]}`,discs:[1],info:{release:String(1999+((i*7)%12))+"-06-01",dev:["Moonbeam Works","Hollow Pine","Studio Kite"][i%3],pub:["Northlight","Moonbeam Works"][i%2],genres:["Platform","Racing","Puzzle","Adventure"][i%4],rating:(2.8+((i*13)%22)/10).toFixed(1),...(window.__TRAILERS&&i%2===0?{video:"https://www.youtube.com/watch?v=aaaaaaaaaaa"}:{}),...(/[?&]desc=1/.test(location.search)?{overview:"Race hovercraft through floating sky cities in this arcade racer. Drift through wind tunnels to charge your boost, take shortcuts through the clouds and battle up to three friends in split screen. Sixteen tracks across four sky islands, each with a mirror version once you win its cup.",players:String(1+i%4),coop:i%2?"true":"false",esrb:"E - Everyone"}:{}) ,...(/[?&]shots=[12]\b/.test(location.search)?{shots:Array.from({length:/[?&]shots=2\b/.test(location.search)?2:8},(_,k)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${k*40},50%,40%)"/></svg>`))}:{})} ,art:i===0&&c.id==="gc"?{manual:window.__mockManual||[]}:{}})):[]})});
     if(config.steam.enabled&&config.steam.path)out.push({id:"pc",kind:"steam",name:"PC",games:["Cobalt Drift","Glasshouse","Hollow Crown","Night Courier"].map((t,i)=>({kind:"steam",id:"s"+i,appid:String(400000+i),title:t,minutes:i*510,lastPlayed:Date.now()/1000-i*86400*3,sizeBytes:(8+i*11)*1073741824,art:{}}))});
-    // ?pcx=1 (beta.4 device test): an Epic game on the PC shelf, and a Custom shelf (a Quiver recomp + the games added in Settings)
-    if(PCX){const pc=out.find(s=>s.id==="pc")||(out.push({id:"pc",kind:"steam",name:"PC",games:[]}),out[out.length-1]);pc.games.push({kind:"steam",source:"epic",id:"epic-ember-trail",title:"Ember Trail",art:{}});/* (beta.7) one from each new store */for(const [src,id,title] of [["gog","gog-1207658924","Lantern Keep"],["ubisoft","ubisoft-4740","Harbor Run"],["ea","ea-origin-1234","Dust Rally"],["xbox","xbox-lumen-garden","Lumen Garden"]])pc.games.push({kind:"steam",source:src,id,title,art:{}});
+
+    if(PCX){const pc=out.find(s=>s.id==="pc")||(out.push({id:"pc",kind:"steam",name:"PC",games:[]}),out[out.length-1]);pc.games.push({kind:"steam",source:"epic",id:"epic-ember-trail",title:"Ember Trail",art:{}});for(const [src,id,title] of [["gog","gog-1207658924","Lantern Keep"],["ubisoft","ubisoft-4740","Harbor Run"],["ea","ea-origin-1234","Dust Rally"],["xbox","xbox-lumen-garden","Lumen Garden"]])pc.games.push({kind:"steam",source:src,id,title,art:{}});
       const own=(id,t)=>{const o=(config.games||{})[id];return o&&o.title?{title:o.title,fileTitle:t}:{title:t}};
-      /* (beta.14) a game added by hand goes on its shelf: PC, or a console's (one is made for a console with no games), as main/pcgames.js placeCustom */
+
       const stay=[];for(const c of (config.pc&&config.pc.custom)||[]){const g={kind:"steam",source:"custom",id:"custom-"+c.id,title:c.title||"Game",art:{}},s=c.shelf||"";let sh=s==="pc"?pc:s?out.find(x=>x.kind==="console"&&x.id===s):null;const def=!sh&&s&&consoles.find(x=>x.id===s);
         if(def){sh={id:s,kind:"console",name:def.name,emulatorName:def.emulatorName,hasEmulator:false,games:[]};out.splice(out.indexOf(pc),0,sh)}if(sh)sh.games.push(g);else stay.push(g)}
       const mine=[{kind:"steam",source:"quiver",id:"quiver-quarantine",...own("quiver-quarantine","Quarantine"),art:{}},...stay];
@@ -151,10 +143,10 @@ window.blackstone={
     return out;
   },
   pick:async o=>o.kind==="folder"?root+"\\ROMS\\Picked":o.multi?[root+"\\Games\\Star Rally\\StarRally.exe",root+"\\Games\\Moon Forge\\bin\\x64\\MoonForge.exe"]:root+"\\Picked\\program.exe",
-  // (beta.7) Add games: a pretend folder of games and a pretend Playnite library
+
   gameTitles:async exes=>exes.map(e=>({exe:e,title:/Moon Forge/.test(e)?"Moon Forge":/Star Rally/.test(e)?"Star Rally":e.split("\\").pop().replace(/\.exe$/i,"")})),
   scanGameFolder:async r=>{await wait(300);return {root:r,games:[["Aurora Drift","AuroraDrift.exe"],["Clockwork Garden","Clockwork.exe"],["Neon Harbor","NeonHarbor.exe"]].map(([t,e])=>({folder:r+"\\"+t,title:t,exe:r+"\\"+t+"\\"+e,others:[]}))}},
-  // (beta.12) RomM, pretend: pairing approves on the 2nd poll; a wrong code is refused; Test / Sync answer
+
   rommStatus:async()=>({server:"",paired:!!window.__rommPaired,count:window.__rommPaired?3:null,at:null,offline:false,skipped:null}),
   rommPairStart:async()=>{window.__rommPolls=0;return {ok:true,userCode:"ABCD-EFGH",qrUrl:"http://romm.local/pair/device?user_code=ABCDEFGH",qr:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" class="pretend-qr"><rect width="10" height="10" fill="#fff"/><rect x="1" y="1" width="3" height="3"/></svg>',expiresAt:Date.now()+600000}},
   rommPairPoll:async()=>{window.__rommPolls=(window.__rommPolls||0)+1;if(window.__rommPolls>=2){window.__rommPaired=true;return {state:"ok"}}return {state:"pending",wait:1000}},
@@ -164,22 +156,22 @@ window.blackstone={
   rommSync:async()=>({ok:true,count:3,offline:false}),
   rommForget:async()=>{window.__rommPaired=false;return true},
   rommCancel:async()=>{window.__rommCancel=(window.__rommCancel||0)+1;return true},
-  // (beta.12) RocketLauncher, pretend: found with ?rl=1, GameCube set up and in the same folder, NES with no emulator yet
+
   rocketFind:async()=>/[?&]rl=1/.test(location.search)?"C:\\HyperSpin\\RocketLauncher\\RocketLauncher.exe":"",
   rocketSystems:async()=>/[?&]rl=1/.test(location.search)?{list:[{name:"Nintendo GameCube",ready:true},{name:"Nintendo Entertainment System",ready:false},{name:"Sony PlayStation 2",ready:true}],
     names:{gc:{name:"Nintendo GameCube",known:true,ready:true,folders:1,matches:true},nes:{name:"Nintendo Entertainment System",known:true,ready:false,folders:1,matches:false},ps2:{name:"Sony PlayStation 2",known:true,ready:true,folders:1,matches:false}}}:{list:[],names:{}},
   playniteFind:async()=>/[?&]playnite=1/.test(location.search)?{app:"C:\\Users\\you\\AppData\\Local\\Playnite",library:"C:\\Users\\you\\AppData\\Roaming\\Playnite\\library",portable:false}:null,
   playnitePlan:async()=>{await wait(400);return {total:9,app:"C:\\Users\\you\\AppData\\Local\\Playnite",portable:false,pc:[{key:"p1",title:"Lantern Path",exe:"D:\\Games\\Lantern Path\\lantern.exe",args:"",cover:null,favorite:true,there:true},{key:"p2",title:"Old Tower",exe:"D:\\Games\\Old Tower\\tower.exe",args:"-w",cover:null,favorite:false,there:false}],consoles:{gc:{dirs:["E:\\ROMs\\GameCube"],count:3,emulatorDir:"D:\\Emus\\Dolphin"}},skipped:{store:2,hidden:1,link:1,nothing:0}}},
   emulatorIn:async()=>null,gameCovers:async items=>items.length,
-  // (beta.5) Details → Rename: a name of its own per game (main keeps it in config.games; the scan above applies it)
+
   renameGame:async({systemId,file,id,title})=>{await wait(80);const k=systemId?systemId+":"+file:String(id);config.games=config.games||{};const v=String(title||"").trim();if(v)config.games[k]=Object.assign({},config.games[k],{title:v});else if(config.games[k])delete config.games[k].title;return {ok:true,title:v}},
   ...(PCX?{pcCoverOptions:async(id,term)=>{await wait(150);window.__pcCoverTerm=term||"";const svg=(c,t)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="${c}"/><text x="20" y="160" font-size="22" fill="#fff">${t}</text></svg>`);
       const cur=(window.__pcCovers||{})[id];
-      if(window.__noSgdb)return {sgdb:false,current:!!cur,list:[...(cur?[{key:"current",thumb:svg("#555","Yours"),source:"yours",label:"Your choice now"}]:[]),{key:"st0",thumb:svg("#1b2838","Steam"),source:"steamstore",label:"Steam's cover",sub:"On Steam"}]}; // (beta.9) no SteamGridDB key: Steam's store cover only
+      if(window.__noSgdb)return {sgdb:false,current:!!cur,list:[...(cur?[{key:"current",thumb:svg("#555","Yours"),source:"yours",label:"Your choice now"}]:[]),{key:"st0",thumb:svg("#1b2838","Steam"),source:"steamstore",label:"Steam's cover",sub:"On Steam"}]};
       return {sgdb:true,current:!!cur,list:[...(cur?[{key:"current",thumb:svg("#555","Yours"),source:"yours",label:"Your choice now"}]:[]),{key:"sg0",thumb:svg("#a33","Grid 1"),source:"steamgriddb",label:"SteamGridDB · Alternate",sub:"by someone"},{key:"sg1",thumb:svg("#3a3","Grid 2"),source:"steamgriddb",label:"SteamGridDB",sub:"by another"},{key:"sg2",thumb:svg("#33a","Grid 3"),source:"steamgriddb",label:"SteamGridDB · White logo",sub:""}]}},
     pcCoverUse:async(id,key)=>{await wait(100);window.__pcCovers=Object.assign(window.__pcCovers||{},{[id]:key});return {ok:true}},pcCoverOwn:async id=>{window.__pcCovers=Object.assign(window.__pcCovers||{},{[id]:"own"});return {ok:true}},
     pcCoverReset:async id=>{if(window.__pcCovers)delete window.__pcCovers[id];return {ok:true}},
-    // (beta.9) the Custom shelf's games without a cover chosen yet (the batch cover finder)
+
     pcCoverMissing:async()=>{await wait(80);const s=(window.Shelf&&Shelf._lib?Shelf._lib.shelves():[]).find(x=>x.id==="custom");return (s?s.ids:[]).filter(id=>!(window.__pcCovers||{})[id]).map(id=>({id,title:id,source:"custom"}))},
     launchPc:async id=>{window.__pcLaunched=(window.__pcLaunched||[]).concat(id);await wait(100);if(/^(epic|ubisoft|ea|xbox)-/.test(id))return {external:true};setTimeout(()=>onExit({code:0}),3000);return {pid:4242,cover:3}},pcStatus:async()=>({quiver:root+"\\Quiver",epic:1,gog:1,ubisoft:1,ea:1,xbox:1}),findQuiver:async()=>root+"\\Quiver"}:{}),
   ...(SW2?{sw2Builds:async()=>{await wait(120);const b=mockSw2Builds();return {builds:b,nup:false,first:b[0]&&b[0].exe}},
@@ -191,25 +183,23 @@ window.blackstone={
   findIpl:async()=>({found:[],userDir:root+"\\Dolphin\\User",usaFolder:root+"\\Dolphin\\User\\GC\\USA"}),
   openIplFolder:async()=>"",
   checkPaths:async list=>list.map(p=>({path:p,file:/\.exe$/i.test(p),dir:!/\.exe$/i.test(p)})),
-  launchGame:async(sys,file)=>{window.__launched=(window.__launched||[]).concat({sys,file}) /* (beta.14) which console a game was started as (Add to… test) */;setTimeout(()=>onExit({code:0}),4000);return {}},
+  launchGame:async(sys,file)=>{window.__launched=(window.__launched||[]).concat({sys,file}) ;setTimeout(()=>onExit({code:0}),4000);return {}},
   launchEmulator:async()=>{setTimeout(()=>onExit({code:0}),3000);return {}},
   launchApp:async()=>{setTimeout(()=>onExit({code:0}),3000);return {}},
-  // (beta.12) ?watch=1: Seamless play watches the Steam game (it "ends" 3 s later, or ?watch=giveup: it never shows up),
-  // as main/seamless.js does; Seamless play off (or no ?watch): handed to Steam, as before
-  steamExit:async()=>{window.__steamExit=(window.__steamExit||0)+1;return true}, // (beta.12)
+
+  steamExit:async()=>{window.__steamExit=(window.__steamExit||0)+1;return true},
   launchSteam:async appid=>{const w=window.__watchMode||(/[?&]watch=(\w+)/.exec(location.search)||[])[1];if(!w||(config.ui&&config.ui.seamless===false))return true;window.__watched=(window.__watched||[]).concat(String(appid));
     if(w==="giveup")setTimeout(()=>{if(window.__gaveUp)window.__gaveUp()},2500);else setTimeout(()=>onExit({code:0,watched:true}),3000);return {watching:true,cover:3}},
   setScreenMode:async m=>{(window.__screenModes=window.__screenModes||[]).push(m);config.ui.screenMode=m;return m},
   watchCancel:async()=>({cancelled:false}),onWatchGaveUp:fn=>{window.__gaveUp=fn},
   stopRunning:async()=>{},
   themes:async()=>(window.__mockThemes||{}),
-  // (1.76) custom themes: one pretend picture theme (an SVG sky); "Make a theme from a picture" adds a second; tests can
-  // set window.__mockCustom to a list of their own
+
   customThemes:async()=>(window.__mockCustom||(window.__mockCustom=[{id:"custom-test-sky",name:"Test Sky",accent:"#3a8fd6",shade:.25,blur:false,glow:.4,sys:{},
     bg:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2a5a"/><stop offset="1" stop-color="#5fb4f0"/></linearGradient></defs><rect width="160" height="90" fill="url(#g)"/><circle cx="120" cy="24" r="10" fill="#fff6c8"/><path d="M0 70 Q40 52 80 68 T160 64 V90 H0Z" fill="#1d4f2a"/></svg>')}])),
   customThemeCreate:async(file,name)=>{const l=window.__mockCustom||[];const id="custom-picked-"+(l.length+1);l.push({id,name:name||"Picked "+(l.length+1),accent:"#d66a3a",shade:.35,blur:true,glow:.35,sys:{},bg:l[0]?l[0].bg:""});window.__mockCustom=l;return id},
   customThemesOpen:async()=>true,
-  // (beta.14) Make a theme: save / remove / share / add a shared one, on the same pretend list (window.__mockShared counts shares)
+
   customThemeSave:async o=>{const l=window.__mockCustom||(window.__mockCustom=[]),j=(o&&o.json)||{};let t=o&&o.id?l.find(x=>x.id===o.id):null;
     if(!t){if(!(o&&o.files&&o.files.background))throw new Error("Choose a picture for your theme first.");t={id:"custom-made-"+(l.length+1),sys:{},bg:l[0]?l[0].bg:"",folder:"Made "+(l.length+1)};l.push(t)}
     Object.assign(t,{name:String(j.name||"My theme").slice(0,40),accent:j.accent||"#d66a3a",shade:+j.shade||0,glow:j.glow!=null?+j.glow:.35,soften:+j.soften||0,blur:+j.soften>0,vignette:+j.vignette||0,focus:j.focus||"center",floor:j.floor||"glow",
@@ -220,7 +210,7 @@ window.blackstone={
   customThemeImport:async file=>{const l=window.__mockCustom||(window.__mockCustom=[]);const id="custom-shared-"+(l.length+1);l.push({id,name:"Shared "+(l.length+1),accent:"#3ad1a0",shade:.3,blur:false,glow:.35,sys:{},bg:l[0]?l[0].bg:""});return id},
   setTheme:async()=>{throw new Error("Preview mode: logos work in the desktop app")},
   removeTheme:async()=>{},
-  // Find a logo: drawn stand-ins at the real files' sizes (960px renders: wide black wordmark, square symbol, tall stack, a broken one). window.__mockLogos = "offline" tries that state
+
   findLogos:async(id,more)=>{await new Promise(r=>setTimeout(r,350));const e=window.__mockLogos;if(e==="offline")return more?{ok:false,error:"Couldn't reach Wikimedia Commons. Check the internet connection and try again.",offline:true}:{ok:true,list:[],offline:true};
     if(more){const word=String(id||"").toUpperCase(),s=(t,f)=>"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300"><text x="480" y="200" font-family="Arial Black,Arial" font-weight="900" font-size="150" text-anchor="middle" fill="${f}">${t}</text></svg>`);
       return{ok:true,list:[{key:"cs-"+id+"-0",source:"commons",label:`${word} logo (search)`,licence:"Public domain",by:"",preview:s(word,"#3cf")},{key:"cs-"+id+"-1",source:"commons",label:`${word} wordmark`,licence:"CC BY 4.0",by:"A. Maker",preview:s(word.toLowerCase(),"#fc3")}],offline:false}}
@@ -228,31 +218,30 @@ window.blackstone={
     const list=[{key:"cm-"+id+"-0",source:"commons",label:`${word} logo`,licence:"Public domain",by:"",preview:svg(960,163,"#111")},{key:"cm-"+id+"-1",source:"commons",label:`${word} symbol`,licence:"CC0",by:"",preview:svg(960,960,"#7b6cff","◆")},
       {key:"cm-"+id+"-2",source:"commons",label:`${word} logo, stacked`,licence:"Public domain",by:"",preview:svg(600,960,"#fff","S","#e60012")},{key:"cm-"+id+"-3",source:"commons",label:"Broken file",licence:"Public domain",by:"",preview:"data:image/png;base64,AAAA"}];
     return{ok:true,list,offline:false}},
-  findLogoWeb:async()=>({ok:true,dir:"Downloads"}),  /* (beta.14, #1) ?pspad=1: Windows has a PlayStation pad that the page never sees; window.__padFb({b,d}) presses its buttons */
+  findLogoWeb:async()=>({ok:true,dir:"Downloads"}),
   ...(/[?&]pspad=1/.test(location.search)?{padsPresent:async()=>[{vendor:"054c",product:"0ce6",style:"ps"}],padFallback:async on=>{window.__padFbOn=!!on;return{ok:true,on:!!on}},onPadFallbackButton:fn=>{window.__padFb=fn}}:{}),onLogoInstalled:fn=>{window.__mockLogoInstalled=fn},
-  useLogo:async(id,key)=>{const L=await window.blackstone.findLogos(id,/^cs-/.test(key));const c=L.list.find(x=>x.key===key);if(!c)return{ok:false,error:"That logo is no longer offered."};const T=window.__mockThemes=window.__mockThemes||{};const t=T[id]=T[id]||{};t.logoPrev=true;t.logo=URL.createObjectURL(new Blob([decodeURIComponent(c.preview.split(",")[1])],{type:"image/svg+xml"}));return{ok:true}}, /* (a blob: address, as the CSP lets the logo be read; the app hands over bsfile: ones) */
+  useLogo:async(id,key)=>{const L=await window.blackstone.findLogos(id,/^cs-/.test(key));const c=L.list.find(x=>x.key===key);if(!c)return{ok:false,error:"That logo is no longer offered."};const T=window.__mockThemes=window.__mockThemes||{};const t=T[id]=T[id]||{};t.logoPrev=true;t.logo=URL.createObjectURL(new Blob([decodeURIComponent(c.preview.split(",")[1])],{type:"image/svg+xml"}));return{ok:true}},
   restoreLogo:async id=>{const T=window.__mockThemes||{},t=T[id];if(!t||!t.logoPrev)throw new Error("No earlier logo to bring back.");t.logo=null;t.logoPrev=false;return true},
   saveConsoleFit:async(id,p)=>{(window.__fitSaves=window.__fitSaves||[]).push([id,p]);return p},
   openThemeFolder:async()=>{},
   pathForFile:()=>null,
   toggleFullscreen:async()=>{},
   quit:async()=>{},power:async k=>{console.log("power",k);return true},chooseArt:async id=>({ok:false,canceled:true}),gameEmulator:async id=>{config.games=config.games||{};if(config.games[id])delete config.games[id];else config.games[id]={emulator:"C:/Emus/shadPS4-perf/shadps4.exe"};return {ok:true,games:JSON.parse(JSON.stringify(config.games))}},
-  // (beta.14, ?moreshots=1) Details' extra screenshots: the list given, then four more, six in all (main/moreshots.js)
+
   ...(/[?&]moreshots=1/.test(location.search)?{moreShots:async o=>{window.__moreShots=(window.__moreShots||[]).concat([o]);await new Promise(r=>setTimeout(r,300));const add=Array.from({length:4},(_,k)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${200+k*30},60%,35%)"/></svg>`));return (o.shots||[]).concat(add).slice(0,6)}}:{}),
-  // (beta.12) Details → Status, kept per game as main does (cfg.games[id].status)
+
   gameStatus:async(id,status)=>{config.games=config.games||{};const k=String(id),o=Object.assign({},config.games[k]);if(["playing","finished","notstarted","abandoned"].includes(status))o.status=status;else delete o.status;if(Object.keys(o).length)config.games[k]=o;else delete config.games[k];window.__statusSaved=(window.__statusSaved||0)+1;return {ok:true,games:JSON.parse(JSON.stringify(config.games))}},
   onExited:fn=>{onExit=fn},
-  // 1.55 Settings APIs (fakes): displays, backup / restore, problem report, play history, account status
+
   listDisplays:async()=>[{id:"1",label:"Display 1 — 1920×1080 (main)",primary:true,current:true,width:1920,height:1080},{id:"2",label:"Display 2 — 3840×2160",primary:false,current:false,width:3840,height:2160}],
   moveToDisplay:async id=>{(window.__moves=window.__moves||[]).push(id);return true},
   backupSettings:async o=>{window.__backupArg=o||null;return {ok:true,file:"C:\\Users\\you\\Documents\\Blackstone settings.json"}},
   restoreSettings:async()=>{config=Object.assign(JSON.parse(JSON.stringify(config)),{ui:Object.assign({},config.ui,{theme:"aurora"})});(apiHooks.lib||[]).forEach(f=>f({restored:1}));(apiHooks.hist||[]).forEach(f=>f({restored:1}));return {ok:true}},
   reportProblem:async()=>({ok:true,file:"C:\\Users\\you\\Desktop\\Blackstone problem report.zip"}),
-  // (1.82) the beta page: a newer beta is out (tests check the Settings rows and the shelf's notice)
+
   updateCheck:async()=>({current:"1.82.0-beta.1",latest:"1.82.0-beta.2",newer:true,url:"https://example.com/releases/beta.2",notes:"## What's new\n- **Video previews** in Details\n- A new [Details](https://example.com) page\n- <b>Ten</b> more consoles",links:{page:"https://example.com/",releases:"https://example.com/releases",issues:"https://example.com/issues/new/choose"},checkedAt:Date.now()}),
-  onUpdate:cb=>{if(/[?&]update=1/.test(location.search))setTimeout(()=>cb({current:"1.82.0-beta.1",latest:"1.82.0-beta.2",newer:true,url:"https://example.com/releases/beta.2",notes:"## What's new\n- **Video previews** in Details\n- A new [Details](https://example.com) page\n- <b>Ten</b> more consoles\n- Fourth item"}),4000)}, // only on a test page that asks for it
-  // (beta.14) Update now: ?updnow=1 makes this a Blackstone that can update itself (else the download page, as before);
-  // ?updslow=1 keeps the download at 40%. window.__upd counts the presses. ?keepundo=1: a safety copy from the last update
+  onUpdate:cb=>{if(/[?&]update=1/.test(location.search))setTimeout(()=>cb({current:"1.82.0-beta.1",latest:"1.82.0-beta.2",newer:true,url:"https://example.com/releases/beta.2",notes:"## What's new\n- **Video previews** in Details\n- A new [Details](https://example.com) page\n- <b>Ten</b> more consoles\n- Fourth item"}),4000)},
+
   ...(()=>{const q=location.search,can=/[?&]updnow=1/.test(q),L=[];let s={state:"idle"},t=0;const view=()=>Object.assign({},s,{support:can,why:can?"":"Update now works in the downloaded Blackstone. Get the new one from its page instead.",selfRestart:true});
     const set=x=>{s=x;L.forEach(f=>{try{f(view())}catch{}});return view()};const U=()=>window.__upd=window.__upd||{starts:0,cancels:0,installs:0};
     return {updateInfo:async()=>view(),onUpdateState:fn=>{L.push(fn);return ()=>{const i=L.indexOf(fn);if(i>=0)L.splice(i,1)}},
@@ -262,10 +251,10 @@ window.blackstone={
       updateInstall:async()=>{if(s.state!=="ready")throw new Error("The update isn't downloaded yet.");U().installs++;return set({state:"installing",version:s.version})},
       keepInfo:async()=>({safety:/[?&]keepundo=1/.test(q)?{version:"1.82.0-beta.13",at:Date.now()-864e5,files:7}:null,problems:[],current:"1.82.0-beta.14"}),
       keepUndo:async()=>{window.__keepUndo=(window.__keepUndo||0)+1;return {ok:true,version:"1.82.0-beta.13"}}}})(),
-  // (beta.14) first run: ?bring=1 has another Blackstone's finished setup on this PC; Copy it over "restarts" into the shelf
+
   ...(()=>{const L=[];return {
     bringFind:async()=>(/[?&]bring=1/.test(location.search)&&!config.setupDone?{version:"1.82.0-beta.13",dataDir:"D:\\Games\\Blackstone\\data",lastRun:Date.now()-3600e3}:null),
-    // ?bringpick=1: nothing found, and choosing the old folder finds a beta.12 setup (?bringpick=bad: a folder without one)
+
     bringChoose:async()=>{if(config.setupDone)return null;window.__bringChose=(window.__bringChose||0)+1;if(/[?&]bringpick=bad/.test(location.search))throw new Error("That folder has no finished Blackstone setup. Choose the folder your old Blackstone ran from (it has a \"data\" folder in it).");
       return /[?&]bringpick=1/.test(location.search)?{version:"1.82.0-beta.12",dataDir:"C:\\Games\\Blackstone-1.82.0-beta.12-windows\\data",lastRun:Date.now()-86400e3}:null},
     bringSize:async()=>734003200,bringSkip:async()=>{window.__bringSkip=(window.__bringSkip||0)+1;return true},
@@ -276,24 +265,23 @@ window.blackstone={
   onHistoryChanged:fn=>{(apiHooks.hist=apiHooks.hist||[]).push(fn)},
   onLibraryChanged:fn=>{(apiHooks.lib=apiHooks.lib||[]).push(fn)},
   apiStatus:async()=>({ra:config.ra&&config.ra.user&&config.ra.key?{state:"ok",at:Date.now(),msg:"Connected",user:config.ra.user,points:1234}:{state:"none",at:0,msg:"Not set up"},fanart:config.keys&&config.keys.fanart?{state:"fail",at:Date.now(),msg:"not accepted"}:{state:"none",at:0,msg:"Not set up"},steamgriddb:config.keys&&config.keys.steamgriddb?{state:"ok",at:Date.now(),msg:"Key works"}:{state:"none",at:0,msg:"Not set up"},
-    // ScreenScraper (1.71): an account with no developer login answers "developer login not accepted" (window.__ssNoDev)
+
     screenscraper:config.keys&&config.keys.ssUser&&config.keys.ssPass?(window.__ssNoDev&&!config.keys.ssDevId?{state:"fail",at:Date.now(),msg:"developer login not accepted"}:{state:"ok",at:Date.now(),msg:"Working",left:19876}):{state:"none",at:0,msg:"Not set up"},
-    igdb:config.keys&&config.keys.igdbId&&config.keys.igdbSecret?{state:"ok",at:Date.now(),msg:"Key works"}:{state:"none",at:0,msg:"Not set up"}}), /* (beta.14) */
-  qrCode:async t=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" data-for="${String(t).replace(/[^a-z0-9:/.]/gi,"")}"><rect width="29" height="29" fill="#fff"/><rect x="2" y="2" width="7" height="7"/><rect x="20" y="2" width="7" height="7"/><rect x="2" y="20" width="7" height="7"/></svg>`, /* (beta.14) Settings › IGDB's QR: a pretend one */
-  // (beta.14, ?moreshots=1) IGDB's game info for Details: a description, genres and a developer (window.__moreInfo lists the asks)
+    igdb:config.keys&&config.keys.igdbId&&config.keys.igdbSecret?{state:"ok",at:Date.now(),msg:"Key works"}:{state:"none",at:0,msg:"Not set up"}}),
+  qrCode:async t=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" data-for="${String(t).replace(/[^a-z0-9:/.]/gi,"")}"><rect width="29" height="29" fill="#fff"/><rect x="2" y="2" width="7" height="7"/><rect x="20" y="2" width="7" height="7"/><rect x="2" y="20" width="7" height="7"/></svg>`,
+
   ...(/[?&]moreshots=1/.test(location.search)?{moreInfo:async o=>{window.__moreInfo=(window.__moreInfo||[]).concat([o]);await new Promise(r=>setTimeout(r,200));return {overview:"IGDB's description of "+o.title+".",genres:"Platform; Adventure",dev:"IGDB Studio",release:"2001-09-14",year:2001,series:"IGDB Series"}}}:{}),
-  clipboardText:async()=>String(window.__bsClip||"").split(/\r?\n/)[0].trim(), // (beta.9: tests set window.__bsClip)
+  clipboardText:async()=>String(window.__bsClip||"").split(/\r?\n/)[0].trim(),
   testApi:async s=>{await wait(300);const st=await window.blackstone.apiStatus();(apiHooks.api||[]).forEach(f=>f(st));return st[s]},
   onApiStatus:fn=>{(apiHooks.api=apiHooks.api||[]).push(fn)},
   raEmulators:async()=>[{system:"gc",emulator:"Dolphin",exeKey:"dolphin",state:"ok",user:"player",popups:true},{system:"wii",emulator:"Dolphin",exeKey:"dolphin",state:"ok",user:"player",popups:true},{system:"psp",emulator:"PPSSPP",exeKey:"ppsspp",state:"signed-out"},{system:"ps2",emulator:"PCSX2",state:"no-emulator"},
     {system:"snes",emulator:"RetroArch",exeKey:"retroarch",state:"ok",user:"player",popups:false},{system:"n64",emulator:"RetroArch",exeKey:"retroarch",state:"ok",user:"player",popups:false},{system:"psx",emulator:"DuckStation",exeKey:"duck",state:"off",user:"player",detail:"Achievements are turned off in DuckStation"},{system:"nds",emulator:"melonDS",exeKey:"melon",state:"no-ra"},{system:"x360",emulator:"Xenia",exeKey:"xenia",xbox:true,state:"ok",user:"",popups:false},{system:"ps3",emulator:"RPCS3",exeKey:"rpcs3",state:"ok",user:"",popups:true}],emuPopups:async()=>({ok:true,changed:true}),
-  // the rest of preload.js, as neutral fakes (empty lists, no account, nothing opened) so every screen runs here the way it
-  // does with nothing set up: a call the renderer makes must never be a TypeError in the preview (test scenarios patch these)
+
   log:()=>{},uiBusy:()=>{},homeMeta:()=>{},shelfInfo:()=>{},openShelfMenu:()=>{},shelfMenuKey:()=>{},
   onLaunchStatus:()=>{},onRunReady:()=>{},onRunQuitting:()=>{},onRunAside:()=>{},onRaUnlocks:()=>{},onTvFound:()=>{},onShelfMenu:()=>{},onShelfMenuRequest:()=>{},onUiScale:()=>{},onArchiveProgress:()=>{},
   cachedLibrary:async()=>null,scanIfChanged:async()=>window.blackstone.scan(),
   raEnabled:async()=>({enabled:/[?&]ra=1/.test(location.search),systems:["gc","wii","psp","ps2","snes","n64","gba","psx","ps1"]}),raProfile:async()=>null,raShelf:async()=>({}),
-  /* (beta.12, ?ra=1) a pretend set for the achievements screen: 40 of them, 7 unlocked (one hardcore), story steps, a win condition, missables, every rarity */
+
   raProgress:async(sys,title)=>{if(!/[?&]ra=1/.test(location.search))return null;
     const ic=(h,k)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="hsl(${h},55%,38%)"/><circle cx="32" cy="32" r="17" fill="hsl(${h},70%,62%)"/><text x="32" y="39" font-size="20" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">${k}</text></svg>`);
     const R=[95,61,42,22,14,36,26,10,3,39,22,2,9,1,42,29,8,23,6,4],W=["Pay the first loan","Open the museum","Donate 10 fish","Catch every bug","Find a fossil","Fill the catalog","Visit the island","Earn a million"];
@@ -301,12 +289,12 @@ window.blackstone={
       points:[1,5,10,25,2,3,50,100][i%8],type:i<5?"progression":i===5?"win_condition":i===12||i===18||i===27?"missable":"",badge:ic((i*37)%360,String(i+1)),earned:i<7&&i!==4,hardcore:i===1,date:i<7&&i!==4?`2026-11-0${i+1} 20:1${i}:00`:null,rarity:R[i%R.length]}));
     const got=achievements.filter(a=>a.earned);
     return {id:1,title,console:"Test",icon:ic(200,"★"),box:null,total:40,earned:got.length,points:achievements.reduce((s,a)=>s+a.points,0),pointsEarned:got.reduce((s,a)=>s+a.points,0),completion:null,completionHardcore:null,mastered:null,achievements,url:"https://retroachievements.org/game/1"}},
-  
+
   openExternal:async()=>true,openSongsFolder:async()=>true,openLibraryFolder:async()=>true,openAppFolder:async()=>true,restoreEmuSettings:async()=>[],
-  // (beta.7) Set up for me: a pretend state per emulator (RetroArch, Dolphin, DuckStation here)
+
   ...(()=>{const done={},coreGot={},kind=id=>{const sc=config.systems[id];if(!sc||!sc.emulator)return null;const n=sc.emulator.split("\\").pop();return /retroarch/i.test(n)?"RetroArch":/dolphin/i.test(n)?"Dolphin":/duckstation/i.test(n)?"DuckStation":"other"};
     const G={RetroArch:["quit","hotkeys","controller","bios","resume","picture"],Dolphin:["controller","graphics","picture"],DuckStation:["quit","hotkeys","controller","bios","graphics","picture"]};
-    // (beta.14) Picture: which choices each one has, and the ones it hasn't (main/emusetup.js pictureOf)
+
     const PIC={RetroArch:{shape:true,wide:false,sharp:true,crt:true},Dolphin:{shape:true,wide:false,sharp:false,crt:false},DuckStation:{shape:true,wide:true,sharp:true,crt:true}};
     const PICNO={RetroArch:[{group:"picture",what:"Widescreen",why:"a wide picture would only stretch the games"}],Dolphin:[{group:"picture",what:"Widescreen",why:"Wii games are wide by themselves; GameCube ones need a code for each game"},{group:"picture",what:"Sharp pixels",why:"Dolphin has no setting for it"},{group:"picture",what:"Retro TV look",why:"not offered for Dolphin yet"}],DuckStation:[]};
     return {emuSetupStatus:async id=>{const k=kind(id);if(!k)return {supported:false,none:true};if(k==="other")return {supported:false};return {supported:true,kind:k.toLowerCase(),name:k,ready:true,used:k==="Dolphin",done:done[k]||null,groups:G[k],skipped:[...(k==="Dolphin"?[]:[{group:"bios",why:"its BIOS folder already has files"}].slice(0,k==="DuckStation"?1:0)),...PICNO[k]],preset:"balanced",picture:PIC[k],
@@ -320,8 +308,7 @@ window.blackstone={
         return {done:names.filter(k=>k!=="Dolphin"),later:[],left:names.filter(k=>k==="Dolphin"),emuSetup:{auto:true,graphics:"auto",resume:false,shape:"auto",sharp:false,crt:false,pending:[]}}}}})(),
   getAutostart:async()=>({enabled:false}),setAutostart:async v=>({enabled:!!v,how:"shortcut"}),
   songs:async()=>[],songRead:async()=>{throw new Error("Preview mode")},
-  // (beta.14) Settings > Sound: pretend sound packs, Kenney packs, real instruments and Your music (main/soundpacks.js).
-  // Every sound is a short made-up WAV (a soft tone), so the page can play and decode them like the real ones.
+
   ...(()=>{const wav=(midi,secs)=>{const r=22050,n=Math.round(r*(secs||.3)),b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
       s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,r,true);v.setUint32(28,r*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);
       const f=440*Math.pow(2,((midi||69)-69)/12);for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(Math.sin(2*Math.PI*f*i/r)*Math.exp(-4*i/n)*9000),true);return new Uint8Array(b)};
@@ -347,13 +334,13 @@ window.blackstone={
       onInstProgress:fn=>{L.inst.push(fn);return()=>{L.inst=L.inst.filter(f=>f!==fn)}},
       musicList:async()=>[{name:"Evening walk",file:"Evening walk.mp3",midi:false},{name:"Harbour lights",file:"Harbour lights.ogg",midi:false},{name:"Lullaby",file:"Lullaby.mid",midi:true}],
       musicRead:async f=>wav(60,2),openMusicFolder:async()=>true,musicAdd:async()=>2,songsFromDownloads:async take=>3,findMidiOnline:async()=>true}})(),
-  library:async()=>/[?&]mags=1/.test(location.search)?[1,2,3].map(n=>({id:"np"+n,kind:"magazine",type:"pdf",title:`Nintendo Power Issue ${n} (198${7+n})`,series:"Nintendo Power"})).concat([{id:"gi1",kind:"magazine",type:"pdf",title:"Game Informer Issue 1 (1991)",series:"Game Informer"}]):[] /* (beta.11 ?mags=1: a file box of three issues and one on its own) */,libraryCover:async()=>null,libraryPages:async()=>[],stremioLibrary:async()=>[],stremioPoster:async()=>null,stremioDetails:async()=>null,
+  library:async()=>/[?&]mags=1/.test(location.search)?[1,2,3].map(n=>({id:"np"+n,kind:"magazine",type:"pdf",title:`Nintendo Power Issue ${n} (198${7+n})`,series:"Nintendo Power"})).concat([{id:"gi1",kind:"magazine",type:"pdf",title:"Game Informer Issue 1 (1991)",series:"Game Informer"}]):[] ,libraryCover:async()=>null,libraryPages:async()=>[],stremioLibrary:async()=>[],stremioPoster:async()=>null,stremioDetails:async()=>null,
   tvScan:async()=>true,tvList:async()=>[],tvAdFor:async()=>null,tvLocal:async()=>null,
   manualCoverage:async()=>consoles.filter(c=>config.systems[c.id]&&config.systems[c.id].romDirs.length).map(c=>({id:c.id,name:c.name,total:titles[c.id].length,have:0,low:0})),
   artCoverage:async()=>consoles.filter(c=>config.systems[c.id]&&config.systems[c.id].romDirs.length).map(c=>({id:c.id,name:c.name,total:titles[c.id].length,front:0,back:0,spine:0,disc:0,frontLow:0,backLow:0,spineLow:0,discLow:0})),
-  recentManuals:async()=>[],cancelManuals:async()=>true,cancelCovers:async()=>true,pauseCovers:async()=>({ok:true}),resumeCovers:async()=>({ok:true}),/* (beta.10: the shelf's art card; window.BS_artCard feeds it in tests) */onGpuBack:fn=>{(window.__mockGpu=window.__mockGpu||[]).push(fn)},/* (beta.10: tests call these as main's "gpu:back") */// (beta.9) Wrong game / Repair as main does them: the "waiting" / "go" steps, Wrong game's pages arriving one by one
+  recentManuals:async()=>[],cancelManuals:async()=>true,cancelCovers:async()=>true,pauseCovers:async()=>({ok:true}),resumeCovers:async()=>({ok:true}),onGpuBack:fn=>{(window.__mockGpu=window.__mockGpu||[]).push(fn)},
   onManualTurn:fn=>{(window.__mockTurn=window.__mockTurn||[]).push(fn)},
-  // (beta.9) Check my manuals as main does it: a step per console, then the set-aside games looked up again (Cancel stops it)
+
   onManualCheck:fn=>{(window.__mockCheck=window.__mockCheck||[]).push(fn)},
   cancelCheckManuals:async()=>{window.__mockCheckStop=true;return true},
   checkManuals:async()=>{const F=window.__mockCheck||[],say=d=>F.forEach(f=>f(d)),S=["GameCube","Wii","Switch","PSP"];window.__mockCheckStop=false;
@@ -362,7 +349,7 @@ window.blackstone={
   rejectManual:async()=>{const T=window.__mockTurn||[],C=window.__mockCov||[];T.forEach(f=>f({wait:true}));await wait(300);T.forEach(f=>f({go:true}));for(let i=1;i<=3;i++){await wait(200);C.forEach(f=>f({stage:`Aether Drift: page ${i} of 3`}))}return {got:3,pages:window.__mockManual||[]}},
   repairManual:async()=>{const T=window.__mockTurn||[];T.forEach(f=>f({go:true}));await wait(500);return {changed:true,what:"the box front added as its cover",pages:window.__mockManual||[]}},saveOptimizedModel:async()=>true,
   archiveSearch:async(t,k,page,plain)=>{await wait(250);const p=page||1,n=p<3?36:8;return {page:p,total:80,rows:36,plain:!!plain,items:Array.from({length:n},(_,i)=>({id:/\bbig\b/i.test(t)&&i===0?`${k==="guide"?"g":"m"}${p}_big`:`${k==="guide"?"g":"m"}${p}_${i}`,title:`${String(t||"Magazine").replace(/\b\w/g,c=>c.toUpperCase())} ${k==="guide"?"Official Guide Vol.":"Issue"} ${(p-1)*36+i+1}`,date:`199${i%10}-0${1+i%9}`,pages:96+i,downloads:999-i,thumb:"",page:"https://archive.org/details/x"}))}},
-  archiveCheck:async ids=>{await wait(150);return Object.fromEntries((ids||[]).map((id,i)=>[id,/_3$|_7$/.test(id)?{ok:false,why:"borrow-only"}:/_big$/.test(id)?{ok:true,type:"file",size:7.9e8,files:1,pages:124} /* (beta.11: a 750 MB one, for the size warning) */:{ok:true,type:i%3?"file":"pages",size:i%3?4.2e7:0,files:1,pages:120}]))},
+  archiveCheck:async ids=>{await wait(150);return Object.fromEntries((ids||[]).map((id,i)=>[id,/_3$|_7$/.test(id)?{ok:false,why:"borrow-only"}:/_big$/.test(id)?{ok:true,type:"file",size:7.9e8,files:1,pages:124} :{ok:true,type:i%3?"file":"pages",size:i%3?4.2e7:0,files:1,pages:120}]))},
   archiveDownload:(id,kind,title)=>new Promise((res,rej)=>{mockDl[id]={rej,t:setTimeout(()=>{delete mockDl[id];res({existed:false,name:`${title}.pdf`,count:0})},4000)}}),
   archiveCancel:async id=>{const j=mockDl[id];if(!j)return false;clearTimeout(j.t);delete mockDl[id];setTimeout(()=>j.rej(new Error("Cancelled.")),50);return true},
   readingWhere:async()=>({root,custom:false,magazines:root+"\\Magazines",guides:root+"\\Guides"}),
@@ -373,11 +360,6 @@ artStudioMock(window.blackstone,{consoles,titles,config:()=>config,root,folder,e
 manualStudioMock(window.blackstone,{consoles,titles,config:()=>config,root,folder,ext,wait});
 })();
 
-// ---------- Art Studio (1.67) fake: the whole art:* contract (scratchpad/studio/SPEC.md) ----------
-// Every picture is a generated SVG (covers with reprint / special banners, JPN prints, blurry low-res scans, backs,
-// spines, discs). Candidate lists come back at once with thumb:null; the thumbnails then arrive one by one through
-// onArtCand (150–1600 ms later), as the real backend's background downloads do. Shelf-style changes run a job that
-// reports through onArtJob and can be cancelled; Undo walks back a per-part history.
 function artStudioMock(api,o){
 const PARTS=["front","back","spine","disc"],TAG={gc:"NINTENDO GAMECUBE",wii:"Wii",wiiu:"Wii U",sw:"NINTENDO SWITCH",psp:"PSP",ps3:"PS3",n3ds:"NINTENDO 3DS"};
 const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
@@ -385,7 +367,7 @@ const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'
 const url=s=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
 const F='font-family="Arial,Helvetica,sans-serif"';
 function wrap(t,n){const L=[];let l="";for(const x of String(t).split(" ")){if((l+" "+x).trim().length>n&&l){L.push(l);l=x}else l=(l+" "+x).trim()}if(l)L.push(l);return L.slice(0,3)}
-// one look of a game's picture: o = {ed:'original'|'reprint'|'special', reg:'usa'|'eur'|'jpn', low, hd, scan}
+
 function cover(sys,title,c){const h=hash(title)%360,W=280,Hh=400,jp=c.reg==="jpn",ink=jp?"#16171d":"#fff";
   let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><defs><linearGradient id="g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="hsl(${h},${c.ed==="special"?35:58}%,${c.ed==="special"?18:32}%)"/><stop offset="1" stop-color="#05060c"/></linearGradient><radialGradient id="r" cx=".7" cy=".32" r=".62"><stop offset="0" stop-color="hsl(${(h+28)%360},88%,${c.hd?66:58}%)"/><stop offset="1" stop-color="hsl(${h},80%,50%)" stop-opacity="0"/></radialGradient><pattern id="sl" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#fff" opacity=".08"/></pattern><filter id="b"><feGaussianBlur stdDeviation="${c.low?2.6:.5}"/></filter></defs><g ${c.low||c.scan?'filter="url(#b)"':""}>`;
   s+=jp?`<rect width="${W}" height="${Hh}" fill="hsl(${h},28%,92%)"/><circle cx="196" cy="150" r="150" fill="hsl(${h},72%,62%)" opacity=".6"/>`:`<rect width="${W}" height="${Hh}" fill="url(#g)"/><rect width="${W}" height="${Hh}" fill="url(#r)"/>`;
@@ -413,7 +395,7 @@ const DRAW={front:cover,back,spine,disc};
 const SRC={launchbox:"LaunchBox",libretro:"libretro",gametdb:"GameTDB",steam:"Steam",steamgriddb:"SteamGridDB",screenscraper:"ScreenScraper",current:"In use",earlier:"Earlier"};
 const RG={usa:"USA",eur:"EUR",jpn:"JPN",world:"World"};
 const TDB=new Set(["gc","wii","wiiu"]);
-// every version Blackstone "found" for one game + part; deterministic per game, so lists are stable between visits
+
 function versions(sys,g,part){const n=hash(g.title+part),L=[],add=(key,source,reg,ed,kind,w,h,x={})=>L.push({key,source,region:reg,edition:ed,kind,w,h,...x});
   if(g.noCands&&g.noCands.includes(part)&&!(part==="disc"&&indexBuilt))return L;
   if(g.only){add("cur-"+part,"current",g.region,"original","scan",600,860);return L}
@@ -427,13 +409,13 @@ function versions(sys,g,part){const n=hash(g.title+part),L=[],add=(key,source,re
     add("lb-jpn","launchbox","jpn","original","scan",1400,1960);
     if(n%4===1)add("lb-ce","launchbox","usa","special","scan",1700,2380);
     if(n%5===2)add("lr-pc","libretro","usa","reprint","clean",480,680);
-    // SteamGridDB community posters (main: only with a key in Accounts & services; no region, never an authentic pick)
+
     add("sg-1","steamgriddb","","original","hd",600,900,{label:"SteamGridDB · Alternate · by pixelsmith"});
     add("sg-2","steamgriddb","","original","hd",660,930,{label:"SteamGridDB · No logo · by Kirbo"});
     if(n%2===0)add("sg-3","steamgriddb","","original","clean",342,482,{label:"SteamGridDB · White logo · by retro_rat"});
-    add("ss-f-us","screenscraper","usa","original","scan",1100,1540,{label:"Box front · USA"});if(n%2===0)add("ss-f-eu","screenscraper","eur","original","scan",1000,1400,{label:"Box front · Europe"}); // ScreenScraper (1.71)
+    add("ss-f-us","screenscraper","usa","original","scan",1100,1540,{label:"Box front · USA"});if(n%2===0)add("ss-f-eu","screenscraper","eur","original","scan",1000,1400,{label:"Box front · Europe"});
   }else if(part==="back"){
-    if(TDB.has(sys))add("tdb-full-b","gametdb","usa","original","hd",1000,1400,{label:"From GameTDB's full cover · USA"}); // the back half of GameTDB's full cover (1.71)
+    if(TDB.has(sys))add("tdb-full-b","gametdb","usa","original","hd",1000,1400,{label:"From GameTDB's full cover · USA"});
     add("ss-b-us","screenscraper","usa","original","scan",1100,1540,{label:"Box back · USA"});
     if(!jpOnly)add("lb-usa-b","launchbox","usa","original","scan",1520,2140);
     add("lb-rec-b","launchbox",jpOnly?"jpn":"usa","original","clean",1200,1700);
@@ -460,38 +442,37 @@ function scoreOf(c,style){const px=(c.w||0)*(c.h||0),hi=Math.min(1,px/(2400*3360
   const hd=hi*90+(c.kind==="hd"?10:0)-(c.edition==="reprint"?8:0);
   const rg=(c.region===reg?70:0)+(c.edition==="original"?18:0)+hi*10;
   const sp=(c.edition==="special"?80:c.edition==="original"?40:0)+hi*10+(c.region===reg?8:0);
-  const sg=c.source==="steamgriddb"?100:0; // community posters: HD may pick one on its size, the release looks never do
+  const sg=c.source==="steamgriddb"?100:0;
   return {authentic:Math.round(a-sg),hd:Math.round(hd),region:Math.round(rg-sg),special:Math.round(sp-sg)}}
 const cfg=o.config,games={},styles={},jobs={},candL=[],jobL=[],thumbs={},idxL=[];let indexBuilt=false,refr=null;
 const look2score=l=>l==="hd"?"hd":l&&l.startsWith("region")?"region":l==="special"?"special":"authentic";
 function lookFor(style,part){return style.preset==="mix"?(style.parts&&style.parts[part])||"authentic":style.preset==="region"?"region:"+(style.region||"usa"):style.preset}
 o.consoles.forEach(c=>{styles[c.id]={preset:"authentic",region:"usa",parts:{}};
-  // window.__artBig = n: n extra GameCube games, to test the big grid (only the rows in view are drawn)
+
   games[c.id]=(o.titles[c.id]||[]).concat(c.id==="gc"&&window.__artBig?Array.from({length:+window.__artBig},(_,k)=>"Extra Game "+(k+1)):[]).map((t,i)=>{const n=hash(t),g={title:t,i,region:n%9===4?"jpn":n%7===3?"eur":"usa",hist:{front:[],back:[],spine:[],disc:[]},lock:{front:null,back:null,spine:null,disc:null},sel:{},missing:{}};
-    if(c.id==="ps3"&&i===3)g.only=true; // one source only (like a Steam / PS4 game)
-    if(c.id==="gc"&&i===6)g.noCands=["back","disc"]; // nothing found anywhere
+    if(c.id==="ps3"&&i===3)g.only=true;
+    if(c.id==="gc"&&i===6)g.noCands=["back","disc"];
     if(n%6===1)g.missing.back=true;if(n%5===3)g.missing.disc=true;if(n%8===5)g.missing.spine=true;
     PARTS.forEach(p=>{const L=versions(c.id,g,p);if(!L.length||g.missing[p]){g.sel[p]=null;return}
-      // what's on disk now: usually the best authentic match; a few games came with a low-res libretro front
+
       g.sel[p]=(p==="front"&&(i%5===2||n%4===2)?L.find(x=>x.source==="libretro"):null)||L.slice().sort((a,b)=>scoreOf(b,styles[c.id]).authentic-scoreOf(a,styles[c.id]).authentic)[0];g.sel[p]=g.sel[p].key});
     if(c.id==="gc"&&(i===0||i===3)){g.lock.front={look:"hd"};const L=versions(c.id,g,"front"),hd=L.find(x=>x.kind==="hd");if(hd)g.sel.front=hd.key}
     if(c.id==="wii"&&i===1){g.lock.disc={look:"region:jpn"};g.sel.disc="lb-jpn-d"}
-    if(c.id==="gc"&&i===4)g.frozen=true; // a game locked as it is (1.68)
-    // pictures from before 1.68 that Blackstone can't vouch for: kept (locked) at the console's first style change
+    if(c.id==="gc"&&i===4)g.frozen=true;
+
     g.legacy=PARTS.filter(p=>g.sel[p]&&(hash(t+p)%5===1));
     return g})});
 const keptOnce={};
 const fileOf=(sys,g)=>{const s=cfg().systems[sys],d=s&&s.romDirs&&s.romDirs[0]||o.root+"\\ROMS\\"+o.folder[sys];return `${d}\\${g.title} (USA).${o.ext[sys]}`};
 const find=(sys,file)=>{const L=games[sys];if(!L)throw new Error("Unknown console");const g=L.find(x=>fileOf(sys,x).toLowerCase()===String(file).toLowerCase());if(!g)throw new Error("That game isn't on the shelf");return g};
-// "own-<part>": a picture of the user's own (art:own), shown like a big clean scan
+
 const candOf=(sys,g,p,key)=>String(key).startsWith("own-")?{key,source:"current",region:"",edition:"original",kind:"scan",w:1200,h:1700}:versions(sys,g,p).find(x=>x.key===key);
 const pic=(sys,g,p,c)=>c?DRAW[p](sys,g.title,{ed:c.edition,reg:c.region,low:Math.min(c.w||999,c.h||999)<(p==="spine"?100:700),hd:c.kind==="hd",scan:c.kind==="scan"}):null;
 function artOf(sys,g){const a={},low={};PARTS.forEach(p=>{const c=g.sel[p]&&candOf(sys,g,p,g.sel[p]);a[p]=pic(sys,g,p,c);low[p]=!!(c&&Math.min(c.w,c.h)<(p==="spine"?100:700))});return {art:a,low}}
 const delay=()=>o.wait(250+Math.random()*350);
 const emitC=e=>candL.forEach(f=>{try{f(e)}catch(x){console.error(x)}}),emitJ=e=>window.__artMuteJobs?0:jobL.forEach(f=>{try{f(e)}catch(x){console.error(x)}});
 let jobN=0,candGen=0;
-// job events carry systemId (CONTRACT-CHANGES 15); a newer style for the same console first announces itself with run /
-// total 0, then the job it replaces ends "cancelled"
+
 const jobEv=j=>{const {sys,...ev}=j;return {...ev,systemId:sys}};
 function runJob(sys,label,kept){const id="job"+(++jobN),L=games[sys].filter(g=>!g.frozen),j={id,label,done:0,total:L.length,state:"run",msg:"",sys,kept:kept||0};jobs[id]=j;
   const old=Object.values(jobs).filter(x=>x!==j&&x.sys===sys&&x.state==="run");
@@ -499,7 +480,7 @@ function runJob(sys,label,kept){const id="job"+(++jobN),L=games[sys].filter(g=>!
   const step=()=>{if(j.state!=="run")return;const g=L[j.done];if(g)PARTS.forEach(p=>{g.lock[p]=null;if(!g.sel[p])return;const vs=versions(sys,g,p),lk=lookFor(styles[sys],p),sk=look2score(lk);const best=vs.slice().sort((a,b)=>scoreOf(b,styles[sys])[sk]-scoreOf(a,styles[sys])[sk])[0];if(best&&best.key!==g.sel[p]){g.hist[p].push(g.sel[p]);g.sel[p]=best.key}});
     j.done++;if(j.done>=j.total){j.state="done";j.msg=styles[sys].preset==="sets"?(()=>{const all=games[sys],sk=all.filter(g=>g.frozen).length,full=all.filter(g=>!g.frozen&&mockSets(sys,g).some(x=>styles[sys].setsHd?x.hd:x.region===styles[sys].region)).length;return `${full} full sets · ${all.length-sk-full} partly · ${sk} skipped (locked)`})():`${j.total} game${j.total===1?"":"s"} checked`+(j.kept?` · ${j.kept} kept as they were`:"")}emitJ(jobEv(j));if(j.state==="run")setTimeout(step,window.__artJobMs||140)};
   setTimeout(step,200);return id}
-// Matching sets (1.72): per region + source family, all four parts from one source; plus the HD set
+
 const REGN={usa:"USA",eur:"Europe",jpn:"Japan"},FAM={launchbox:"LaunchBox scans",gametdb:"GameTDB",screenscraper:"ScreenScraper scans"};
 function mockSets(sys,g){const out=[],V=Object.fromEntries(PARTS.map(p=>[p,versions(sys,g,p).filter(c=>!["current","earlier","steamgriddb"].includes(c.source))]));
   for(const R of ["usa","eur","jpn"])for(const f of Object.keys(FAM)){const parts={};for(const p of PARTS){const c=V[p].find(c=>c.source===f&&(c.region===R||(p==="disc"&&!c.region)));if(!c)break;parts[p]=c}if(PARTS.every(p=>parts[p]))out.push({id:R+"-"+f,label:`${REGN[R]} · ${FAM[f]} · complete`,region:R,source:f,hd:false,same:f==="gametdb",parts})}
@@ -515,30 +496,28 @@ Object.assign(api,{
   artStudio:async()=>{await o.wait(120);return {consoles:o.consoles.filter(c=>games[c.id]&&games[c.id].length).map(c=>({id:c.id,name:c.name,total:games[c.id].length,noCover:games[c.id].filter(g=>!artOf(c.id,g).art.front).length,style:JSON.parse(JSON.stringify(styles[c.id])),locked:games[c.id].filter(g=>g.frozen||PARTS.some(p=>g.lock[p])).length,frozen:games[c.id].filter(g=>g.frozen).length,kept:games[c.id].reduce((a,g)=>a+PARTS.filter(p=>g.lock[p]&&g.lock[p].key==="kept").length,0),job:(j=>j?{jobId:j.id,label:j.label,done:j.done,total:j.total}:null)(Object.values(jobs).filter(x=>x.sys===c.id&&x.state==="run").pop())})),looks:["shelf","authentic","hd","region:usa","region:eur","region:jpn","special"]}},
   artGames:async({systemId})=>{await o.wait(160);if(!games[systemId])throw new Error("Unknown console");return games[systemId].map(g=>{const {art,low}=artOf(systemId,g);return {file:fileOf(systemId,g),title:g.title,region:g.region,art,low,lock:JSON.parse(JSON.stringify(g.lock)),frozen:!!g.frozen}})},
   artStyle:async({systemId,style})=>{await o.wait(150);if(!games[systemId])throw new Error("Unknown console");styles[systemId]={preset:style.preset||"authentic",region:style.region||"usa",parts:Object.assign({},style.parts||{}),...(style.preset==="sets"&&style.setsHd?{setsHd:true}:{})};
-    // the first style change keeps what may be the user's own pictures (main: keepUnknown); the job reports how many
-    let kept=0; // (1.73: nothing is kept from a style change; only locked games are left alone)
+
+    let kept=0;
     const name=(o.consoles.find(c=>c.id===systemId)||{}).name||systemId;return {jobId:runJob(systemId,`Re-fetching ${name}`,kept),style:JSON.parse(JSON.stringify(styles[systemId]))}},
   artCandidates:async({systemId,file,part})=>{const gen=++candGen;await o.wait(window.__artSlow||180);const g=find(systemId,file);if(!PARTS.includes(part))throw new Error("Unknown part");
     const L=versions(systemId,g,part).map(c=>{const k=systemId+"|"+file+"|"+part+"|"+c.key,t=thumbs[k];
       const sizeKnown=t||c.source==="current"||(hash(c.key+g.title)%3!==0);
       return {key:c.key,source:c.source,region:c.region,edition:c.edition,kind:c.kind,label:label(c),w:sizeKnown?c.w:null,h:sizeKnown?c.h:null,thumb:t||null,inUse:g.sel[part]===c.key||(c.source==="earlier"&&false),score:scoreOf(c,styles[systemId])}});
-    // Gale Riders' disc: nothing until the LaunchBox index is built (scratchpad/studio/CONTRACT-CHANGES.md 2–3)
+
     const index=systemId==="gc"&&g.i===6&&part==="disc"&&!indexBuilt?"missing":"ready";
-    // (beta.12) a slow source (window.__artLate, ms): one version is held back, the list says pending, and the version arrives
-    // later as a whole card (late) followed by listDone, as main does when a source answers after the list went back
+
     let held=null;if(window.__artLate){const h=L.map((c,j)=>[c,j]).reverse().find(([c])=>!c.inUse&&c.source!=="current");if(h){held=h[0];L.splice(h[1],1)}}
     if(held)setTimeout(()=>{const v=candOf(systemId,g,part,held.key),k=systemId+"|"+file+"|"+part+"|"+held.key;if(v){thumbs[k]=thumbs[k]||pic(systemId,g,part,v);held.thumb=thumbs[k];held.w=v.w;held.h=v.h}
       emitC({systemId,file,part,key:held.key,late:true,cand:held});emitC({systemId,file,part,listDone:true})},window.__artLate);
-    // the thumbnails trickle in afterwards, as downloads finish
-    // offline (window.__artOffline): every download fails; an "Earlier" entry turns out to be the same picture as its original (dup)
+
     L.forEach(c=>{if(c.thumb)return;const k=systemId+"|"+file+"|"+part+"|"+c.key;setTimeout(()=>{const v=candOf(systemId,g,part,c.key);if(!v)return;
-      if(gen!==candGen&&!window.__artNoCancel){emitC({systemId,file,part,key:c.key,failed:true,cancelled:true});return} // a newer request took over (CONTRACT-CHANGES 16)
+      if(gen!==candGen&&!window.__artNoCancel){emitC({systemId,file,part,key:c.key,failed:true,cancelled:true});return}
       if(window.__artOffline){emitC({systemId,file,part,key:c.key,failed:true});return}
       if(c.source==="earlier"){const orig=L.find(z=>z.source!=="earlier"&&z.region===c.region&&z.edition===c.edition&&z.w===v.w);if(orig&&!window.__artNoDup){emitC({systemId,file,part,key:c.key,dup:orig.key});return}}
       thumbs[k]=pic(systemId,g,part,v);emitC({systemId,file,part,key:c.key,thumb:thumbs[k],w:v.w,h:v.h})},150+Math.random()*(window.__artThumbMs||1500))});
     return {list:L,index,pending:!!held}},
   artBuildIndex:async()=>{await o.wait(2500);indexBuilt=true;return {index:"ready"}},
-  // Refresh art database (1.71): a fake 110 MB download, then unpacking and reading, cancellable
+
   artIndexInfo:async()=>({state:"ready",at:Date.now()-41*864e5,bytes:47.3*1048576}),
   artRefreshIndex:async()=>{if(refr)throw new Error("Already refreshing");const me=refr={stop:false};const T=115343360,send=p=>idxL.forEach(f=>f(p));
     try{for(let i=0;i<=100;i+=4){if(me.stop)throw new Error("Refresh cancelled");send({phase:"download",pct:i,got:Math.round(T*i/100),total:T});await o.wait(window.__refreshMs||120)}
@@ -546,7 +525,7 @@ Object.assign(api,{
       return {state:"ready",at:Date.now(),bytes:52.1*1048576}}finally{refr=null}},
   artRefreshCancel:async()=>{if(refr){refr.stop=true;return {cancelled:true}}return {cancelled:false}},
   onArtIndex:fn=>{idxL.push(fn);return ()=>{const i=idxL.indexOf(fn);if(i>=0)idxL.splice(i,1)}},
-  // both return an unsubscribe function, as preload.js does (CONTRACT-CHANGES 7)
+
   onArtCand:fn=>{candL.push(fn);return ()=>{const i=candL.indexOf(fn);if(i>=0)candL.splice(i,1)}},onArtJob:fn=>{jobL.push(fn);return ()=>{const i=jobL.indexOf(fn);if(i>=0)jobL.splice(i,1)}},
   artUse:async({systemId,file,part,key})=>{await delay();const g=find(systemId,file),c=candOf(systemId,g,part,key);if(!c)throw new Error("That version isn't in the list any more");
     if(g.sel[part]!==key){if(g.sel[part])g.hist[part].push(g.sel[part]);g.sel[part]=key}g.lock[part]={look:"exact",key};return {art:artOf(systemId,g).art}},
@@ -556,10 +535,10 @@ Object.assign(api,{
     g.lock[part]=look==="shelf"?null:{look,key:best&&best.key};if(!best)throw new Error("No version found for that look");
     if(g.sel[part]!==best.key){if(g.sel[part])g.hist[part].push(g.sel[part]);g.sel[part]=best.key}return {art:artOf(systemId,g).art,key:best.key}},
   artUndo:async({systemId,file,part})=>{await delay();const g=find(systemId,file),h=g.hist[part];if(!h.length)throw new Error("Nothing to undo");const k=h.pop();g.sel[part]=k;g.lock[part]={look:"exact"};return {art:artOf(systemId,g).art}},
-  // 1.68: the whole game locked as it is; unlocking re-picks the parts that differ from the shelf style in the background
+
   artLock:async({systemId,file,lock})=>{await o.wait(200);const g=find(systemId,file);
     if(lock){g.frozen=true;return {frozen:true,lock:JSON.parse(JSON.stringify(g.lock)),repick:0}}
-    // 1.73 (main/artstudio.js lockGame): only the game lock goes; picks stay picks; a part that followed the shelf is re-picked if it's missing
+
     const own=[],todo=PARTS.filter(p=>!g.lock[p]&&!g.sel[p]);
     g.frozen=false;g.legacy=[];
     let jobId=null;if(todo.length){const id="g"+(++jobN),ev={id,kind:"game",systemId,file,parts:todo,label:"Back to the shelf style",done:0,total:todo.length,state:"run",msg:""};jobId=id;
@@ -568,11 +547,11 @@ Object.assign(api,{
         if(ev.done>=todo.length){ev.state="done";ev.msg=`${todo.length} part${todo.length===1?"":"s"} re-picked`}emitJ({...ev});if(ev.state==="run")setTimeout(step,window.__artJobMs||400)};
       setTimeout(()=>{emitJ({...ev});setTimeout(step,300)},0)}
     return {frozen:false,lock:JSON.parse(JSON.stringify(g.lock)),repick:todo.length,jobId,ownKept:own}},
-  // your own picture: main opens a file picker (window.__artOwnCancel: the picker is closed; __artOwnErr: a bad file)
+
   artOwn:async({systemId,file,part,cut})=>{await o.wait(400);const g=find(systemId,file);if(!PARTS.includes(part))throw new Error("Unknown part");
     if(window.__artOwnCancel)return {canceled:true};if(window.__artOwnErr)throw new Error(window.__artOwnErr);if(cut&&part!=="spine")throw new Error("Only a spine can be cut");
     const k="own-"+part;if(g.sel[part]&&g.sel[part]!==k)g.hist[part].push(g.sel[part]);g.sel[part]=k;g.lock[part]={look:"exact",key:"own"};return {art:artOf(systemId,g).art,lock:{look:"exact",key:"own"}}},
-  // kept pictures handed to the shelf style: a restyle re-picks them
+
   artRelease:async({systemId})=>{await o.wait(200);if(!games[systemId])throw new Error("Unknown console");let n=0;games[systemId].forEach(g=>PARTS.forEach(p=>{if(g.lock[p]&&g.lock[p].key==="kept"){g.lock[p]=null;n++}}));
     if(!n)return {released:0,jobId:null};const name=(o.consoles.find(c=>c.id===systemId)||{}).name||systemId;return {released:n,jobId:runJob(systemId,`Restyling ${name}`)}},
   artCancel:async({jobId})=>{const j=jobs[jobId];if(j&&j.state==="run"){j.state="cancelled";emitJ(jobEv(j))}return true}
@@ -580,18 +559,13 @@ Object.assign(api,{
 window.__artMock={games,styles,jobs,fileOf};
 }
 
-// ---------- Manual Studio fake: the manual:* contract (main/manualstudio.js) ----------
-// Every game gets the manual on disk (most of them), an Earlier copy now and then, and 3–7 remote copies (archive.org,
-// GamesDatabase, a collection scan) in English / French / German / Japanese with different page counts and sharpness.
-// The list comes back with the local cards at once; remote cards arrive one by one through onManualCand (200–1800 ms),
-// some never (they "couldn't be downloaded"), then a done event. Use / Undo / My PDF / lock / the console's choice work.
 function manualStudioMock(api,o){
 const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const url=s=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
 const LN={en:"English",fr:"French",de:"German",ja:"Japanese",es:"Spanish",it:"Italian"},RN={usa:"USA",eur:"Europe",jpn:"Japan"};
 const PREFS=[{id:"best",label:"Best English manual",sub:"The sharpest complete English manual (how Blackstone always chose)"},{id:"region:eur",label:"English · Europe",sub:"PAL booklets in English"},{id:"region:jpn",label:"Japanese",sub:"Japanese booklets"},{id:"lang:fr",label:"French",sub:"Manuals in French"},{id:"lang:de",label:"German",sub:"Manuals in German"},{id:"lang:es",label:"Spanish",sub:"Manuals in Spanish"},{id:"lang:it",label:"Italian",sub:"Manuals in Italian"}];
-// a booklet's first page: the game's colour, its title, the language's word for "instruction booklet", blurred when low-res
+
 function page(title,lang,w,v){const h=(hash(title)+v*37)%360,blur=w&&w<700?2.2:w&&w<1000?.9:0,word={en:"INSTRUCTION BOOKLET",fr:"MODE D'EMPLOI",de:"SPIELANLEITUNG",ja:"取扱説明書",es:"MANUAL DE INSTRUCCIONES",it:"ISTRUZIONI"}[lang]||"INSTRUCTION BOOKLET";
   return url(`<svg xmlns="http://www.w3.org/2000/svg" width="260" height="360" viewBox="0 0 260 360"><g ${blur?`filter="url(#b)"`:""}><defs><filter id="b"><feGaussianBlur stdDeviation="${blur}"/></filter></defs><rect width="260" height="360" fill="#f3efe4"/><rect x="0" y="0" width="260" height="120" fill="hsl(${h},55%,38%)"/><circle cx="200" cy="70" r="70" fill="hsl(${(h+40)%360},70%,60%)" opacity=".5"/><text x="18" y="160" font-family="Arial" font-weight="800" font-size="20" fill="#222">${xe(title.slice(0,22))}</text><text x="18" y="186" font-family="Arial" font-size="11" letter-spacing="1.5" fill="#555">${xe(word)}</text>${[0,1,2,3,4,5].map(i=>`<rect x="18" y="${214+i*18}" width="${150+((v+i)*29)%70}" height="6" fill="#bbb"/>`).join("")}</g></svg>`)}
 const games={},hist={},prefs={},jobs={},candL=[],jobL=[],lists={};let jobN=0,gen=0;
@@ -621,10 +595,9 @@ Object.assign(api,{
     setTimeout(()=>{if(my!==gen)return;const ex=expectOf(all);emit({systemId,file,done:true,expect:ex,count:all.length,list:all.map(c=>pub(c,ex,p))})},2400);
     const ex=expectOf(local);return {list:local.map(c=>pub(c,ex,p)),searching:true,expect:ex,locked:!!g.locked,pref:p,canUndo:!!(hist[file]||[]).length,title:g.title}},
   manualUse:async({systemId,file,key})=>{const g=find(systemId,file),c=(lists[file]||[]).find(x=>x.key===key);if(!c)throw new Error("That version isn't in the list any more. Open the game again.");
-    if(key==="cur")return {manual:[],locked:!!g.locked,canUndo:!!(hist[file]||[]).length}; // the one in use: nothing to do (1.73: Use doesn't lock)
+    if(key==="cur")return {manual:[],locked:!!g.locked,canUndo:!!(hist[file]||[]).length};
     const id="mu"+(++jobN);ejob({id,kind:"use",systemId,file,label:g.title,state:"run",msg:"Downloading…"});for(let i=1;i<=3;i++){await o.wait(260);ejob({id,kind:"use",systemId,file,label:g.title,state:"run",msg:`page ${Math.round(i*(c.pages||12)/3)} of ${c.pages||12}`})}
-    // (beta.9, as main does it) an earlier copy put back leaves the Earlier list (moved, not copied), and the same manual is
-    // never listed twice
+
     (hist[file]=hist[file]||[]).push({cur:g.cur,locked:g.locked});if(c.source==="earlier")g.earlier=g.earlier.filter(x=>x.key!==key);
     if(g.cur&&!g.earlier.some(x=>x.src&&x.src===g.cur.src))g.earlier.unshift({...g.cur,key:"earlier:"+Date.now(),source:"earlier",label:g.cur.label+" · Earlier"});g.cur={...c,key:"cur",source:"current",src:c.source==="earlier"?(c.src||key):key,origin:"studio"};
     ejob({id,kind:"use",systemId,file,label:g.title,state:"done",msg:"Manual in place"});return {manual:[page(g.title,c.lang,c.w,c.v)],locked:!!g.locked,canUndo:true,cur:{src:key,origin:"studio"}}},

@@ -29,28 +29,18 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * The LaunchBox Games Database on the device (0.3.3; the Windows build's main/covers.js + lbindex.js, cut down to box art).
- * Metadata.zip (~110 MB) comes down natively, over four ranged connections when the server allows them, and a broken
- * download picks up where it stopped (Metadata.zip.parts says how far each range got). Its Metadata.xml (~500 MB) is
- * streamed straight out of the zip, never unpacked to disk, and only the consoles asked for are kept: one small file per
- * console in the app's own storage, lb-<platform>.json = { v, plat, games: [[id, name, year]], images: [[id, type,
- * region, file]] } (the page groups the pictures by game), plus lb-meta.json = { v, at, plats, counts }. The zip is
- * deleted when the index is written. Run on a background-priority thread; progress through the Progress callback.
- */
 final class LaunchBoxIndex {
     interface Progress { void on(String phase, int pct, long got, long total); }
 
     static final int VERSION = 1;
     static final String ZIP_URL = "https://gamesdb.launchbox-app.com/Metadata.zip";
     private static final int PARTS = 4;
-    // the picture types the Art Studio and the box art fetch use (the Windows index keeps screenshots too; not needed here)
+
     private static final Pattern TYPES = Pattern.compile("^(Box - (Front|Back)( - Reconstructed)?|Box - (Spine|Full)|Disc|Cart - Front|Fanart - (Box - (Front|Back)|Cart - Front|Disc)|Steam Poster)$");
 
     private volatile boolean cancel;
     private long lastNote = 0;
 
-    // the connections open right now: Stop closes them, so a download blocked in a read ends at once (not after its timeout)
     private final Set<HttpURLConnection> conns = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
     void cancel() { cancel = true; for (HttpURLConnection c : conns) try { c.disconnect(); } catch (Exception ignored) {} }
@@ -58,14 +48,12 @@ final class LaunchBoxIndex {
 
     private void check() throws IOException { if (cancel) throw new IOException("cancelled"); }
 
-    /** Downloads (or resumes) Metadata.zip, then writes the per-console files → { ok, at, plats, counts, bytes }. */
     JSObject run(File filesDir, File workDir, Set<String> plats, String ua, Progress p) throws Exception {
         if (!workDir.isDirectory() && !workDir.mkdirs()) throw new IOException("No room for the LaunchBox download");
         File zip = new File(workDir, "Metadata.zip"), state = new File(workDir, "Metadata.zip.parts");
         download(zip, ua, p);
         check();
-        // the download is kept (its .parts file says it's complete) until the index is written: a sort stopped half way, or
-        // the app closed meanwhile, never means the 110 MB again. A zip that turns out broken is never used again
+
         JSObject r;
         try { r = index(zip, filesDir, plats, p); }
         catch (java.util.zip.ZipException | java.io.EOFException bad) { zip.delete(); state.delete(); throw bad; }
@@ -74,7 +62,6 @@ final class LaunchBoxIndex {
         return r;
     }
 
-    // ---------- the download ----------
     private HttpURLConnection open(String url, String ua, String range) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(20000);
@@ -82,7 +69,7 @@ final class LaunchBoxIndex {
         c.setRequestProperty("User-Agent", ua);
         if (range != null) c.setRequestProperty("Range", range);
         conns.add(c);
-        return c; // (redirects to the same scheme are followed by HttpURLConnection itself)
+        return c;
     }
     private void close(HttpURLConnection c) { if (c == null) return; conns.remove(c); c.disconnect(); }
 
@@ -96,12 +83,12 @@ final class LaunchBoxIndex {
     private void download(File zip, String ua, Progress p) throws Exception {
         File state = new File(zip.getPath() + ".parts");
         long total = -1; boolean ranges = false;
-        HttpURLConnection h = open(ZIP_URL, ua, "bytes=0-0"); // a one-byte range: says the size and whether ranges work
+        HttpURLConnection h = open(ZIP_URL, ua, "bytes=0-0");
         try {
             int code = h.getResponseCode();
             if (code == 206) {
                 ranges = true;
-                String cr = h.getHeaderField("Content-Range"); // "bytes 0-0/115343360"
+                String cr = h.getHeaderField("Content-Range");
                 int slash = cr == null ? -1 : cr.lastIndexOf('/');
                 if (slash >= 0) try { total = Long.parseLong(cr.substring(slash + 1).trim()); } catch (NumberFormatException ignored) {}
             } else if (code == 200) total = h.getContentLengthLong();
@@ -111,8 +98,7 @@ final class LaunchBoxIndex {
 
         long[] start = new long[PARTS], end = new long[PARTS], done = new long[PARTS];
         boolean resumed = false;
-        // a download cut short (or finished but not sorted yet): its ranges and how far each got. Older than a week: LaunchBox
-        // may have put out a new file of the same size meanwhile, so it starts over
+
         if (state.isFile() && zip.isFile() && zip.length() == total && System.currentTimeMillis() - state.lastModified() < 7L * 86400000L) {
             try {
                 String[] lines = readSmall(state).split("\n");
@@ -139,12 +125,12 @@ final class LaunchBoxIndex {
             th[i] = new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 for (int attempt = 0; attempt < 4 && start[k] + done[k] <= end[k] && !cancel; attempt++) {
-                    final long before = done[k]; // (only this thread writes its part)
+                    final long before = done[k];
                     HttpURLConnection c = null;
                     try (RandomAccessFile raf = new RandomAccessFile(zip, "rw")) {
                         c = open(ZIP_URL, ua, "bytes=" + (start[k] + done[k]) + "-" + end[k]);
                         if (c.getResponseCode() != 206) throw new IOException("no range answer (" + c.getResponseCode() + ")");
-                        String cr = c.getHeaderField("Content-Range"); // the server must start where it was asked to, or the file is corrupted
+                        String cr = c.getHeaderField("Content-Range");
                         if (cr == null || !cr.trim().startsWith("bytes " + (start[k] + done[k]) + "-")) throw new IOException("unexpected range answer");
                         raf.seek(start[k] + done[k]);
                         byte[] buf = new byte[1 << 16]; long sinceSave = 0; int n;
@@ -165,7 +151,7 @@ final class LaunchBoxIndex {
                         if (attempt == 3) synchronized (lock) { if (err[0] == null) err[0] = t; }
                         if (!cancel) try { Thread.sleep(1500L * (attempt + 1)); } catch (InterruptedException ignored) {}
                     } finally { close(c); }
-                    if (done[k] > before) attempt = -1; // it got somewhere before the drop: a weak connection never runs out of tries while it's making progress
+                    if (done[k] > before) attempt = -1;
                 }
             }, "blackstone-lb-" + i);
             th[i].start();
@@ -174,10 +160,9 @@ final class LaunchBoxIndex {
         check();
         for (int i = 0; i < PARTS; i++) if (start[i] + done[i] <= end[i]) throw new IOException("The download stopped" + (err[0] != null ? ": " + err[0].getMessage() : "") + ". It picks up from there next time.");
         note(p, "download", 100, tot, tot, true);
-        synchronized (lock) { saveState(state, tot, start, end, done); } // (complete: kept until the index is written, see run)
+        synchronized (lock) { saveState(state, tot, start, end, done); }
     }
 
-    // a server that won't do ranges: one stream, from the start
     private void single(File zip, String ua, long total, Progress p) throws Exception {
         HttpURLConnection c = open(ZIP_URL, ua, null);
         try {
@@ -202,7 +187,6 @@ final class LaunchBoxIndex {
         try (InputStream in = new FileInputStream(f)) { byte[] b = new byte[(int) Math.min(f.length(), 4096)]; int n = in.read(b); return new String(b, 0, Math.max(0, n), StandardCharsets.UTF_8); }
     }
 
-    // ---------- the index ----------
     private static final class Counting extends FilterInputStream {
         long n = 0;
         Counting(InputStream in) { super(in); }
@@ -222,15 +206,12 @@ final class LaunchBoxIndex {
 
     static String safe(String plat) { return plat.replaceAll("[^A-Za-z0-9]+", "_"); }
 
-    // does sb hold s at i? (StringBuilder has no startsWith)
     private static boolean at(StringBuilder sb, int i, String s) {
         if (i + s.length() > sb.length()) return false;
         for (int k = 0; k < s.length(); k++) if (sb.charAt(i + k) != s.charAt(k)) return false;
         return true;
     }
 
-    // one console's games and pictures, written to two scratch files as they're found (the index never sits in memory:
-    // a big library's pictures run to tens of MB), joined into its lb-<platform>.json at the end
     private static final class Out {
         final File gf, imf; final Writer g, im; boolean g1 = true, i1 = true; int count = 0;
         Out(File dir, String pl) throws IOException {
@@ -250,7 +231,7 @@ final class LaunchBoxIndex {
         final long zipLen = Math.max(1, zip.length());
         File work = zip.getParentFile();
         Map<String, Out> outs = new LinkedHashMap<>();
-        Map<String, String> platOf = new HashMap<>(); // a kept game's id → its console
+        Map<String, String> platOf = new HashMap<>();
         try {
             for (String pl : plats) outs.put(pl, new Out(work, pl));
             return index0(zip, zipLen, out, outs, platOf, p);
@@ -268,7 +249,7 @@ final class LaunchBoxIndex {
             StringBuilder sb = new StringBuilder(1 << 21);
             int n;
             while ((n = r.read(buf)) > 0) {
-                BlackstoneNativePlugin.stepAside(); // (beta.12) the 500 MB read waits while a game started from Blackstone runs
+                BlackstoneNativePlugin.stepAside();
                 check();
                 sb.append(buf, 0, n);
                 int pos = 0;
@@ -284,7 +265,7 @@ final class LaunchBoxIndex {
                     if (end < 0) { pos = i; break; }
                     String block = sb.substring(i, end);
                     pos = end + close.length();
-                    if (close.length() == 7) { // </Game>
+                    if (close.length() == 7) {
                         String pl = tag(block, "Platform");
                         Out o = outs.get(pl); if (o == null) continue;
                         String id = tag(block, "DatabaseID"), name = tag(block, "Name");

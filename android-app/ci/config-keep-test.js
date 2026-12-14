@@ -1,7 +1,3 @@
-// (beta.14) A saved theme, sound and menu music survive a restart. The settings file's upgrade step used to keep only the
-// themes / sounds / music it knew before beta.14, so Nebula, Disc-era, a sound pack or Your music went back to Spectrum /
-// Aero / Drift every time Blackstone started. Old names still move to their new ones; junk still falls back.
-// node ci/config-keep-test.js   (no Electron)
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..', '..');

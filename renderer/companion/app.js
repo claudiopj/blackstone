@@ -1,13 +1,9 @@
-// Blackstone phone companion (served by main/companion.js to phones on the home Wi-Fi).
-// Library and game pages, Play on the TV, the game's manual, a remote (d-pad, face buttons) and a keyboard for the TV's
-// search boxes. Everything is plain DOM: it has to feel instant on a mid-range phone.
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let lib=null,shelfId=null,query="",glyph={style:"xbox",swap:false},running=null,curGame=null,statusT=0,toastT=0,tab="Library";
 
-/* ---------- talking to Blackstone ---------- */
 async function api(path,body){
   const o=body===undefined?{credentials:"same-origin",cache:"no-store"}:{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
   let r;try{r=await fetch(path,o)}catch(e){throw Object.assign(new Error("Can't reach Blackstone. Is the PC on and this phone on the same Wi-Fi?"),{net:true})}
@@ -18,7 +14,6 @@ async function api(path,body){
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),2600)}
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch{}};
 
-/* ---------- pairing ---------- */
 function showPair(){$("main").hidden=true;$("game").hidden=true;$("manual").hidden=true;$("pair").hidden=false;stopStatus();
   const m=/[#&]pin=(\d{6})/.exec(location.hash);if(m){$("pin").value=m[1];setTimeout(()=>$("pname").focus(),50)}else setTimeout(()=>$("pin").focus(),50)}
 $("pin").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,6)});
@@ -29,13 +24,11 @@ $("pairForm").addEventListener("submit",async e=>{e.preventDefault();const pin=$
   catch(err){msg.textContent=err.message;if(err.status===403)$("pin").select()}
   finally{$("pairBtn").disabled=false}});
 
-/* ---------- start ---------- */
 async function start(){
   try{await api("/api/me")}catch(e){if(e.status===401)return;$("pair").hidden=true;$("main").hidden=false;$("libEmpty").hidden=false;$("libEmpty").textContent=e.message;return}
-  if(/pin=/.test(location.hash))history.replaceState(null,"",location.pathname); // already paired: the PIN in the address isn't needed
+  if(/pin=/.test(location.hash))history.replaceState(null,"",location.pathname);
   $("pair").hidden=true;$("main").hidden=false;loadLibrary();startStatus()}
 
-/* ---------- library ---------- */
 async function loadLibrary(){
   try{lib=await api("/api/library")}catch(e){if(e.status!==401){$("libEmpty").hidden=false;$("libEmpty").textContent=e.message}return}
   setGlyphs(lib.glyphs);
@@ -46,7 +39,7 @@ function renderShelves(){const nav=$("shelves");nav.innerHTML="";
     b.onclick=()=>{shelfId=s.id;if(query){query="";$("q").value=""}renderShelves();renderGrid();scrollTo({top:0})};nav.append(b)});
   const on=nav.querySelector(".on");if(on)on.scrollIntoView({inline:"nearest",block:"nearest"})}
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-// pictures load as they come near the screen (one watcher for the grid, one for the manual's pages)
+
 const IO={};
 function lazy(img,k,root){let o=IO[k];if(!o)o=IO[k]=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const i=e.target;o.unobserve(i);i.src=i.dataset.src}}),{root:root||null,rootMargin:"800px 0px"});o.observe(img)}
 const unlazy=k=>{if(IO[k]){IO[k].disconnect();IO[k]=null}};
@@ -65,13 +58,12 @@ function renderGrid(){const grid=$("grid"),empty=$("libEmpty");grid.innerHTML=""
 let qT=0;$("q").addEventListener("input",e=>{clearTimeout(qT);qT=setTimeout(()=>{query=e.target.value;renderShelves();renderGrid()},120)});
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")e.target.blur()});
 
-/* ---------- a game ---------- */
 const fmtSize=b=>!b?"":b>=1073741824?(b/1073741824).toFixed(1)+" GB":Math.round(b/1048576)+" MB";
 let gameSeq=0;
 async function openGame(id){const seq=++gameSeq;let g;try{g=await api("/api/game?id="+encodeURIComponent(id))}catch(e){if(e.status!==401)toast(e.message);return}
   if(seq!==gameSeq)return;curGame=g;
   $("gTitle").textContent=g.t;$("gShelf").textContent=g.shelf||"";
-  const hero=g.hero||g.cover;$("gHero").hidden=!hero;$("gHero").classList.toggle("soft",!g.hero); /* no background art: the cover, softened into colour (as the shelf's blur background) */if(hero)$("gHero").src=`/img/${hero}?h=720`;else $("gHero").removeAttribute("src");
+  const hero=g.hero||g.cover;$("gHero").hidden=!hero;$("gHero").classList.toggle("soft",!g.hero); if(hero)$("gHero").src=`/img/${hero}?h=720`;else $("gHero").removeAttribute("src");
   $("gCover").hidden=!g.cover;if(g.cover)$("gCover").src=`/img/${g.cover}?h=480`;else $("gCover").removeAttribute("src");
   const I=g.info||{};$("gMeta").textContent=[I.year||(I.release?String(I.release).slice(0,4):""),I.dev,g.region].filter(Boolean).join(" · ");
   $("gDesc").textContent=I.overview||"";
@@ -96,7 +88,6 @@ function ask(r,g){$("toast").classList.remove("on");$("askTitle").textContent=`$
   $("askYes").onclick=()=>{$("ask").hidden=true;play(true)};$("askNo").onclick=()=>{$("ask").hidden=true}}
 $("ask").addEventListener("click",e=>{if(e.target===$("ask"))$("ask").hidden=true});
 
-/* ---------- the manual ---------- */
 $("gManual").onclick=()=>{const g=curGame;if(!g||!(g.manual||[]).length)return;const box=$("mPages");box.innerHTML="";unlazy("m");
   $("mTitle").textContent=g.t;$("mCount").textContent=`${g.manual.length} pages`;
   g.manual.forEach((id,i)=>{const im=new Image();im.alt=`Page ${i+1}`;im.decoding="async";im.dataset.src=`/img/${id}?h=1600`;im.onload=()=>im.classList.add("in");box.append(im);lazy(im,"m",$("manual"))});
@@ -104,7 +95,6 @@ $("gManual").onclick=()=>{const g=curGame;if(!g||!(g.manual||[]).length)return;c
 $("mClose").onclick=()=>history.back();
 addEventListener("popstate",()=>{if(!$("ask").hidden){$("ask").hidden=true}if(!$("manual").hidden){$("manual").hidden=true;unlazy("m");$("mPages").innerHTML="";return}if(!$("game").hidden)closeGame()});
 
-/* ---------- now playing ---------- */
 async function pollStatus(){if(document.hidden||$("main").hidden)return;try{const s=await api("/api/status");running=s.running;setGlyphs(s.glyphs);
   $("nowPlaying").hidden=!running;if(running)$("nowTitle").textContent=running.title?`Playing ${running.title}`:"A game is running"}catch{}}
 function startStatus(){stopStatus();pollStatus();statusT=setInterval(pollStatus,4000)}
@@ -114,7 +104,6 @@ $("nowQuit").onclick=()=>{const t=running&&running.title||"the game";$("askTitle
   $("askYes").onclick=async()=>{$("ask").hidden=true;$("askYes").textContent="Quit and play";try{await api("/api/quit",{});toast("Closing the game…");setTimeout(pollStatus,2500)}catch(e){if(e.status!==401)toast(e.message)}};
   $("askNo").onclick=()=>{$("ask").hidden=true;$("askYes").textContent="Quit and play"}};
 
-/* ---------- prompts in the pad style chosen in Blackstone (Settings → Controller → Button prompts) ---------- */
 const PS={bottom:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',right:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>',left:'<svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1"/></svg>',top:'<svg viewBox="0 0 24 24"><path d="M12 4.5l8 14H4z"/></svg>'};
 function setGlyphs(g){if(!g)return;const st=g.style==="ps"||g.style==="nintendo"?g.style:"xbox";if(st===glyph.style&&!!g.swap===glyph.swap&&$("fTop").dataset.st)return;glyph={style:st,swap:!!g.swap};
   const faces=document.querySelector(".faces");faces.className="faces "+st;
@@ -123,18 +112,16 @@ function setGlyphs(g){if(!g)return;const st=g.style==="ps"||g.style==="nintendo"
   $("bLB").textContent=st==="ps"?"L1":st==="nintendo"?"L":"LB";$("bRB").textContent=st==="ps"?"R1":st==="nintendo"?"R":"RB";
   $("bStart").textContent=st==="ps"?"Options":st==="nintendo"?"+":"Menu";$("bView").textContent=st==="ps"?"Create":st==="nintendo"?"−":"View"}
 
-/* ---------- remote: press = down, release = up (held d-pad repeats on the TV like a real pad) ---------- */
 let sendQ=Promise.resolve();
 const sendIn=(b,d)=>{sendQ=sendQ.then(()=>api("/api/input",{b,d}).catch(e=>{if(e.net)toast(e.message)}))};
 document.querySelectorAll(".rb").forEach(el=>{let id=null,keep=0;const b=el.dataset.b;
   const up=()=>{if(id===null)return;id=null;clearInterval(keep);el.classList.remove("held");sendIn(b,false)};
   el.addEventListener("pointerdown",e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;try{el.setPointerCapture(id)}catch{}el.classList.add("held");buzz(8);sendIn(b,true);
-    clearInterval(keep);keep=setInterval(()=>sendIn(b,true),450)}); // still held: the TV lets go by itself if these stop (a dropped connection can't leave a button stuck)
+    clearInterval(keep);keep=setInterval(()=>sendIn(b,true),450)});
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("lostpointercapture",up);
   el.addEventListener("contextmenu",e=>e.preventDefault())});
 addEventListener("blur",()=>document.querySelectorAll(".rb.held").forEach(el=>el.dispatchEvent(new PointerEvent("pointercancel"))));
 
-/* ---------- keyboard: what changed in the box goes to the TV (autocorrect replacing a word = deletes + the new text) ---------- */
 let kbPrev="",tq=Promise.resolve();
 const sendT=o=>{tq=tq.then(()=>api("/api/text",o).catch(e=>{if(e.status!==401)toast(e.message)}))};
 $("kb").addEventListener("input",e=>{const v=e.target.value;let i=0;while(i<v.length&&i<kbPrev.length&&v[i]===kbPrev[i])i++;
@@ -144,7 +131,6 @@ $("kbBack").onclick=()=>{const v=$("kb").value;if(v){$("kb").value=v.slice(0,-1)
 $("kbEnter").onclick=()=>{sendT({key:"Enter"});buzz(8)};
 $("kbClear").onclick=()=>{const n=$("kb").value.length;for(let k=0;k<n;k++)sendT({key:"Backspace"});$("kb").value="";kbPrev="";$("kb").focus()};
 
-/* ---------- tabs ---------- */
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
   ["Library","Remote","Keys"].forEach(t=>$("tab"+t).hidden=t!==tab);scrollTo({top:0});if(tab==="Keys")setTimeout(()=>$("kb").focus(),60)});
 

@@ -1,6 +1,6 @@
-// Device test (beta.12): the screenshot viewer in Details (Windows / Linux). A (Enter) on a screenshot opens it full
-// screen with "k / n"; left / right go through them; B (Esc) brings Details back on the screenshot you ended on, the
-// viewer gone. The mouse too: a click on a thumbnail opens it, a click beside the picture closes it. Windows 1600x900.
+
+
+
 'use strict';
 module.exports = async function shotViewPass({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -16,20 +16,20 @@ module.exports = async function shotViewPass({ browser, base, check }) {
     for (let i = 0; i < 8; i++) { if (await page.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350); }
     await page.keyboard.press('i'); await page.waitForFunction(() => Shelf.getMode() === 'details' && document.querySelectorAll('#dShots .d-shot').length > 2, null, { timeout: 15000, polling: 200 });
     await page.waitForTimeout(900);
-    await page.evaluate(() => { const t = document.querySelector('#dvNav .dv-t[data-s="media"]'); if (t) t.click(); }); await page.waitForTimeout(400); // (beta.14, Windows: the screenshots are in the Media tab)
-    // the keyboard: Enter on the 2nd screenshot, right, left, Esc
+    await page.evaluate(() => { const t = document.querySelector('#dvNav .dv-t[data-s="media"]'); if (t) t.click(); }); await page.waitForTimeout(400);
+
     await page.focus('#dShots .d-shot:nth-child(2)'); await page.keyboard.press('Enter'); await page.waitForTimeout(600); o.open = await st();
     await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); o.next = await st();
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(400); o.prev = await st();
-    // (closing: waited for until the viewer has shrunk away, which takes longer on a slow machine)
+
     const gone = () => page.waitForFunction(() => { const v = document.getElementById('shotView'); return !v || getComputedStyle(v).display === 'none'; }, null, { timeout: 6000, polling: 150 }).catch(() => {});
     await page.keyboard.press('Escape'); await page.waitForTimeout(700); await gone(); o.closed = await st();
-    // the mouse: a click on the 4th thumbnail, then beside the picture
+
     await page.click('#dShots .d-shot:nth-child(4)'); await page.waitForTimeout(600); o.mOpen = await st();
     await page.mouse.click(20, 20); await page.waitForTimeout(700); await gone(); o.mClosed = await st();
   } catch (e) { o.err = e.message; }
   await ctx.close();
-  // the controller in the viewer: RB / LB and right on the d-pad go through them, B back to Details
+
   const pctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await pctx.addInitScript(`(() => { const pad = window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; Navigator.prototype.getGamepads = function () { return [pad, null, null, null]; }; })();`);

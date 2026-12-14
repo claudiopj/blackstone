@@ -1,7 +1,7 @@
-// Device test (beta.14, Windows): Details' extra screenshots (main/moreshots.js through api.moreShots). A game with 2
-// screenshots asks main once; the 4 that come back join the end of the strip (the first two stay where they were); opening
-// Details again doesn't ask again; a game with 8 never asks. The page's mock answers (?moreshots=1, renderer/mock.js).
-//   cd android-app; node copy-web.js; node ci/run-pass.js moreshots-pass.js
+
+
+
+
 'use strict';
 module.exports = async function moreShotsPass({ browser, base, check }) {
   const errors = [];
@@ -30,7 +30,7 @@ module.exports = async function moreShotsPass({ browser, base, check }) {
       m0 === 'details' && first.length === 2 && calls.length === 1 && calls[0].n === 2 && calls[0].file && !!calls[0].sys, JSON.stringify({ m0, first: first.length, calls }));
     check('More screenshots: the 4 that come back join the end of the strip (6 in all), the first two stay where they were',
       after.length === 6 && after[0] === first[0] && after[1] === first[1] && !shown.hidden && !shown.none, JSON.stringify({ n: after.length, shown }));
-    // Details closed and opened again: not asked again (the game's list has 6 now)
+
     await a.p.keyboard.press('Escape'); await a.p.waitForTimeout(900); await details(a.p); await a.p.waitForTimeout(900);
     const again = await a.p.evaluate(() => (window.__moreShots || []).length), n2 = (await strip(a.p)).length;
     check('More screenshots: opening Details again asks nothing more and shows the 6', again === 1 && n2 === 6, JSON.stringify({ again, n2 }));

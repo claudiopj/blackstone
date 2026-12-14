@@ -1,10 +1,3 @@
-// Linux build, test 2: the real AppImage on a virtual screen (xvfb-run), in a made-up home folder.
-//   node linux/ci/app-test.js <Blackstone-…-linux.AppImage>
-// A SNES game in ~/Emulation/roms/snes and a pretend RetroArch (~/.local/bin/retroarch: writes down the options it was
-// given, runs 7 s, closes) with its SNES core. Checks: Blackstone starts and reports Linux, the shelf shows the game, Play
-// starts RetroArch with -f -L <snes9x core> <game>, Blackstone steps aside during the game and is back on the shelf after,
-// detection inside the app finds RetroArch and the ROM folder, no script errors. Screenshots and the app's log go to
-// linux-test-out/. Exit code 1 = a check failed.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const img = path.resolve(process.argv[2] || '');
@@ -19,8 +12,7 @@ const ra = mk('.local/bin/retroarch', `#!/bin/sh\nfor a in "$@"; do echo "$a"; d
 const core = mk('.config/retroarch/cores/snes9x_libretro.so', 'x');
 const rom = mk('Emulation/roms/snes/Test Game (USA).sfc', 'x');
 mk('Blackstone/data/config.json', JSON.stringify({ setupDone: true,
-  // lastSeenVersion: this version's What's new already seen (beta.7: its card would take the keys this test presses);
-  // leaveHint: the "Leaving a game" card already read too (beta.12: it shows ~13 s in, when this test presses Play)
+
   ui: { bootIntro: 'off', sound: false, music: 'off', startFullscreen: true, openInto: 'last', autoCovers: false, lastSeenVersion: require('../../package.json').version, leaveHint: true },
   steam: { enabled: false }, pc: { epic: false, quiver: false, custom: [] },
   systems: { snes: { enabled: true, emulator: ra, romDirs: [path.dirname(rom)] } } }, null, 2));
@@ -49,7 +41,7 @@ const shot = async (p, name) => { try { const r = await p.send('Page.captureScre
     let ready = false; for (let i = 0; i < 90 && !ready; i++) { ready = await p.ev('!!(window.Shelf && Shelf._qs && Shelf._qs().g)').catch(() => false); if (!ready) await sleep(500); }
     await sleep(2000); await shot(p, '1-shelf');
     check('Blackstone reports Linux to the page', (await p.ev('window.bsPlatform && bsPlatform.os')) === 'linux', await p.ev('window.bsPlatform && bsPlatform.os'));
-    // (the shelf opens on its "Open RetroArch" tile: step right to the game)
+
     const key = async (k, vk) => { for (const type of ['keyDown', 'keyUp']) await p.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: vk }); };
     let g = await p.ev('Shelf._qs().g');
     for (let i = 0; i < 4 && !/Test Game/.test(String(g)); i++) { await key('ArrowRight', 39); await sleep(1200); g = await p.ev('Shelf._qs().g'); }
@@ -57,13 +49,13 @@ const shot = async (p, name) => { try { const r = await p.send('Page.captureScre
     const det = await p.ev('window.blackstone.detect()').catch(e => ({ error: e.message }));
     const snes = det && det.systems && det.systems.snes || {};
     check('detection in the app finds RetroArch and the ROM folder', snes.emulator === ra && (snes.romDirs || []).includes(path.dirname(rom)), JSON.stringify(snes));
-    // (beta.8) Add Blackstone to Steam: Steam's list of non-Steam games gets an entry that starts this AppImage
+
     const sdir = path.join(HOME, '.local/share/Steam/userdata/4242/config'); fs.mkdirSync(sdir, { recursive: true });
     const add = await p.ev('window.blackstone.addToSteam(false)').catch(e => ({ error: e.message }));
     const vdf = (() => { try { return fs.readFileSync(path.join(sdir, 'shortcuts.vdf')).toString('latin1'); } catch { return ''; } })();
     check('Add Blackstone to Steam writes Steam\'s shortcut to this AppImage', !!add && add.ok && vdf.includes('Blackstone') && vdf.includes('.AppImage'), JSON.stringify(add));
     check('the data folder is ~/Blackstone (the AppImage itself is read-only)', fs.existsSync(path.join(HOME, 'Blackstone', 'data', 'blackstone.log')), fs.readdirSync(path.join(HOME, 'Blackstone')).join(','));
-    // Play
+
     await key('Enter', 13);
     let args = null; for (let i = 0; i < 60 && !args; i++) { await sleep(500); try { args = fs.readFileSync(argsFile, 'utf8').split('\n').filter(Boolean); } catch {} }
     check('Play starts RetroArch fullscreen with the SNES core and the game', !!args && args[0] === '-f' && args[1] === '-L' && args[2] === core && args[3] === rom, JSON.stringify(args));
@@ -81,8 +73,7 @@ const shot = async (p, name) => { try { const r = await p.send('Page.captureScre
     try { if (p) p.close(); } catch {}
     try { process.kill(-app.pid, 'SIGTERM'); } catch {} await sleep(1500); try { process.kill(-app.pid, 'SIGKILL'); } catch {}
   }
-  // (beta.8) started the way Steam's Game Mode starts it (no options of our own): the AppImage's wrapper adds --no-sandbox
-  // and X11, the app comes up, knows it's in Game Mode on a Deck, and shows no Desktop Mode card
+
   { const app2 = spawn(img, ['--remote-debugging-port=9334'], { env: { ...process.env, HOME, APPIMAGE_EXTRACT_AND_RUN: '1', SteamClientLaunch: '1', SteamGameId: '123', SteamGamepadUI: '1', XDG_CURRENT_DESKTOP: 'gamescope', BS_FAKE_DECK: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let out2 = ''; app2.stdout.on('data', d => out2 += d); app2.stderr.on('data', d => out2 += d); let p2;
     try { p2 = await cdp(await pageTarget(9334)); let ok = false; for (let i = 0; i < 90 && !ok; i++) { ok = await p2.ev('!!(window.Shelf && Shelf._qs && Shelf._qs().g)').catch(() => false); if (!ok) await sleep(500); }

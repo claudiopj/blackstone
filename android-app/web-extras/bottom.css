@@ -1,6 +1,3 @@
-/* Blackstone bottom screen (AYN Thor's second display). Laid out once on a 620 x 540 stage and zoomed to fit the screen
-   (1240 x 1080 on the Thor), so it looks the same at any pixel density. Every animation is transform / opacity only
-   (the compositor runs them): this page shares the WebView's main thread with the shelf on the top screen. */
 :root{--bg:#0b0b14;--ink:#f3f5fb;--dim:rgba(243,245,251,.64);--faint:rgba(243,245,251,.4);--line:rgba(255,255,255,.1);
   --card:rgba(255,255,255,.045);--accent:#9d8cff;--ui:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark}
@@ -13,29 +10,21 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 svg .fill{fill:currentColor;stroke:none}
 #stage{position:relative;width:620px;height:540px;overflow:hidden;contain:strict}
 
-/* the system's colour, as a soft light behind everything: two layers that cross-fade when the console changes */
 .glow{position:absolute;inset:-10%;opacity:0;transition:opacity .9s ease;pointer-events:none;
   background:radial-gradient(60% 55% at 26% 46%,var(--g1,#2a2350) 0%,transparent 70%),radial-gradient(50% 60% at 90% 110%,var(--g2,#120d2c) 0%,transparent 70%)}
 .glow.on{opacity:.9}
 
-/* top line: which console, and a one-time hint */
 .top{position:absolute;left:22px;right:22px;top:14px;height:22px;display:flex;align-items:center;justify-content:space-between;z-index:3}
 .sys{display:flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .sys i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .hint{font-size:11.5px;color:var(--faint);opacity:0;transition:opacity .6s}
 .hint.on{opacity:1}
 
-/* ---------- views ---------- */
 main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .view{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateY(10px);
   transition:opacity .28s ease,transform .38s var(--ease),visibility 0s .38s}
 .view.on{opacity:1;visibility:visible;transform:none;transition:opacity .32s ease .04s,transform .42s var(--ease) .04s,visibility 0s}
 
-/* ---------- Case: the box in 3D ----------
-   Sized from the console's style like the shelf's cases (style.css): --w/--h the box, --d its real thickness, --rc the
-   corner radius on the opening side, --e the frame of case plastic round the printed sleeve. Three kinds: .keep (a
-   moulded keep case: clear sleeve over the print, rounded opening edge with a thumb notch), .jewel (a CD jewel case:
-   clear lid, dark hinge, clear sides) and .box (a printed card box: sharp, matte, opens at a top flap). */
 .scene{position:absolute;inset:0;touch-action:none}
 .pos{position:absolute;left:0;top:0;width:0;height:0;transform:translate3d(166px,190px,0);transition:transform .75s var(--ease)}
 .v-case.opened .pos{transform:translate3d(var(--ox,410px),196px,0) scale(.86)}
@@ -46,39 +35,35 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .shadow{position:absolute;left:calc(var(--w)*-.62);top:calc(var(--h)*.47);width:calc(var(--w)*1.24);height:46px;border-radius:50%;
   background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);pointer-events:none}
 .sway{position:absolute;left:0;top:0;transform-style:preserve-3d}
-.sway.idle{animation:sway 9s ease-in-out 1} /* one slow swing, then the screen is completely still (it ran three: 27 s of drawing) */
+.sway.idle{animation:sway 9s ease-in-out 1}
 @keyframes sway{0%,100%{transform:rotateY(0) rotateX(0)}50%{transform:rotateY(-16deg) rotateX(3deg)}}
 .spin{position:absolute;left:0;top:0;transform-style:preserve-3d}
 .case{position:absolute;left:calc(var(--w)/-2);top:calc(var(--h)/-2);width:var(--w);height:var(--h);transform-style:preserve-3d}
-/* the case's own box is an invisible plane at its middle: only the faces, the lid and the disc take touches */
+
 .case{pointer-events:none}.case .face,.case .media,.case .lid,.case .flap{pointer-events:auto}
 .face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
 .face img{display:block;width:100%;height:100%;object-fit:cover}
 
-/* the printed sleeve, behind the clear plastic: inset by the case frame on a keep case, full bleed on a card box */
 .print{position:absolute;inset:var(--e);overflow:hidden;background:var(--case-in)}
 .print .wrapart{position:absolute;inset:0;opacity:0;background-repeat:no-repeat;transition:opacity .3s}
 .print .wrapart.on{opacity:1}
-/* clear plastic over the print: a bright rim along the top, darker fresnel edges, and the band of light (.gl) that
-   slides across as the case turns (moved by a transform: never repainted) */
+
 .f-front::after,.f-back::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 16%,transparent 32%),linear-gradient(90deg,rgba(0,0,0,.16),transparent 9%,transparent 89%,rgba(0,0,0,.2));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.22)}
 .gl{position:absolute;top:0;bottom:0;left:-20%;width:140%;pointer-events:none;z-index:1;
   background:linear-gradient(97deg,transparent 30%,rgba(255,255,255,.05) 38%,rgba(255,255,255,.24) 48%,rgba(255,255,255,.18) 52%,rgba(255,255,255,.04) 62%,transparent 70%)}
 
-/* front (on the lid) and back: rounded on the opening side, square where they meet the spine (as on the shelf) */
 .f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2));background:var(--case);border-radius:var(--rc) 0 0 var(--rc)}
 .lid{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:0 50%;transform:translateZ(calc(var(--d)/2));transition:transform .85s cubic-bezier(.3,0,.2,1)}
 .lid .f-front{inset:0;border-radius:0 var(--rc) var(--rc) 0;background:var(--case)}
 .case.open:not(.box) .lid{transform:translateZ(calc(var(--d)/2)) rotateY(-162deg)}
 .lid .f-in{inset:0;transform:rotateY(180deg) translateZ(.5px);background:var(--case-in);border-radius:var(--rc) 0 0 var(--rc);
   box-shadow:inset 0 0 0 calc(var(--w)*.035) var(--case),inset 0 0 40px rgba(0,0,0,.5)}
-/* where a tap opens it: the opening third of the front (a card box: its top) */
+
 .grip{position:absolute;right:0;top:0;bottom:0;width:30%}
 .box .grip{left:0;width:auto;bottom:auto;height:22%}
 
-/* the spine: full width so its print lines up edge to edge, with round shading like moulded plastic */
 .f-spine{top:0;left:calc(50% - var(--d)/2);width:var(--d);height:100%;transform:rotateY(-90deg) translateZ(calc(var(--w)/2));background:var(--case)}
 .f-spine .print{inset:calc(var(--e)*.7) 1px}
 .f-spine::after,.f-edge::after{content:"";position:absolute;inset:0;pointer-events:none;
@@ -87,7 +72,7 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .f-spine .band{width:100%;padding:6px 0;text-align:center;font-size:calc(var(--d)*.32);font-weight:700;letter-spacing:.04em;writing-mode:vertical-rl;max-height:30%;flex:none}
 .f-spine .ttl{flex:1;min-height:0;writing-mode:vertical-rl;font-size:clamp(8px,calc(var(--d)*.44),15px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 0;color:var(--spine-ink)}
 .f-spine img.sp{object-fit:cover}
-/* the opening edge: a rounded edge of plastic (keep case) with the thumb notch in the middle */
+
 .f-edge{top:calc(var(--rc)*.3);left:calc(50% - var(--d)/2);width:var(--d);height:calc(100% - var(--rc)*.6);transform:rotateY(90deg) translateZ(calc(var(--w)/2));
   background:var(--side);border-radius:calc(var(--rc)*.6)}
 .notch{position:absolute;left:22%;right:22%;top:41%;height:18%;border-radius:999px;background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,.12),rgba(0,0,0,.35));box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
@@ -95,7 +80,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .f-top{transform:rotateX(90deg) translateZ(calc(var(--h)/2));background:linear-gradient(90deg,transparent,rgba(255,255,255,.2) 50%,transparent),var(--side)}
 .f-bot{transform:rotateX(-90deg) translateZ(calc(var(--h)/2));background:linear-gradient(90deg,transparent,rgba(0,0,0,.25)),var(--side)}
 
-/* inside: the tray (and its disc or cartridge), seen when the lid swings open */
 .tray{inset:0;transform:translateZ(calc(var(--d)/-2 + 1.5px));background:var(--case-in);border-radius:var(--rc) 0 0 var(--rc);
   box-shadow:inset 0 0 0 calc(var(--w)*.035) var(--case),inset 0 0 50px rgba(0,0,0,.65)}
 .hub{position:absolute;left:50%;top:50%;width:calc(var(--m)*.3);height:calc(var(--m)*.3);transform:translate(-50%,-50%);border-radius:50%;
@@ -109,11 +93,9 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
   background:linear-gradient(transparent,rgba(0,0,0,.82));color:#fff;text-align:center}
 .clip{position:absolute;width:12%;height:5%;background:rgba(255,255,255,.12);border-radius:2px}
 
-/* the disc / cartridge */
 .media{position:absolute;left:50%;top:50%;width:var(--m);height:var(--m);margin:calc(var(--m)/-2) 0 0 calc(var(--m)/-2);
   transform:translateZ(calc(var(--d)/-2 + 4px));transition:transform .75s var(--ease);transform-style:preserve-3d}
-/* closed, the disc and tray are hidden: nothing to see in there, and the compositor can't draw the disc's edge through
-   the cover by mistake (it sorted it in front of the lid at some turns). They appear as it opens, go once it has shut. */
+
 .case:not(.open) .media,.case:not(.open) .tray{visibility:hidden;transition:transform .75s var(--ease),visibility 0s .9s}
 .case.open .media,.case.open .tray{visibility:visible}
 .media .disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;
@@ -123,7 +105,7 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .media .disc::after{content:"";position:absolute;left:50%;top:50%;width:15%;height:15%;transform:translate(-50%,-50%);border-radius:50%;
   background:var(--case-in);box-shadow:0 0 0 calc(var(--m)*.045) rgba(220,226,236,.85),0 0 0 calc(var(--m)*.06) rgba(0,0,0,.25)}
 .media .disc.art::after{background:var(--case-in);box-shadow:0 0 0 2px rgba(0,0,0,.3)}
-.case.disc .media.spinning .disc{animation:discspin 5s linear 4} /* a disc turns slowly in the hand; cartridges don't */
+.case.disc .media.spinning .disc{animation:discspin 5s linear 4}
 @keyframes discspin{to{transform:rotate(360deg)}}
 .cart .media .disc,.umd .media .disc{left:9%;right:9%;top:1%;bottom:1%;width:auto;height:auto;border-radius:9px 9px 6px 6px;
   background:linear-gradient(180deg,#3a3d46,#23252c);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.45)}
@@ -132,14 +114,13 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .umd .media .disc{border-radius:18px 18px 10px 10px}
 .umd .media .disc img,.umd .media .disc .lab{inset:12% 14% 22% 14%;width:auto;height:auto;border-radius:50%}
 .umd .media .disc::after{display:none}
-/* (beta.12) a cartridge's or UMD's own picture is a photo of the whole thing: shown as it is, not as a label on a drawn one */
+
 .cart .media .disc.art,.umd .media .disc.art{background:none;box-shadow:none;overflow:visible}
 .cart .media .disc.art img,.umd .media .disc.art img{inset:0;width:100%;height:100%;border-radius:0;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
 .cart .media .disc.art::after,.umd .media .disc.art::after{display:none}
 .case.out .media{transform:translate3d(calc(var(--w)*.06),calc(var(--h)*-.12),150px) rotateX(8deg)}
 .cart.out .media,.umd.out .media{transform:translate3d(calc(var(--w)*.04),calc(var(--h)*-.16),150px) rotateX(6deg)}
 
-/* ----- a CD jewel case: clear lid and sides over a dark tray, a ribbed hinge down the spine side ----- */
 .jewel .f-front,.jewel .f-back{background:rgba(205,215,232,.07)}
 .jewel .print{inset:3% 2.5% 3% 9%}
 .jewel .f-back .print{inset:2%}
@@ -152,7 +133,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .jewel .f-spine .print{inset:2px 1px}
 .jewel .tray{background:#121216}
 
-/* ----- a printed card box: sharp corners, no plastic frame, matte print, opens at the top flap ----- */
 .box .f-front,.box .f-back{border-radius:1px}
 .box .f-front::after,.box .f-back::after{background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 30%),linear-gradient(90deg,rgba(0,0,0,.1),transparent 8%,transparent 92%,rgba(0,0,0,.14));box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .box .gl{opacity:.35}
@@ -162,7 +142,7 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .box .f-edge::after,.box .f-spine::after{background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 25%,transparent 75%,rgba(0,0,0,.22))}
 .box .notch{display:none}
 .box .f-bot{left:0;width:100%;background:linear-gradient(90deg,var(--g2),var(--g1))}
-/* the top flap: hinged at the back edge; open, it swings up and over, and the cartridge rises out of the box */
+
 .flap{position:absolute;left:0;top:0;width:var(--w);height:var(--d);transform-style:preserve-3d;transform-origin:50% 0;
   transform:translateZ(calc(var(--d)/-2)) rotateX(90deg);transition:transform .8s cubic-bezier(.3,0,.2,1)}
 .flap .f-top{inset:0;width:auto;height:auto;transform:none;background:linear-gradient(90deg,var(--g1),var(--g2))}
@@ -173,8 +153,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .case.box.open .media{transform:translate3d(0,calc(var(--h)*-.5 - var(--m)*.2),0);transition-delay:.25s}
 .case.box.out .media{transform:translate3d(0,calc(var(--h)*-.38),150px) rotateX(4deg);transition-delay:0s}
 
-/* the made-up print: a front with the title on the console's colours, and a back with "screenshots", blurb lines
-   and a barcode */
 .gencov{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10%;font-weight:700;font-size:calc(var(--w)*.09);line-height:1.1;
   background:linear-gradient(160deg,var(--g1,#3a2a86),var(--g2,#120d2c))}
 .gback{position:absolute;inset:0;padding:8% 8% 6%;display:flex;flex-direction:column;gap:6%;background:linear-gradient(170deg,rgba(0,0,0,.3),transparent 55%,rgba(0,0,0,.25)),linear-gradient(170deg,var(--g2),var(--g2) 55%,var(--g1))}
@@ -187,7 +165,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .gb-brand{font-size:calc(var(--w)*.04);font-weight:700;padding:3px 6px;border-radius:2px;letter-spacing:.04em}
 .gb-bar{width:28%;height:100%;background:#fff repeating-linear-gradient(90deg,#111 0 1px,transparent 1px 3px,#111 3px 5px,transparent 5px 6px,#111 6px 7px,transparent 7px 9px);border:3px solid #fff;border-bottom-width:6px}
 
-/* a flat card for things that aren't boxed games (apps, Shuffle, an empty shelf) */
 .card{position:absolute;left:calc(var(--w)/-2);top:calc(var(--h)/-2);width:var(--w);height:var(--h);border-radius:18px;overflow:hidden;background:#151826;
   box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08);display:grid;place-items:center}
 .card img{width:100%;height:100%;object-fit:cover}
@@ -202,7 +179,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .nav.next{left:284px}
 .v-case.opened .nav{opacity:0;pointer-events:none}
 
-/* the words beside the case */
 .side{position:absolute;left:326px;right:18px;top:4px;bottom:6px;display:flex;flex-direction:column;transition:opacity .35s,transform .5s var(--ease)}
 .v-case.opened .side{opacity:0;transform:translateX(28px);pointer-events:none}
 .side-txt{position:relative;flex:1;min-height:0}
@@ -230,7 +206,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .fav.on{color:#ff6f91}
 .fav.on svg path{fill:currentColor}
 
-/* closed: an Open button under the case; open: Close and Manual in its place */
 .open-btn,.open-bar button{height:40px;padding:0 16px 0 12px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;
   color:var(--ink);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:transform .15s,background-color .2s}
 .open-btn svg,.open-bar svg{width:18px;height:18px}
@@ -243,8 +218,6 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .open-bar button[hidden]{display:none}
 .v-case.opened .open-bar{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 
-/* the disc (or cartridge) on its own (0.3.2): the case fades back, the disc comes up big in the middle and turns in 3D
-   (its label on the front, the silver underside on the back); Put it back (or a tap on it) returns it */
 .pos{transition:transform .75s var(--ease),opacity .3s ease}
 .v-case.solo .pos{opacity:0;pointer-events:none}
 .v-case.solo .open-bar,.v-case.solo #focusClose{opacity:0;pointer-events:none}
@@ -275,14 +248,12 @@ main{position:absolute;left:0;right:0;top:44px;bottom:84px}
 .ds-back-btn svg{width:18px;height:18px}
 .v-case.solo .ds-back-btn{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 
-/* the top screen's theme, behind the console's glow (0.3.2) */
 .tbg{position:absolute;inset:0;opacity:0;transition:opacity .9s ease;pointer-events:none}
 .tbg.on{opacity:1}
 body.themed .glow.on{opacity:.55}
 
-/* ---------- Trophies ---------- */
 .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 40px;text-align:center}
-/* (beta.12) just unlocked in the game you came back from, above the ring */
+
 .just{align-self:stretch;margin:0 14px 12px;padding:12px 14px;border-radius:16px;background:rgba(255,217,138,.1);box-shadow:inset 0 0 0 1px rgba(255,217,138,.35);display:grid;gap:8px;max-height:220px;overflow-y:auto}
 .just-h{font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffd98a}
 .just-a{display:flex;align-items:center;gap:12px;min-width:0}
@@ -303,7 +274,6 @@ body.themed .glow.on{opacity:.55}
 .big{height:52px;padding:0 22px;border-radius:16px;display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s}
 .big svg{width:20px;height:20px}
 
-/* ---------- Controls ---------- */
 .grid{position:absolute;inset:4px 18px 8px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:10px}
 .tile{border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   font-size:14px;font-weight:500;color:var(--ink);transition:transform .15s,background-color .2s}
@@ -314,7 +284,7 @@ body.themed .glow.on{opacity:.55}
 .tile.on svg{color:#ff6f91}
 .tile.on svg path{fill:currentColor}
 .tile[disabled]{opacity:.35;pointer-events:none}
-/* Shortcuts (0.3.2): an Edit button above the tiles; editing shows every shortcut to add or remove */
+
 .v-more .grid{top:42px}
 .sc-edit-btn{position:absolute;right:18px;top:2px;height:32px;padding:0 13px 0 10px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;
   color:var(--dim);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s,background-color .2s}
@@ -333,8 +303,7 @@ body.themed .glow.on{opacity:.55}
 .sc-opt.on{color:var(--ink);background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px var(--accent)}
 .sc-opt i{position:absolute;top:6px;right:8px;font-style:normal;font-size:11px;font-weight:600;color:var(--accent)}
 .sc-opt:active{transform:scale(.95)}
-/* (0.3.5) your own shortcuts (an app, a console, a game): the editor scrolls, with an Add row under the built-in ones and,
-   behind each Add, the list to choose from */
+
 .sc-edit{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
 .sc-edit::-webkit-scrollbar{display:none}
 .sc-edit .sc-grid{position:static;grid-template-rows:none;grid-auto-rows:62px;margin-top:6px}
@@ -358,7 +327,6 @@ body.themed .glow.on{opacity:.55}
 .tile.mine svg{color:var(--accent)}
 .tile.mine span,.tile.mine small{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ---------- tabs ---------- */
 .tabs{position:absolute;left:16px;right:16px;bottom:14px;height:62px;display:grid;grid-template-columns:repeat(4,1fr);padding:5px;border-radius:21px;
   background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line);z-index:4}
 .tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:var(--faint);border-radius:16px;transition:color .25s}
@@ -369,14 +337,13 @@ body.themed .glow.on{opacity:.55}
   background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.25);
   transform:translateX(calc(var(--i,0)*100%));transition:transform .4s var(--ease)}
 
-/* ---------- the museum's companion (body.museum: shown instead of the tabs while the top screen is in the museum) ---------- */
 body.museum .view.on:not(.v-museum){opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s ease,transform .3s var(--ease),visibility 0s .3s}
 body.museum .v-museum{opacity:1;visibility:visible;transform:none;transition:opacity .4s ease .05s,transform .5s var(--ease) .05s,visibility 0s}
 body.museum .tabs{opacity:0;transform:translateY(24px);pointer-events:none}
 .tabs{transition:opacity .35s,transform .45s var(--ease)}
 .v-museum{bottom:-84px}
-/* the wall: a dark gallery wall, a lamp over the middle (the chosen case always slides to the middle), a wooden shelf */
-.m-wall{position:absolute;left:0;right:0;top:-44px;height:240px;touch-action:none; /* (reaches up under the header, so the lamp light has no edge) */
+
+.m-wall{position:absolute;left:0;right:0;top:-44px;height:240px;touch-action:none;
   background:radial-gradient(70% 120% at 50% -10%,rgba(255,236,205,.1),transparent 60%),linear-gradient(180deg,transparent,rgba(0,0,0,.2) 55%,transparent)}
 .m-lamp{position:absolute;left:50%;top:-40px;width:360px;height:300px;transform:translateX(-50%);pointer-events:none;
   background:radial-gradient(closest-side at 50% 50%,rgba(255,232,190,.3),rgba(255,232,190,.08) 60%,transparent)}
@@ -386,14 +353,14 @@ body.museum .tabs{opacity:0;transform:translateY(24px);pointer-events:none}
 .mi{position:absolute;bottom:0;width:var(--iw);height:var(--ih);border-radius:3px 5px 5px 3px;overflow:visible;transform-origin:50% 100%;
   transition:transform .45s var(--ease);touch-action:none}
 .mi>img,.mi>.gen{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;box-shadow:0 6px 12px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none;
-  opacity:.62;transition:opacity .4s} /* the ones beside the lamp sit darker (an opacity fade over the dark wall: no repaint, unlike a filter) */
+  opacity:.62;transition:opacity .4s}
 .mi::after{content:"";position:absolute;left:4%;right:4%;bottom:-4px;height:6px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(2px);z-index:-1}
 .mi.on{transform:translateY(-6px) scale(1.18);z-index:1}
 .mi.on>img,.mi.on>.gen{opacity:1}
 .mi.on>img,.mi.on>.gen{box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 0 22px 2px var(--accent),0 12px 22px rgba(0,0,0,.6)}
 .gen{display:flex;align-items:flex-end;padding:9%;background:linear-gradient(160deg,var(--g1,#3a2a86),var(--g2,#120d2c))}
 .gen b{font-size:10px;line-height:1.15;font-weight:700;color:#fff;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-/* shrink-wrap: a milky film with glossy streaks and a bright rim where it folds over the edges */
+
 .film{position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .5s;
   background:linear-gradient(118deg,transparent 22%,rgba(255,255,255,.34) 34%,rgba(255,255,255,.06) 42%,transparent 50%,rgba(255,255,255,.18) 66%,transparent 72%),rgba(232,240,255,.1);
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 0 8px rgba(255,255,255,.25)}
@@ -403,7 +370,6 @@ body.museum .tabs{opacity:0;transform:translateY(24px);pointer-events:none}
   box-shadow:0 14px 26px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,220,170,.35)}
 .m-plank::before{content:"";position:absolute;left:0;right:0;top:-9px;height:9px;background:linear-gradient(180deg,#4a2e17,#7a5029)}
 
-/* the chosen case, big, below */
 .m-card{position:absolute;left:26px;right:22px;top:210px;bottom:14px;display:flex;align-items:center;gap:24px}
 .mc-case{position:relative;flex:none;border-radius:4px 7px 7px 4px;touch-action:none;
   box-shadow:0 18px 34px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
@@ -415,12 +381,12 @@ body.museum .tabs{opacity:0;transform:translateY(24px);pointer-events:none}
   background:linear-gradient(118deg,transparent 14%,rgba(255,255,255,.4) 27%,rgba(255,255,255,.08) 36%,transparent 44%,rgba(255,255,255,.22) 62%,transparent 70%),
     linear-gradient(200deg,transparent 60%,rgba(255,255,255,.16) 75%,transparent 82%),rgba(232,240,255,.13);
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),inset 0 0 14px rgba(255,255,255,.3),0 0 0 1px rgba(255,255,255,.18)}
-/* the tear strip down the opening edge: where to pull */
+
 .tape{position:absolute;right:9px;top:-1px;bottom:-1px;width:7px;background:linear-gradient(90deg,rgba(255,80,80,.85),rgba(255,140,140,.9) 50%,rgba(210,40,40,.85));box-shadow:0 0 6px rgba(255,90,90,.5)}
 .tape::after{content:"";position:absolute;left:-6px;top:46%;width:19px;height:22px;border-radius:3px 3px 6px 6px;background:rgba(255,120,120,.95);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .mc-case.nudge .film{animation:nudge .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes nudge{30%{transform:translateX(7px) rotate(.6deg)}60%{transform:translateX(-3px)}}
-/* the plastic coming off: a rainbow sweeps across the bare cover, and a little glitter flies */
+
 .rainbow{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:0}
 .rainbow::before{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:60%;transform:translateX(0) skewX(-16deg);mix-blend-mode:screen;
   background:linear-gradient(90deg,transparent,rgba(255,70,160,.75) 20%,rgba(255,220,80,.75) 38%,rgba(90,255,200,.75) 54%,rgba(90,140,255,.75) 70%,rgba(230,90,255,.7) 84%,transparent)}
@@ -454,10 +420,8 @@ body.museum .tabs{opacity:0;transform:translateY(24px);pointer-events:none}
 
 @media (prefers-reduced-motion:reduce){.sway.idle,.case.disc .media.spinning .disc,.mc-case.shine .rainbow::before,.mc-case.shine .sparks i{animation:none}}
 
-/* ---------- the Art Studio (body.studio, with body.focus: while the top screen's Art Studio is up) ----------
-   The case only, in the focus view's place: no Close, no chips, no hints. bottom.js turns it to the part being edited. */
 body.studio.focus .focus-close,body.studio.focus .v-case .open-bar,body.studio .hint{opacity:0;pointer-events:none}
-/* ---------- a quick way in (under Play): this screen's settings, on the big screen ---------- */
+
 .side .acts{margin-top:2px}
 .quick{display:flex;gap:8px;flex:none;margin-top:9px}
 .qk{flex:1;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:500;color:var(--dim);
@@ -466,9 +430,6 @@ body.studio.focus .focus-close,body.studio.focus .v-case .open-bar,body.studio .
 .qk:active{transform:scale(.96)}
 .qk[disabled]{opacity:.35;pointer-events:none}
 
-/* ---------- Inspect: the focus view (body.focus) ----------
-   The case alone in the middle: the header, words, buttons, arrows and tabs fade and slip away; only Close (top) and the
-   Open case / Manual chips (bottom) stay. Where the case sits and how big is set on its .pos by bottom.js. */
 body.focus .top,body.focus .side,body.focus .nav,body.focus .v-case.can-open .open-btn{opacity:0;pointer-events:none}
 body.focus .side{transform:translateX(40px)}
 body.focus .tabs{opacity:0;transform:translateY(30px);pointer-events:none}
@@ -480,17 +441,16 @@ body.focus .tabs{opacity:0;transform:translateY(30px);pointer-events:none}
 .focus-close:active{transform:scale(.95)}
 body.focus .focus-close{opacity:1;transform:none;pointer-events:auto}
 body.focus .glow.on{opacity:.55}
-/* the chips under the case: Open case (Close case once open) and, open, the Manual */
+
 body.focus .v-case .open-bar{opacity:1;transform:translate(-50%,58px);pointer-events:auto}
-body.focus .v-case.solo .open-bar{opacity:0;pointer-events:none} /* (the disc or cartridge on its own: only Put it back) */
+body.focus .v-case.solo .open-bar{opacity:0;pointer-events:none}
 .open-bar #openManual{display:none}
 .open-bar.is-open #openManual:not([hidden]){display:flex}
 .open-bar #openCase{color:var(--ink)}
-/* the scene reaches the whole screen in the focus view, so a finger anywhere turns or zooms the case */
+
 body.focus .scene{top:-44px;bottom:-84px}
 body.focus .scene .pos{margin-top:44px}
 
-/* ---------- museum: the second line of buttons, the Room button and drawer ---------- */
 .mc-pills{display:flex;gap:8px}
 .mpill{flex:1;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--dim);
   background:var(--card);box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s,opacity .2s;white-space:nowrap}
@@ -533,8 +493,6 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 .chip.on{color:var(--ink);background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .chip:active{transform:scale(.95)}
 
-/* (beta.12) easier to hit and read with a thumb: the small pill buttons were 32-40 stage px tall (about 5-6 mm on the
-   Thor's bottom screen), under the ~7 mm a finger needs, and the small labels were 10-12 px */
 .open-btn,.open-bar button,.ds-back-btn,.focus-close{height:48px;font-size:15px;padding:0 18px 0 14px}
 .open-btn svg,.open-bar svg,.ds-back-btn svg,.focus-close svg{width:20px;height:20px}
 .focus-close{top:-40px}
@@ -543,15 +501,11 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 .stat small{font-size:12px}.stat b{font-size:14px}
 .hint{font-size:13px}
 
-/* ================= (beta.12) the calmer bottom screen: Settings' look, fewer outlines, bigger targets =================
-   Soft filled shapes instead of outlined boxes; every button at least 48 stage px (about 7 mm on the Thor's panel); text
-   at 13 px and up. All of it is laid out once; nothing here animates but opacity and transforms. */
 .top .hint{color:var(--dim)}
-.tabs{grid-template-columns:repeat(5,1fr);background:rgba(8,8,18,.55);box-shadow:none} /* (no backdrop blur: it would redraw under every sway of the case) */
+.tabs{grid-template-columns:repeat(5,1fr);background:rgba(8,8,18,.55);box-shadow:none}
 .pill{width:calc((100% - 10px)/5);background:rgba(255,255,255,.1);box-shadow:none}
 .tab{font-size:12.5px}
 
-/* the Game card: a quiet line, the title, a line of play time and one of trophies, Play and the heart, two quiet words */
 .txt{gap:10px}
 .kick{font-size:12px;letter-spacing:.16em;color:var(--accent);opacity:.92}
 .title{font-size:27px;line-height:1.14}
@@ -571,7 +525,6 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 .just{text-align:left}
 .just-a>div{min-width:0;flex:1}
 
-/* Consoles: two columns of shelves, the one in view lit in its console's colour */
 .sys-list{position:absolute;inset:4px 18px 8px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:64px;gap:8px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;align-content:start}
 .sys-list::-webkit-scrollbar{display:none}
 .sys-it{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-content:center;text-align:left;padding:0 16px;border-radius:16px;background:rgba(255,255,255,.055);transition:transform .15s,background-color .2s}
@@ -583,7 +536,6 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 .sys-it:active{transform:scale(.97)}
 .sys-none,.ap-none{grid-column:1/-1;margin:40px 0 0;text-align:center;font-size:14px;color:var(--faint)}
 
-/* Shortcuts: pages of six that slide sideways, the dots under them, the last tile adds one */
 .v-more .grid{display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;bottom:22px}
 .v-more .grid::-webkit-scrollbar{display:none}
 .sc-page{flex:none;width:100%;height:100%;scroll-snap-align:start;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:10px}
@@ -598,7 +550,6 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 .sc-dots i.on{background:var(--ink)}
 .sc-edit-btn{background:rgba(255,255,255,.07);box-shadow:none}
 
-/* Apps: Android's own places in a row, then every app */
 .ap-sys{position:absolute;left:18px;right:18px;top:2px;height:48px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .ap-s{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;background:rgba(255,255,255,.07);font-size:13.5px;font-weight:500;white-space:nowrap;transition:transform .15s}
 .ap-s svg{width:19px;height:19px;flex:none;color:var(--accent)}
@@ -612,23 +563,21 @@ body.room .m-room{opacity:1;transform:none;pointer-events:auto;visibility:visibl
 img.ap-ic{background:none;object-fit:contain}
 .ap span{font-size:13px;color:var(--dim);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* games arriving close together (body.brisk, bottom.js brisk()): the whole-panel cross-fades and the case's fade are quick */
 body.brisk .glow,body.brisk .tbg{transition-duration:.12s}
 body.brisk .wrap,body.brisk .txt,body.brisk .txt.out{transition-duration:.12s}
-/* Screen off (body.asleep): pure black over everything, the rest hidden so nothing is drawn; "Tap to wake" shows for a
-   moment, then fades too */
+
 #sleep{position:absolute;inset:0;z-index:30;background:#000;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}
 #sleep span{font-size:15px;color:rgba(255,255,255,.4);opacity:0}
 body.asleep #sleep{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .6s ease,visibility 0s}
 body.asleep #sleep span{animation:sleepnote 3.2s ease forwards}
 @keyframes sleepnote{0%,10%{opacity:0}25%,70%{opacity:1}100%{opacity:0}}
 body.asleep #views,body.asleep .tabs,body.asleep .top,body.asleep .glow,body.asleep .tbg,body.asleep .ctx{visibility:hidden;transition:visibility 0s .6s}
-/* ---------- the companions (body.ctx-on): over everything while the big screen reads, finds or shows Details ---------- */
+
 .ctx{position:absolute;inset:0;z-index:7;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(14px);
   transition:opacity .25s ease,transform .4s var(--ease),visibility 0s .4s}
 body.ctx-on .ctx{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .3s ease,transform .45s var(--ease),visibility 0s}
 body.ctx-on #views,body.ctx-on .tabs,body.ctx-on .top{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
-/* (the Art Studio always has the screen: its case shows even if a companion's message came last) */
+
 body.studio .ctx{opacity:0;visibility:hidden;pointer-events:none}
 body.studio.ctx-on #views{opacity:1;visibility:visible;pointer-events:auto}
 .cx-head{position:absolute;left:18px;right:14px;top:12px;height:52px;display:flex;align-items:center;gap:12px}
@@ -642,7 +591,7 @@ body.studio.ctx-on #views{opacity:1;visibility:visible;pointer-events:auto}
 .cx-b.off{opacity:.4}
 .cx-b[hidden]{display:none}
 .cx-b:active,.cx-done:active,.rd-big:active,.fd-k:active,.fd-row:active,.dt-shot:active,.dt-play:active{transform:scale(.95)}
-/* reading */
+
 .rd-turn{position:absolute;left:14px;right:14px;top:84px;height:330px;display:flex;align-items:center;gap:12px}
 .rd-big{flex:none;width:118px;height:100%;border-radius:24px;display:grid;place-items:center;background:rgba(255,255,255,.07)}
 .rd-big svg{width:44px;height:44px;stroke-width:2.2}
@@ -656,7 +605,7 @@ body.studio.ctx-on #views{opacity:1;visibility:visible;pointer-events:auto}
 .rd-tools{position:absolute;left:14px;right:14px;bottom:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .rd-tools .rd-pg[hidden]{display:none}
 .ctx[data-k="reader"] .rd-tools:has(.rd-pg[hidden]){grid-template-columns:repeat(3,1fr)}
-/* Find: what's typed, the first matches, a keyboard */
+
 .fd-field{flex:1;min-width:0;height:50px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(255,255,255,.08)}
 .fd-ic{width:20px;height:20px;flex:none;color:var(--dim)}
 .fd-q{flex:1;min-width:0;font-size:18px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -675,7 +624,7 @@ body.studio.ctx-on #views{opacity:1;visibility:visible;pointer-events:auto}
 .fd-k svg{width:24px;height:24px}
 .fd-w{flex-basis:calc((100% - 54px)/10*1.6);font-size:15px;font-weight:500}
 .fd-sp{flex:1 1 auto;max-width:60%;font-size:15px;font-weight:500}
-/* Details: the pictures, then the main buttons */
+
 .dt-shots{position:absolute;left:0;right:0;top:80px;height:190px;display:flex;gap:10px;padding:0 18px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;align-items:center}
 .dt-shots::-webkit-scrollbar{display:none}
 .dt-shot{flex:none;height:168px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.06);transition:transform .15s,box-shadow .2s}
@@ -689,7 +638,7 @@ body.studio.ctx-on #views{opacity:1;visibility:visible;pointer-events:auto}
 .dt-acts .cx-b{flex:1;height:72px}
 .dt-fav.on svg{color:#ff6f91}
 .dt-fav.on svg path{fill:currentColor}
-/* (beta.13) an app held: its menu, a sheet over the screen (the Settings look: a plain list, no pills) */
+
 .apm{position:absolute;inset:0;z-index:60;background:rgba(5,5,10,.62);display:flex;align-items:center;justify-content:center}
 .apm[hidden]{display:none}
 .apm-card{width:400px;max-width:calc(100% - 40px);border-radius:18px;background:#15151f;box-shadow:inset 0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.55);padding:8px 0;overflow:hidden}

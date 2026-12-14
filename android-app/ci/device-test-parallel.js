@@ -1,7 +1,3 @@
-// The device test's three groups at the same time on this PC (the way GitHub runs them, android.yml):
-//   node ci/device-test-parallel.js www <out dir>
-// Each group writes its screenshots and log to <out dir>/<group>; the failed checks of every group are listed at the end.
-// Exit code 1 = a group failed. (One after another: node ci/web-device-test.js www <out dir>)
 'use strict';
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const WWW = process.argv[2] || 'www', OUT = path.resolve(process.argv[3] || '../out/device-test');

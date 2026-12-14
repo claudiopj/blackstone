@@ -1,19 +1,8 @@
-// Android: which systems Blackstone shows and how each emulator app is started with a game.
-// Launch data follows ES-DE's Android rules (es_systems.xml / es_find_rules.xml); newer emulators (Azahar, NetherSX2,
-// Eden, Cemu) are also found by name pattern, and their activity is looked up on the device, so forks and renamed
-// builds work too.
-//
-// A launch spec:  activity: [full class names to try, or '*Suffix' to match the end of an activity name]
-//                 action / category: intent action and category (omit for none)
-//                 data: 'doc' = the game's content:// document (read access is granted to the emulator)
-//                       'path' = the plain file path (/storage/emulated/0/…)
-//                 extras: { key: value } where value is '$DOC', '$PATH', '$CORE', '$CFG', or a literal; {bool:true} for booleans
-//                 flags: 'clearTask', 'clearTop'
 (function () {
   const VIEW = 'android.intent.action.VIEW', MAIN = 'android.intent.action.MAIN';
   const RA = { id: 'retroarch', name: 'RetroArch', packages: ['com.retroarch.aarch64', 'com.retroarch', 'com.retroarch.ra32'], match: /^com\.retroarch/,
     launch: { activity: ['com.retroarch.browser.retroactivity.RetroActivityFuture'], extras: { ROM: '$PATH', LIBRETRO: '$CORE', CONFIGFILE: '$CFG' } } };
-  const E = { // emulator apps, by id
+  const E = {
     dolphin: { name: 'Dolphin', packages: ['org.dolphinemu.dolphinemu'], match: /dolphin/i,
       launch: { activity: ['org.dolphinemu.dolphinemu.ui.main.TvMainActivity', '*ui.main.MainActivity'], action: MAIN, category: 'android.intent.category.LEANBACK_LAUNCHER', extras: { AutoStartFile: '$DOC' } },
       variants: { 'org.mm.jr': { action: VIEW, category: null, activity: ['org.dolphinemu.dolphinemu.ui.main.MainActivity'] }, 'org.dolphinemu.mmjr': { action: VIEW, category: null, activity: ['org.dolphinemu.dolphinemu.ui.main.MainActivity'] },
@@ -24,8 +13,7 @@
     ppsspp: { name: 'PPSSPP', packages: ['org.ppsspp.ppssppgold', 'org.ppsspp.ppsspp'], match: /ppsspp/i, launch: { activity: ['org.ppsspp.ppsspp.PpssppActivity'], action: VIEW, category: 'android.intent.category.DEFAULT', data: 'doc' } },
     nethersx2: { name: 'NetherSX2', packages: ['xyz.aethersx2.android', 'xyz.aethersx2.custom'], match: /aethersx2|nethersx2/i,
       launch: { activity: ['xyz.aethersx2.android.EmulationActivity', '*EmulationActivity'], action: MAIN, extras: { bootPath: '$DOC' }, flags: ['clearTask', 'clearTop'] } },
-    // (beta.10) ARMSX2 (armsx2.org, PCSX2 for ARM): its main screen takes the game as a VIEW content:// document (its manifest's
-    // .Main and the .MainActivity alias); an older build with neither gets its own start screen, still with the game
+
     armsx2: { name: 'ARMSX2', packages: ['come.nanodata.armsx2'], match: /armsx2/i, launch: { activity: ['*.MainActivity', '*.Main'], action: VIEW, data: 'doc', flags: ['clearTop'] } },
     play: { name: 'Play!', packages: ['com.virtualapplications.play'], launch: { activity: ['com.virtualapplications.play.MainActivity'], action: VIEW, data: 'doc' } },
     azahar: { name: 'Azahar', packages: ['org.azahar_emu.azahar', 'io.github.lime3ds.android', 'org.citra.citra_emu', 'io.github.mandarine3ds.mandarine', 'org.cytrus.cytrus_emu'], match: /azahar|lime3ds|citra|mandarine|cytrus|borked3ds/i,
@@ -57,7 +45,7 @@
     retroarch: RA
   };
   for (const [id, e] of Object.entries(E)) e.id = id;
-  // shelves: id (matches the shelf looks), name, emulators in order of preference, RetroArch cores (first = default), file types
+
   const sys = (id, name, emus, cores, exts, extra) => Object.assign({ id, name, emus, cores: cores || [], extensions: exts }, extra || {});
   const SYSTEMS = [
     sys('gc', 'GameCube', ['dolphin'], [], ['rvz', 'iso', 'gcm', 'gcz', 'ciso', 'wia', 'dol', 'elf', 'm3u']),
@@ -83,7 +71,7 @@
     sys('pcengine', 'TurboGrafx-16', ['retroarch', 'pceemu'], ['mednafen_pce_fast', 'mednafen_pce'], ['pce', 'sgx', 'chd', 'cue', 'zip', '7z']),
     sys('neogeo', 'Neo Geo', ['retroarch', 'neoemu', 'mame4d'], ['fbneo', 'geolith'], ['zip', '7z', 'neo']),
     sys('arcade', 'Arcade', ['retroarch', 'mame4d'], ['fbneo', 'mame2003_plus', 'mamearcade'], ['zip', '7z']),
-    // (beta.9) the rest of Windows' wave 2, through RetroArch (MD.emu plays Sega CD too)
+
     sys('segacd', 'Sega CD', ['retroarch', 'mdemu'], ['genesis_plus_gx', 'picodrive'], ['cue', 'chd', 'iso', 'm3u']),
     sys('sega32x', '32X', ['retroarch'], ['picodrive'], ['32x', 'zip', '7z']),
     sys('atari2600', 'Atari 2600', ['retroarch'], ['stella', 'stella2014'], ['a26', 'bin', 'zip', '7z']),
@@ -91,7 +79,7 @@
     sys('wonderswan', 'WonderSwan', ['retroarch'], ['mednafen_wswan'], ['ws', 'wsc', 'zip', '7z']),
     sys('dos', 'DOS', ['retroarch'], ['dosbox_pure'], ['zip', 'dosz'])
   ];
-  // multi-file games: the .bin/.img tracks are listed by the .cue/.gdi/.m3u that points at them, never as boxes of their own
+
   const COMPANION = { cue: ['bin', 'img', 'wav', 'ape'], gdi: ['bin', 'raw'], m3u: ['cue', 'chd', 'iso', 'gdi', 'cdi', 'bin', 'img', 'pbp'], ccd: ['img', 'sub'], mds: ['mdf'] };
   window.BS_ANDROID = { EMULATORS: E, SYSTEMS, COMPANION };
 })();

@@ -1,24 +1,19 @@
-// Linux build, test 1 (plain Node, on Linux): emulator and games detection in a made-up Steam Deck-style home folder.
-// An EmuDeck ROM folder (~/Emulation/roms/snes), a RetroDECK one (~/retrodeck/roms/psx), a Flatpak Dolphin (its
-// exported launcher), a DuckStation AppImage in ~/Applications, RetroArch in ~/.local/bin with its SNES core in
-// ~/.config/retroarch/cores, and Steam in ~/.local/share/Steam. Exit code 1 = something wasn't found.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 if (process.platform !== 'linux') { console.log('Linux only: skipped'); process.exit(0); }
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'bxhome-'));
-process.env.HOME = HOME; // (os.homedir() and %HOME% both follow it)
+process.env.HOME = HOME;
 const mk = (p, body, exec) => { const f = path.join(HOME, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body || ''); if (exec) fs.chmodSync(f, 0o755); return f; };
 const ra = mk('.local/bin/retroarch', '#!/bin/sh\nexit 0\n', true);
-// (beta.12) as Flatpak really does it: exports/bin holds a link to the app's own launcher (a plain file here hid that
-// links were skipped); and an EmuDeck roms folder that is itself a link (to an SD card)
+
 const dolphinReal = mk('.local/share/flatpak/app/org.DolphinEmu.dolphin-emu/current/active/export/bin/org.DolphinEmu.dolphin-emu', '#!/bin/sh\nexit 0\n', true);
 const dolphin = path.join(HOME, '.local/share/flatpak/exports/bin/org.DolphinEmu.dolphin-emu'); fs.mkdirSync(path.dirname(dolphin), { recursive: true }); fs.symlinkSync(dolphinReal, dolphin);
 mk('sdcard/Emulation/roms/n64/Test (USA).z64', 'x'); fs.mkdirSync(path.join(HOME, 'Emulation/roms'), { recursive: true }); fs.symlinkSync(path.join(HOME, 'sdcard/Emulation/roms/n64'), path.join(HOME, 'Emulation/roms/n64'));
 const duck = mk('Applications/DuckStation-x64.AppImage', '#!/bin/sh\nexit 0\n', true);
 const core = mk('.config/retroarch/cores/snes9x_libretro.so', 'x');
 mk('Emulation/roms/snes/Test Game (USA).sfc', 'x'); mk('Emulation/roms/gc/Test (USA).rvz', 'x'); mk('retrodeck/roms/psx/Test (USA).cue', 'x');
-const ryu = mk('Applications/Ryujinx.AppImage', '#!/bin/sh\nexit 0\n', true); mk('Emulation/roms/switch/Test (USA).nsp', 'x'); // (beta.8: EmuDeck's Switch emulator)
+const ryu = mk('Applications/Ryujinx.AppImage', '#!/bin/sh\nexit 0\n', true); mk('Emulation/roms/switch/Test (USA).nsp', 'x');
 fs.mkdirSync(path.join(HOME, '.local/share/Steam/steamapps'), { recursive: true });
 
 const root = path.resolve(__dirname, '..', '..');
@@ -44,8 +39,6 @@ let fails = 0; const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' 
   check('a missing core is reported as missing', linux.retroCore(ra, 'mesen') === null, linux.retroCore(ra, 'mesen'));
   check('(beta.8) EmuDeck\'s Ryujinx AppImage found for Switch', s('sw').emulator === ryu, s('sw').emulator);
 
-  // (beta.8) Add Blackstone to Steam: Steam's binary shortcuts list (userdata/<id>/config/shortcuts.vdf). A list that already
-  // has another non-Steam game keeps it untouched; Blackstone is added once (adding again updates the same entry)
   const sd = require(path.join(root, 'main', 'steamdeck.js'));
   const cfgDir = path.join(HOME, '.local/share/Steam/userdata/12345/config'); fs.mkdirSync(cfgDir, { recursive: true });
   const other = sd.write([{ k: 'shortcuts', t: 0, v: [{ k: '0', t: 0, v: [{ k: 'appid', t: 2, v: -123 }, { k: 'AppName', t: 1, v: 'Some Game' }, { k: 'Exe', t: 1, v: '"/x/game"' }, { k: 'LastPlayTime', t: 2, v: 5 }, { k: 'tags', t: 0, v: [{ k: '0', t: 1, v: 'Fav' }] }] }] }]);
@@ -62,7 +55,6 @@ let fails = 0; const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' 
     ['p.png', '.png', '_hero.png', '_logo.png'].every(s => fs.existsSync(path.join(gridDir, idA + s))), JSON.stringify(fs.existsSync(gridDir) ? fs.readdirSync(gridDir) : null));
   check('Steam\'s id for a shortcut: CRC32 of exe + name with the top bit set', sd.crc32(Buffer.from('123456789')) === 0xCBF43926 && sd.shortcutId('"/a"', 'B') >= 0x80000000, sd.crc32(Buffer.from('123456789')).toString(16));
 
-  // (beta.8) the AppImage's launch wrapper (scripts/linux-wrapper.js): what it adds, started from the desktop, by Steam, in Game Mode
   const { SCRIPT } = require(path.join(root, 'scripts', 'linux-wrapper.js'));
   const wdir = fs.mkdtempSync(path.join(os.tmpdir(), 'bxwrap-')), wrap = path.join(wdir, 'blackstone');
   fs.writeFileSync(path.join(wdir, 'blackstone-bin'), '#!/bin/sh\necho "$@"\n', { mode: 0o755 }); fs.writeFileSync(wrap, SCRIPT.replace(/@BIN@/g, 'blackstone-bin'), { mode: 0o755 });
@@ -75,7 +67,6 @@ let fails = 0; const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' 
     w0 === '--x' && w1 === '--no-sandbox --x' && /^--ozone-platform=x11 --no-sandbox --x$/.test(w2) && w3 === '--no-sandbox --x' && w4 === '--ozone-platform=x11 --x' && w5 === '--x', JSON.stringify([w0, w1, w2, w3, w4, w5]));
   fs.rmSync(wdir, { recursive: true, force: true });
 
-  // (beta.9) hold Select + Start for 1.5 s during a game: Blackstone closes it (main/linuxpad.js, joystick events fed in)
   const LP = require(path.join(root, 'main', 'linuxpad.js'));
   const ev = (value, type, num) => { const b = Buffer.alloc(8); b.writeUInt32LE(1000, 0); b.writeInt16LE(value, 4); b[6] = type; b[7] = num; return b; };
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'bxjs-'));
@@ -89,8 +80,6 @@ let fails = 0; const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' 
     held === 1 && short === 0 && already === 0 && otherBtn === 0, JSON.stringify({ held, short, already, otherBtn }));
   fs.rmSync(empty, { recursive: true, force: true });
 
-  // (beta.12) launching on Linux: emulators get the desktop's own environment, not the AppImage's; quitting asks the
-  // emulator's own processes, not an AppImage's mount helper or a Flatpak's sandbox (a made-up /proc)
   const L2 = require(path.join(root, 'main', 'launcher.js'));
   const env = L2.cleanEnv({ APPDIR: '/tmp/.mount_Box', APPIMAGE: '/a/B.AppImage', ARGV0: 'x', OWD: '/h', PATH: '/tmp/.mount_Box/usr/bin:/usr/bin', LD_LIBRARY_PATH: '/tmp/.mount_Box/usr/lib', HOME: '/h', ORIGINAL_XDG_CURRENT_DESKTOP: 'KDE', XDG_CURRENT_DESKTOP: 'Unity' });
   check('emulators start with the desktop\'s environment (no AppImage variables or folders)', !env.APPDIR && !env.APPIMAGE && !env.OWD && env.PATH === '/usr/bin' && !('LD_LIBRARY_PATH' in env) && env.HOME === '/h' && env.XDG_CURRENT_DESKTOP === 'KDE', JSON.stringify(env));
@@ -101,8 +90,6 @@ let fails = 0; const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' 
   check('quitting asks the emulator, not its Flatpak sandbox or AppImage mount helper', JSON.stringify(tF) === '[103]' && JSON.stringify(tA) === '[200]' && L2.linuxTree(100, proc).length === 5, JSON.stringify({ tF, tA }));
   fs.rmSync(proc, { recursive: true, force: true });
 
-  // (beta.12) Steam games watched on Linux: a game process names its app id (SteamAppId in its environment); a Proton game's
-  // program is read back from its Windows path; Steam's reaper is never the game
   const GW = require(path.join(root, 'main', 'gamewatch.js')), proc2 = fs.mkdtempSync(path.join(os.tmpdir(), 'bxproc2-'));
   const Q = (pid, comm, argv, env, exe) => { const d = path.join(proc2, String(pid)); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'comm'), comm + '\n'); fs.writeFileSync(path.join(d, 'cmdline'), argv.join('\0') + '\0'); fs.writeFileSync(path.join(d, 'environ'), env.join('\0') + '\0'); fs.symlinkSync(exe, path.join(d, 'exe')); };
   const gameDir = path.join(HOME, '.local/share/Steam/steamapps/common/Cool Game');

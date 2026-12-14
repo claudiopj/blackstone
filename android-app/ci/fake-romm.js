@@ -1,8 +1,3 @@
-// (beta.12) A pretend RomM server (RomM 5.4-style API) for the tests: four platforms (NES, SNES, GameCube and one
-// Blackstone has no shelf for), 30 ROMs (one made of several files, sent as a zip), the device-flow pairing (approved
-// after two polls, with one slow_down first), the 8-digit code exchange, covers (tiny PNGs), downloads with Range,
-// updated_after and rom_id_index, and switches to go offline, hang, or send corrupted bytes.
-// const fake = await require('./fake-romm').start(); ... fake.state.log, fake.state.touch(id), await fake.stop()
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
@@ -17,7 +12,6 @@ function crc32(buf) {
   return ~c >>> 0;
 }
 
-// Deterministic bytes for a ROM.
 function bytesFor(seed, size) {
   const b = Buffer.alloc(size);
   let x = (seed * 2654435761) >>> 0 || 1;
@@ -25,7 +19,6 @@ function bytesFor(seed, size) {
   return b;
 }
 
-// A plain zip: the first entry stored, the rest deflated.
 function makeZip(entries) {
   const locals = [], centrals = [];
   let off = 0;

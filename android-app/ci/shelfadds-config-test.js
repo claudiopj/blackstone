@@ -1,6 +1,6 @@
-// (beta.14) The settings file keeps + Add to…'s games on other shelves (ui.shelfAdds { "<shelf id>": ["<game id>", ...] })
-// and an automatic My shelf's rule (ui.collections[].rule { kind, value }) through a restart; junk is dropped, a sane
-// number of each is kept. node ci/shelfadds-config-test.js   (no Electron)
+
+
+
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..', '..');
@@ -11,7 +11,7 @@ try {
   config.init(dir, () => {});
   const start = ui => { const c = config.defaults(); c.setupDone = true; Object.assign(c.ui, ui); fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c)); return config.load().ui; };
 
-  // ---- ui.shelfAdds ----
+
   const big = Array.from({ length: 2100 }, (_, i) => 'g' + i);
   const u = start({ shelfAdds: { wii: ['gc:Aether Drift (USA).rvz', 'steam-400', 'gc:Aether Drift (USA).rvz'], pc: ['custom-moon-kart'], 'Not ok!': ['x'], ['x'.repeat(25)]: ['y'], custom: [], n64: [1, null, '', 'x'.repeat(1025), 'ok'], ps2: 'nope', snes: big } });
   const a = u.shelfAdds || {};
@@ -23,7 +23,7 @@ try {
   for (const bad of [null, 'wii', ['wii'], 42]) { const s = start({ shelfAdds: bad }).shelfAdds; ok(s && typeof s === 'object' && !Array.isArray(s) && !Object.keys(s).length, `shelfAdds: ${JSON.stringify(bad)} becomes {}`, JSON.stringify(s)); }
   ok(JSON.stringify(config.defaults().ui.shelfAdds || {}) === '{}' && JSON.stringify(start({}).shelfAdds) === '{}', 'shelfAdds: a settings file without it starts with none');
 
-  // ---- an automatic My shelf's rule ----
+
   const cols = start({ collections: [
     { id: 'c1', name: 'Finished', ids: [], rule: { kind: 'status', value: 'finished' } },
     { id: 'c2', name: 'Racing', ids: ['a'], rule: { kind: 'genre', value: 'Racing' } },

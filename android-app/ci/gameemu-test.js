@@ -1,7 +1,3 @@
-// Device test (beta.12, Android): one game in its own emulator app. On the pretend Thor (?fakeNative=1): the app's
-// gameEmulator offers the shelf's emulator first, then the installed emulator apps for that console; a pick is kept in
-// config.games["<console>:<file>"].emulator, that game then starts in that app while the rest of its shelf doesn't; picking
-// "The shelf's emulator" clears it. For a RetroArch console the core is asked for and used.
 'use strict';
 module.exports = async function gameEmuPass({ browser, base, check, newPage }) {
   const { ctx, page, errors } = await newPage(browser);
@@ -14,7 +10,7 @@ module.exports = async function gameEmuPass({ browser, base, check, newPage }) {
       c.setupDone = true; await api.saveConfig(c); await api.scan(); });
     o.r = await page.evaluate(async () => { const api = window.blackstone, lib = await api.cachedLibrary(), out = { has: typeof api.gameEmulator };
       const pkgOfLaunch = () => { const L = window.__fakeN && window.__fakeN.launched; return null; };
-      // a console with at least two games and at least two installed emulator apps to choose from
+
       for (const sh of lib) { const games = (sh.games || []).filter(g => g.kind === 'rom'); if (games.length < 2) continue;
         window.__fakeLists = []; window.__fakeChoose = ['@shelf']; let r0; try { r0 = await api.gameEmulator(games[0].id); } catch (e) { continue; }
         const items = (window.__fakeLists[0] || {}).items || []; if (items.length < 3) continue;

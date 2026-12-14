@@ -1,6 +1,6 @@
-// Device test (beta.12): readable on the Thor. Automatic text size lays the page out 1280 px wide on a handheld (it was
-// 1440: 11-14 px labels at arm's length), Largest gives 1024; the shelf's and Details' small labels have readable sizes
-// and every Details button is on the panel; the bottom screen's pill buttons are tall enough for a thumb.
+
+
+
 'use strict';
 module.exports = async function textSizePass({ browser, base, check }) {
   const thor = { viewport: { width: 853, height: 480 }, deviceScaleFactor: 2.25, isMobile: true, hasTouch: true };
@@ -28,7 +28,7 @@ module.exports = async function textSizePass({ browser, base, check }) {
   check('Text size: in Details every button is on the panel (Play on its own row when they don\'t fit) and the text is 17 px', a.btns >= 2 && a.inside && a.desc >= 17, JSON.stringify(a));
   const l = await top('largest');
   check('Text size: Largest lays the page out 1024 px wide', l.w === 1024 && l.inner === 1024, JSON.stringify(l));
-  // the bottom screen (1240x1080, its stage zoomed to fit)
+
   let bo = {};
   { const ctx = await browser.newContext({ viewport: { width: 1240, height: 1080 }, deviceScaleFactor: 1, hasTouch: true }); const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
     try { await p.goto(base.replace('index.html', 'bottom.html?demo=1')); await p.waitForTimeout(2000);

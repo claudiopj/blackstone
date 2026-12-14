@@ -1,13 +1,3 @@
-// Custom themes (1.76, Windows): a picture behind the shelf, made by the user. Each one is a folder in "Custom themes"
-// beside Blackstone:
-//   background.jpg / .png / .webp / .svg   the picture (required; a folder with a single picture uses that one)
-//   gc.jpg, ps2.png, …                     optional: a picture for one console's shelf (named after its id)
-//   theme.json                             optional: { "name", "accent": "#rrggbb", "shade": 0-0.9, "blur": true/false,
-//                                          "glow": 0-1 } (anything missing gets a default; the accent is taken from the
-//                                          picture's average colour)
-// Only pictures and these few settings: a theme never runs code. Big pictures are scaled once to 2560 px wide and kept
-// in a cache (keyed by file, date and size), so the shelf never decodes a 6000 px photo. The first time the folder is
-// looked at it's created with three example themes (pictures drawn here as SVG), which show the format.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
@@ -15,13 +5,12 @@ let ROOT = '', CACHE = '', nativeImage = null, sysIds = new Set(), log = () => {
 function init(o) { ROOT = o.root; CACHE = o.cache; nativeImage = o.nativeImage || null; sysIds = new Set(o.systems || []); if (o.log) log = o.log; }
 function root() { return ROOT; }
 
-const PIC = /\.(jpe?g|png|webp|svg)$/i, RASTER = /\.(jpe?g|png)$/i; // (webp: nativeImage can't decode it, served as it is)
+const PIC = /\.(jpe?g|png|webp|svg)$/i, RASTER = /\.(jpe?g|png)$/i;
 const MAX_W = 2560, MAX_THEMES = 60, MAX_JSON = 64 * 1024;
 const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const clamp = (v, lo, hi, d) => { const n = +v; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const isHex = s => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s.trim());
 
-// a picture ready for the screen: big JPEG / PNG files scaled once into the cache
 const prepMemo = new Map();
 function prepared(file) {
   let st; try { st = fs.statSync(file); } catch { return null; }
@@ -32,14 +21,14 @@ function prepared(file) {
     const img = nativeImage.createFromPath(file), sz = img.isEmpty() ? null : img.getSize();
     if (sz && (sz.width > MAX_W * 1.1 || st.size > 6 * 1024 * 1024)) {
       const dst = path.join(CACHE, crypto.createHash('sha1').update(key).digest('hex').slice(0, 24) + '.jpg');
-      if (!fs.existsSync(dst)) { fs.mkdirSync(CACHE, { recursive: true }); const tmp = `${dst}.${process.pid}.tmp`; // (beta.10) temp + rename: a cut-off write was trusted from then on
+      if (!fs.existsSync(dst)) { fs.mkdirSync(CACHE, { recursive: true }); const tmp = `${dst}.${process.pid}.tmp`;
         try { fs.writeFileSync(tmp, img.resize({ width: Math.min(MAX_W, sz.width), quality: 'good' }).toJPEG(88)); fs.renameSync(tmp, dst); } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; } }
       out = dst;
     }
   } catch (e) { log('Custom theme: could not prepare', path.basename(file), e.message); }
   prepMemo.set(key, out); return out;
 }
-// the picture's average colour (a 1 x 1 scale of it), for the selection glow and Settings' accent
+
 const accentMemo = new Map();
 function accentOf(file) {
   if (!nativeImage || !RASTER.test(file)) return '#6b8cff';
@@ -66,7 +55,7 @@ function list() {
     const bg = prepared(path.join(dir, bgName)); if (!bg) continue;
     const sys = {};
     for (const n of files) { const k = n.replace(PIC, '').toLowerCase(); if (n !== bgName && sysIds.has(k)) { const p = prepared(path.join(dir, n)); if (p) sys[k] = p; } }
-    // (beta.14) Make a theme's extras: a night picture, a video loop, and how it looks / moves / sounds (see LOOK below)
+
     let vids = []; try { vids = fs.readdirSync(dir).filter(n => VIDEO.test(n)); } catch {}
     const nightName = files.find(n => /^night\./i.test(n)), vidName = vids.find(n => /^background\./i.test(n)) || null;
     out.push({ id, name: (typeof j.name === 'string' && j.name.trim() ? j.name.trim() : d.name).slice(0, 40), folder: d.name, bg, sys,
@@ -75,13 +64,12 @@ function list() {
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
-// a video theme still needs a picture (background.jpg…): its first frame or any still, shown while the video loads and
-// at the Low level; a folder with only a video gets a plain dark backdrop picture written beside it
+
 const VIDEO = /\.(mp4|webm)$/i;
-// (beta.14) the newer theme.json fields, each checked and given its default when missing (older files keep working)
+
 const ONE = (v, list, d) => (list.includes(v) ? v : d);
 function look(j) {
-  const soften = j.soften != null ? clamp(j.soften, 0, 22, 0) : (j.blur === true ? 22 : 0); // (an older "blur": true is the 22 px it always was)
+  const soften = j.soften != null ? clamp(j.soften, 0, 22, 0) : (j.blur === true ? 22 : 0);
   return {
     soften, vignette: clamp(j.vignette, 0, 1, 0), focus: ONE(j.focus, ['center', 'top', 'bottom'], 'center'), floor: ONE(j.floor, ['glow', 'mirror', 'none'], 'glow'),
     motion: ONE(j.motion, ['none', 'drift', 'zoom'], 'none'), particles: ONE(j.particles, ['none', 'dust', 'stars', 'snow', 'sparks'], 'none'), scanlines: j.scanlines === true,
@@ -94,13 +82,11 @@ function folderOf(id) {
   return path.join(ROOT, t.folder);
 }
 const PIC_OR_VIDEO = /\.(jpe?g|png|webp|svg|mp4|webm)$/i;
-// Make a theme → Save: a new folder (or the theme being changed), its pictures copied in under their fixed names, and
-// theme.json with everything chosen. files: { background, night, sys: { gc: path… } }, a path or '' to remove (night,
-// a console's picture). Returns the theme's id.
+
 function save(o) {
   o = o || {}; const j = o.json && typeof o.json === 'object' ? o.json : {}, files = o.files || {};
   const nm = (String(j.name || '').trim() || 'My theme').slice(0, 40);
-  // (beta.14) every chosen file checked first, so a refused one never leaves a half-made theme folder behind
+
   const chosen = [files.background, files.night, ...Object.values(files.sys || {})].filter(v => v);
   for (const f of chosen) { if (!PIC_OR_VIDEO.test(String(f))) throw new Error('Choose a JPG, PNG, WebP or SVG picture, or an MP4 / WebM video.'); let ok = false; try { ok = fs.statSync(f).isFile(); } catch {} if (!ok) throw new Error('That file is not there any more.'); }
   let dir;
@@ -116,14 +102,14 @@ function save(o) {
     if (!PIC_OR_VIDEO.test(String(src))) throw new Error('Choose a JPG, PNG, WebP or SVG picture, or an MP4 / WebM video.');
     if (!fs.statSync(src).isFile()) throw new Error('That file is not there any more.');
     const isVid = VIDEO.test(src);
-    // the old file of that name goes (another type of picture, or a picture swapped for a video)
+
     try { for (const n of fs.readdirSync(dir)) if (n.toLowerCase().startsWith(stem + '.') && (isVid ? VIDEO.test(n) : PIC.test(n)) && path.join(dir, n) !== src) fs.unlinkSync(path.join(dir, n)); } catch {}
     const dst = path.join(dir, stem + path.extname(src).toLowerCase()); if (path.resolve(dst) !== path.resolve(src)) fs.copyFileSync(src, dst);
   };
   const drop = stem => { try { for (const n of fs.readdirSync(dir)) if (n.toLowerCase().startsWith(stem + '.') && PIC_OR_VIDEO.test(n)) fs.unlinkSync(path.join(dir, n)); } catch {} };
   if (files.background) {
     put(files.background, 'background');
-    // a video: the old still stays as its picture; with none there yet, a dark one is written so the theme still lists
+
     if (VIDEO.test(files.background)) { let has = false; try { has = fs.readdirSync(dir).some(n => /^background\./i.test(n) && PIC.test(n)); } catch {} if (!has) fs.writeFileSync(path.join(dir, 'background.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#0b0c14"/></svg>`); }
   }
   if (files.video === '') { try { for (const n of fs.readdirSync(dir)) if (/^background\./i.test(n) && VIDEO.test(n)) fs.unlinkSync(path.join(dir, n)); } catch {} }
@@ -137,12 +123,9 @@ function save(o) {
   log('Custom theme saved:', path.basename(dir));
   return 'custom-' + (slug(path.basename(dir)) || 'theme');
 }
-// Remove: the folder goes to the Recycle Bin / Trash (trash is main.js's shell.trashItem)
+
 async function remove(id, trash) { const dir = folderOf(id); if (trash) await trash(dir); else fs.rmSync(dir, { recursive: true, force: true }); log('Custom theme removed:', path.basename(dir)); return true; }
 
-// ---------- Share: a theme as one .zip (a friend adds it with "Add a shared theme") ----------
-// A small zip writer and reader of our own (deflate through zlib): only a theme's own files go in, and only those
-// (pictures, a video, theme.json, by their fixed names) come out, whatever else the zip holds or however it's laid out.
 const zlib = require('zlib');
 const CRC_T = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
 const crc32 = b => { if (typeof zlib.crc32 === 'function') return zlib.crc32(b) >>> 0; let c = -1; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
@@ -174,7 +157,7 @@ function zipRead(buf) {
   }
   return out;
 }
-// export: the theme's folder as <Name>.zip in `destDir` (main.js passes the Desktop); returns the file written
+
 function exportZip(id, destDir) {
   const dir = folderOf(id), entries = [];
   for (const n of fs.readdirSync(dir)) { const f = path.join(dir, n); let st; try { st = fs.statSync(f); } catch { continue; } if (!st.isFile() || st.size > ENTRY_MAX) continue;
@@ -185,8 +168,7 @@ function exportZip(id, destDir) {
   fs.mkdirSync(destDir, { recursive: true }); fs.writeFileSync(file, zipWrite(entries)); log('Custom theme shared:', path.basename(file));
   return file;
 }
-// import: a shared theme's .zip becomes a new folder (named after its theme.json, else the zip). Only its pictures, a
-// video and theme.json are taken, by their file names alone (folders inside the zip don't matter)
+
 function importZip(file) {
   if (!/\.zip$/i.test(String(file || ''))) throw new Error('Choose a theme .zip file.');
   const st = fs.statSync(file); if (st.size > ZIP_MAX) throw new Error('That zip is too big for a theme.');
@@ -202,15 +184,13 @@ function importZip(file) {
   fs.mkdirSync(ROOT, { recursive: true }); let folder = base; for (let k = 2; fs.existsSync(path.join(ROOT, folder)); k++) folder = `${base} ${k}`;
   const dir = path.join(ROOT, folder); fs.mkdirSync(dir);
   try {
-    let total = 0; // (one entry at a time; and no more than 400 MB unpacked in all)
+    let total = 0;
     for (const [n, en] of Object.entries(got)) { const data = en.get(); if (!data) continue; total += data.length; if (total > 400 * 1024 * 1024) throw new Error('it unpacks to more than 400 MB'); if (n === 'theme.json') { fs.writeFileSync(path.join(dir, n), JSON.stringify({ ...j, name: nm }, null, 2)); continue; } fs.writeFileSync(path.join(dir, n), data); }
   } catch (e) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} throw new Error("That theme's zip couldn't be read: " + e.message); }
   log('Custom theme added from a zip:', folder);
   return 'custom-' + (slug(folder) || 'theme');
 }
 
-// "Make a theme from a picture": a new folder named after the picture (or the name given), the picture copied in as
-// background.<ext>, and a theme.json to edit later. Returns the new theme's id.
 function create(file, name) {
   if (!PIC.test(String(file || ''))) throw new Error('Choose a JPG, PNG, WebP or SVG picture.');
   if (!fs.statSync(file).isFile()) throw new Error('That picture is not there any more.');
@@ -225,7 +205,6 @@ function create(file, name) {
   return 'custom-' + (slug(folder) || 'theme');
 }
 
-// ---------- the examples (written once, when the folder doesn't exist yet) ----------
 function seeded(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const r1 = n => Math.round(n * 10) / 10;
 function hills(rnd, y0, amp, n) { let d = `M0 1080L0 ${r1(y0)}`; for (let i = 1; i <= n; i++) { const x = i * 1920 / n, y = y0 - amp * (.4 + .6 * rnd()); d += `Q${r1(x - 960 / n)} ${r1(y - amp * .5)} ${r1(x)} ${r1(y0 - amp * .2 * rnd())}`; } return d + 'L1920 1080Z'; }

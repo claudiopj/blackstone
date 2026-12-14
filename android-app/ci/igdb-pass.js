@@ -1,10 +1,10 @@
-// Device test (beta.14, Windows): connecting IGDB. Settings › Accounts › IGDB says what it brings (more screenshots, missing
-// game info, official trailers, free) and walks through the five steps (Twitch's developer console with its address and a
-// QR, register the app, copy the Client ID and a New Secret, paste both, Test); Library's Needs attention suggests it only
-// while it isn't set up, and opens its page; Details' Media has a quiet "connect IGDB" line for a game short of screenshots,
-// only without the keys. With the keys (?igdb=1): the page says Connected, and a game missing its description gets IGDB's
-// (LaunchBox's values stay), asked once. The page's mock answers (renderer/mock.js: ?igdb=1, ?moreshots=1 moreInfo).
-//   cd android-app; node copy-web.js; node ci/run-pass.js igdb-pass.js
+
+
+
+
+
+
+
 'use strict';
 module.exports = async function igdbPass({ browser, base, check, OUT }) {
   const errors = [], ATTN = 'Connect IGDB for more screenshots and game info';
@@ -18,7 +18,7 @@ module.exports = async function igdbPass({ browser, base, check, OUT }) {
     for (let i = 0; i < 8; i++) { if (await p.evaluate(() => { const g = Shelf._lib.cur(); return !!(g && g.kind === 'rom'); })) break; await p.keyboard.press('ArrowRight'); await p.waitForTimeout(450); }
     return { ctx, p };
   };
-  // Settings at a page: the rows' names, the heads, the lead, the title, a QR card
+
   const settings = (p, page, row) => p.evaluate(async ({ page, row }) => { const w = ms => new Promise(r => setTimeout(r, ms)), names = () => [...document.querySelectorAll('#bss .bss-row .nm')].map(e => e.textContent);
     Setup.open({ page }); for (let i = 0; i < 20 && !names().length; i++) await w(150); await w(900);
     if (row) { const r = [...document.querySelectorAll('#bss .bss-row')].find(x => ((x.querySelector('.nm') || {}).textContent || '') === row); if (r) { r.click(); await w(1200); } }
@@ -31,7 +31,7 @@ module.exports = async function igdbPass({ browser, base, check, OUT }) {
     const q = document.getElementById('dvIgdb'); return { mode: Shelf.getMode(), line: !!(q && !q.hidden && q.offsetParent), text: q ? q.textContent : '' }; });
   let a = null, b = null;
   try {
-    // ---- no keys ----
+
     a = await open('?platform=windows&shelf=1&shots=2');
     const pg = await settings(a.p, 'igdb');
     check('IGDB page (beta.14): what you get first (more screenshots up to 10, game info filled in, official trailers, free with a Twitch developer account)',
@@ -55,11 +55,11 @@ module.exports = async function igdbPass({ browser, base, check, OUT }) {
     check('Details › Media: the line opens Settings at the IGDB page', fromLine.title === 'IGDB' && fromLine.crumbIGDB, JSON.stringify(fromLine));
     await a.ctx.close(); a = null;
 
-    // ---- with keys (?igdb=1): Connected, no suggestion, IGDB's info fills a gap in Details ----
+
     b = await open('?platform=windows&shelf=1&igdb=1&moreshots=1');
     const title = await b.p.evaluate(() => Shelf._lib.cur().title);
     const d1 = await details(b.p); await b.p.waitForTimeout(1500);
-    const after = await b.p.evaluate(() => { const d = document.getElementById('details'), txt = d.textContent; /* (all tabs: Overview's facts are hidden while Media shows) */ return { asks: (window.__moreInfo || []).map(o => ({ sys: !!o.systemId, file: !!o.file, title: o.title })),
+    const after = await b.p.evaluate(() => { const d = document.getElementById('details'), txt = d.textContent;  return { asks: (window.__moreInfo || []).map(o => ({ sys: !!o.systemId, file: !!o.file, title: o.title })),
       desc: (document.getElementById('dDesc') || {}).textContent || '', lbDev: /Moonbeam Works|Hollow Pine|Studio Kite/.test(txt), igDev: txt.includes('IGDB Studio'), series: txt.includes('IGDB Series'), line: !document.getElementById('dvIgdb').hidden }; });
     check('With IGDB keys: a game missing its description asks once and Details shows IGDB\'s; LaunchBox\'s developer stays; no "connect IGDB" line',
       d1.mode === 'details' && after.asks.length === 1 && after.asks[0].sys && after.asks[0].file && after.asks[0].title === title && after.desc === `IGDB's description of ${title}.`

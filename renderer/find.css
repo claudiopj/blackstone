@@ -1,7 +1,4 @@
-/* (beta.12) Find a game (find.js): a full screen in Settings' look: the dark surface with a soft glow, a clean list with
-   hairlines and one highlight. Sized from the window (--k: 1/100 of a 16:9 window's width, 19.2 px on a 1080p TV), so it
-   reads the same from 720p to 4K; Android and narrow windows set their own sizes below. Only opacity and one small
-   transform move as it opens; nothing here animates on its own. */
+
 .fg{--k:clamp(11px,min(1vw,1.778vh),40px);--line:rgba(255,255,255,.07);--ink:#f3f5fb;--ink2:#d5d9e6;--dim:#a4abbf;--faint:#7c8399;--acc:#6b8cff;--acc2:#a9bfff;--tint:#6a5cff;
   --hl:linear-gradient(90deg,color-mix(in srgb,var(--acc) 30%,transparent),color-mix(in srgb,var(--acc) 13%,transparent));
   --hlRing:inset 0 0 0 2px color-mix(in srgb,var(--acc2) 85%,transparent);
@@ -31,7 +28,7 @@ body.reduce-motion .fg-box{transform:none}
 .fg .fg-x:hover{background:rgba(255,255,255,.08);color:#fff}
 .fg-x svg{width:calc(var(--k)*1.3);height:calc(var(--k)*1.3)}
 
-/* the field on top and the results under it; with a controller the field and its letter grid sit beside the results */
+
 .fg-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:calc(var(--k)*1.1)}
 .fg.pad .fg-main{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:calc(var(--k)*2.4)}
 .fg-side{display:flex;flex-direction:column;gap:calc(var(--k)*.9);min-height:0;min-width:0}
@@ -47,7 +44,7 @@ body.reduce-motion .fg-box{transform:none}
 .fg .fg-clr:hover{background:rgba(255,255,255,.08);color:#fff}
 .fg-clr svg{width:calc(var(--k)*1.1);height:calc(var(--k)*1.1)}
 
-/* the letter grid: only with a controller */
+
 .fg-keys{display:none;grid-template-columns:repeat(8,var(--key));grid-auto-rows:minmax(0,var(--key));gap:var(--gap);min-height:0;flex:0 1 auto}
 .fg.pad .fg-keys{display:grid}
 .fg .fg-key{display:grid;place-items:center;min-width:0;min-height:0;border-radius:calc(var(--k)*.7);background:rgba(255,255,255,.045);color:var(--ink2);font-size:var(--f-key);font-weight:600;line-height:1}
@@ -86,12 +83,11 @@ body.reduce-motion .fg-box{transform:none}
 .fg-hk .g.shape svg{width:1.45em;height:1.45em}
 .fg-hk .g.ico svg{height:1.5em;width:auto}
 
-/* the Search button beside Menu on the shelf: the same quiet outline, just the glass */
+
 .find-btn{justify-content:center;padding:4px 7px;cursor:pointer}
 .find-btn svg{display:block}
 
-/* ---------- Android: the page is laid out 1024 to 1440 px wide and scaled to the screen, so sizes are fixed here: text
-   20 px and up, rows / the field / the buttons 72 px (48 dp on the Thor's 1280 px layout) ---------- */
+
 .platform-android .fg{--k:16px;--f-title:34px;--f-in:24px;--f-row:22px;--f-sub:20px;--f-small:20px;--f-key:24px;--row-h:76px;--field-h:72px;--key:72px;--gap:8px}
 .platform-android .fg-box{padding:22px 32px 16px;gap:14px;width:100%}
 .platform-android .fg:not(.pad) .fg-box{width:min(100%,1000px)}
@@ -101,13 +97,12 @@ body.reduce-motion .fg-box{transform:none}
 .platform-android .fg-clr svg{width:22px;height:22px}
 .platform-android .fg-cap{letter-spacing:.08em}
 .platform-android .fg.pad .fg-main{gap:28px}
-/* the Search button: the glass as big as Menu's text, and a 72 px (48 dp) place to press that doesn't make the row taller */
+
 .platform-android .find-btn{position:relative;padding:6px 10px}
 .platform-android .find-btn svg{width:19px;height:19px}
 .platform-android .find-btn::after{content:"";position:absolute;left:50%;top:50%;width:72px;height:72px;transform:translate(-64%,-50%)}
 
-/* ---------- a narrow window (a phone held upright; the Android page there is about 450 px wide): one column, the
-   results under the field; the letter grid, when a controller is used, between them ---------- */
+
 @media (max-width:760px){
   .fg,.platform-android .fg{--k:16px;--f-title:28px;--f-in:22px;--f-row:21px;--f-sub:20px;--f-small:20px;--f-key:22px;--row-h:68px;--field-h:60px;--key:minmax(0,1fr);--gap:6px}
   .fg-box,.platform-android .fg-box{padding:max(18px,env(safe-area-inset-top,0px)) 16px 12px;gap:12px;width:100%}
@@ -122,15 +117,11 @@ body.reduce-motion .fg-box{transform:none}
   .platform-android .find-btn::after{width:56px;height:56px}
 }
 
-/* (beta.12, Android) the Thor with its bottom screen on: the bottom screen is the keyboard, so only the field and the
-   matches here (find.js .bottomkb). Phones keep the letter grid with a controller, its keys standing out from the page */
+
 .fg.bottomkb .fg-keys{display:none!important}
 .platform-android .fg .fg-key{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 .platform-android .fg .fg-key.cur{background:var(--hl);box-shadow:var(--hlRing)}
-/* (beta.12, Android) and with the bottom screen on it's a slim bar along the top, so the shelf stays in view under it (and
-   steps to the highlighted match when it's on that shelf): the field, a controller's hints, the count and Close in one line,
-   the matches in one row of small covers under it, on a dark band that fades into the shelf. Nothing covers the middle of
-   the screen; no blur (the shelf moves under it). The shelf's own hint bar is hidden meanwhile (its keys go to Find) */
+
 .fg.bottomkb{bottom:auto;background:radial-gradient(60vw 220px at 82% -60px,color-mix(in srgb,var(--tint) 20%,transparent),transparent 70%),
   linear-gradient(180deg,#0d0f1a,#0a0b14 calc(100% - 30px),rgba(10,11,20,0))}
 .platform-android .fg.bottomkb .fg-box{position:relative;inset:auto;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-rows:auto minmax(72px,auto);
@@ -153,5 +144,5 @@ body.find-slim #hints{visibility:hidden}
 .fg.bottomkb .fg-th{grid-row:1/span 2;width:60px;height:60px;border-radius:6px}
 .fg.bottomkb .fg-t{align-self:end;font-size:21px;line-height:1.25}
 .fg.bottomkb .fg-s{align-self:start;max-width:none;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
-/* (beta.14) a hidden game in the matches: dimmed, its line says choosing it unhides it */
+
 .fg .fg-row.hid .fg-th,.fg .fg-row.hid .fg-t{opacity:.5}.fg .fg-row.hid .fg-s{color:#ffcf8a}

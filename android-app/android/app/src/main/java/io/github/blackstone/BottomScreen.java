@@ -47,27 +47,10 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * The AYN Thor's second (bottom) screen. While Blackstone is in front it shows a small page of its own there
- * (bottom.html: the selected game's case to turn and open, its details, trophies and a few big buttons), in an
- * android.app.Presentation holding a second WebView.
- *
- * Why it's built this way:
- *  - The Presentation belongs to Blackstone's window, so it's hidden the moment Blackstone pauses (a game starts, Android's
- *    settings open…) and comes back on resume. The bottom screen is therefore always free for DS / 3DS emulators and
- *    bottom-screen mods while a game runs.
- *  - Its window can't take key focus (FLAG_NOT_FOCUSABLE): touching the bottom screen must never steal the controller
- *    from the shelf on the top screen. Touches still arrive.
- *  - The second WebView has no Capacitor server behind it, so it serves https://localhost/… itself: the app's own web
- *    files (assets/public, where Capacitor packs www) and https://localhost/_capacitor_file_/… from the app's private
- *    files folder only (where downloaded covers are kept). Nothing else on the device is reachable from it.
- *  - Everything here runs on the main thread (the public methods post there), and every failure ends in "no bottom
- *    screen", never a crash: a phone without a second screen simply never shows one.
- */
 final class BottomScreen implements DisplayManager.DisplayListener {
     interface Listener {
-        void onMessage(String json); // the bottom page said something (a button press, "ready")
-        void onChange();             // shown / hidden / screen added or removed
+        void onMessage(String json);
+        void onChange();
     }
 
     private static final String TAG = "BlackstoneBottom";
@@ -80,8 +63,8 @@ final class BottomScreen implements DisplayManager.DisplayListener {
     private final DisplayManager dm;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private volatile Screen screen;      // the presentation on the bottom display, or null
-    private volatile boolean visible;    // it's on screen right now
+    private volatile Screen screen;
+    private volatile boolean visible;
     private boolean resumed;
     private boolean released;
     private long lastRebuild;
@@ -95,14 +78,10 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         if (dm != null) dm.registerDisplayListener(this, main);
     }
 
-    // ---------- lifecycle (called by the plugin on the main thread) ----------
     void onResume() { main.post(() -> { resumed = true; showIfWanted(); }); }
 
     void onPause() { main.post(() -> { resumed = false; hideNow(); }); }
 
-    // (beta.13) An app opened on the bottom screen (held on the Apps tab: "Open on bottom screen"): the page steps aside
-    // so the app is seen, and stays aside (Blackstone coming to the front again doesn't cover the app) until the player
-    // asks for it back from the top screen, or turns the bottom screen off and on.
     private volatile boolean away;
     boolean isAway() { return away; }
     int displayId() { try { Display d = findDisplay(); return d == null ? -1 : d.getDisplayId(); } catch (RuntimeException e) { return -1; } }
@@ -110,39 +89,31 @@ final class BottomScreen implements DisplayManager.DisplayListener {
     void comeBack() { main.post(() -> { away = false; rebuilds = 0; showIfWanted(); }); }
 
     void release() {
-        // Right now when we're already on the main thread (the activity's onDestroy): posted, it would run after the
-        // activity is gone and Android would log the presentation's window as leaked.
+
         Runnable r = () -> {
             if (released) return;
             released = true;
-            main.removeCallbacksAndMessages(null); // a pending rebuild must not bring it back
+            main.removeCallbacksAndMessages(null);
             if (dm != null) dm.unregisterDisplayListener(this);
             dropScreen();
         };
         if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else main.post(r);
     }
 
-    // ---------- what the page can ask for ----------
-    // (0.4.0) The bottom page is on by default only on the AYN Thor (its built-in second screen). (beta.12) Only the Thor:
-    // AYN's other handhelds (Odin 2, Portal…) have one screen, so a second display there is a TV or a dock. On any other
-    // device a second display is usually a TV, a monitor or a cast (HDMI, DeX, Miracast): left alone unless the player
-    // turns the bottom screen on in Settings.
     static boolean thorDevice() {
-        return String.valueOf(Build.MODEL).toLowerCase(Locale.ROOT).contains("thor"); // (the model only: other makers use "thor" as a code name)
+        return String.valueOf(Build.MODEL).toLowerCase(Locale.ROOT).contains("thor");
     }
     static String deviceName() { return (Build.MANUFACTURER + " " + Build.MODEL).trim(); }
     boolean enabled() { return prefs.getBoolean(PREF_ON, thorDevice()); }
 
-    /** On / off. remember = keep the choice across restarts (Settings), otherwise just for now. */
     void setEnabled(boolean on, boolean remember) {
         if (remember) prefs.edit().putBoolean(PREF_ON, on).apply();
         main.post(() -> {
             if (on) { rebuilds = 0; away = false; showIfWanted(); }
-            else { dropScreen(); listener.onChange(); } // off means off: the WebView is freed too
+            else { dropScreen(); listener.onChange(); }
         });
     }
 
-    /** A message for the bottom page (JSON text): handed to window.bsBottom.recv as a string, safely quoted. */
     void post(String json) {
         if (json == null) return;
         main.post(() -> {
@@ -153,7 +124,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         });
     }
 
-    @SuppressWarnings("deprecation") // Display.getRealMetrics: still the simple way to read a second screen's size
+    @SuppressWarnings("deprecation")
     JSObject status() {
         JSObject r = new JSObject();
         Display d = null;
@@ -161,9 +132,9 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         r.put("available", d != null);
         r.put("enabled", enabled());
         r.put("shown", visible);
-        r.put("away", away);             // (beta.13) an app is open on the bottom screen
-        r.put("device", deviceName());   // (0.4.0) e.g. "AYN Thor": shown in Settings so a player can tell what it saw
-        r.put("builtIn", thorDevice());  // the second screen is the handheld's own (on by default), not a TV or a cast
+        r.put("away", away);
+        r.put("device", deviceName());
+        r.put("builtIn", thorDevice());
         if (d != null) {
             DisplayMetrics m = new DisplayMetrics();
             d.getRealMetrics(m);
@@ -175,13 +146,6 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         return r;
     }
 
-    // ---------- showing and hiding ----------
-    // (beta.12) Which second display: the handheld's own panel, never a TV. A Thor in its dock has three displays (its two
-    // panels and the TV), and the TV is the one Android lists as a "presentation" display, so the first one found was
-    // often the TV. Each usable display is scored: built-in signs up, HDMI / USB-C / cast signs down, and on a tie the
-    // lowest id (the built-in panels are set up at boot, a plugged-in screen comes later). The name is only a hint (some
-    // makers' second panels are named like an HDMI screen), so a lone display that looks external is still used, except
-    // on the Thor when the display's own EDID says it's a plugged-in TV or monitor (sinkScore < 0): never the bottom page there.
     private Display findDisplay() {
         if (dm == null) return null;
         boolean thor = thorDevice();
@@ -200,19 +164,17 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         return d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY && d.isValid() && (d.getFlags() & Display.FLAG_PRIVATE) == 0;
     }
 
-    // > 0: looks built in, < 0: looks like a TV, monitor or cast, 0: can't tell
     private static int score(Display d) {
         int s = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) s = Api31.sinkScore(d); // what the display itself says (EDID), when it says
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) s = Api31.sinkScore(d);
         String n = String.valueOf(d.getName()).toLowerCase(Locale.ROOT);
-        if (n.contains("built-in") || n.contains("builtin") || n.contains("internal") || n.contains("内置")) s += 1; // (the last: Chinese for "built in")
+        if (n.contains("built-in") || n.contains("builtin") || n.contains("internal") || n.contains("内置")) s += 1;
         if (n.contains("hdmi") || n.contains("displayport") || n.contains("usb") || n.contains("external") || n.contains("wifi")
                 || n.contains("wi-fi") || n.contains("wireless") || n.contains("miracast") || n.contains("cast") || n.contains("overlay")
                 || n.contains("virtual")) s -= 4;
         return s;
     }
 
-    // Display.getDeviceProductInfo (Android 12+), kept in a class of its own so older Androids never load it
     @TargetApi(Build.VERSION_CODES.S)
     private static final class Api31 {
         static int sinkScore(Display d) {
@@ -240,7 +202,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
             s.show();
             if (s.web != null) s.web.onResume();
             visible = true;
-        } catch (RuntimeException e) { // WindowManager.InvalidDisplayException (the screen went away meanwhile) and friends
+        } catch (RuntimeException e) {
             Log.w(TAG, "couldn't show the bottom screen", e);
             dropScreen();
         }
@@ -251,7 +213,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         Screen s = screen;
         if (s == null) return;
         try {
-            if (s.web != null) s.web.onPause(); // its animations stop while hidden
+            if (s.web != null) s.web.onPause();
             s.hide();
             visible = false;
         } catch (RuntimeException e) { dropScreen(); }
@@ -276,7 +238,6 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         }
     }
 
-    /** Android closed the presentation by itself (screen changed or removed, renderer gone): build a new one, a few times at most. */
     private void rebuildSoon() {
         long now = SystemClock.uptimeMillis();
         if (now - lastRebuild > 30000) rebuilds = 0;
@@ -285,9 +246,6 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         main.postDelayed(this::showIfWanted, 800);
     }
 
-    // ---------- screens coming and going ----------
-    // (beta.12) a screen plugged in while the page is up moves it only when the new one is the better choice (findDisplay:
-    // a TV never takes it from the built-in panel); the page's own screen going away tries the others
     @Override
     public void onDisplayAdded(int displayId) {
         Screen s = screen;
@@ -306,7 +264,6 @@ final class BottomScreen implements DisplayManager.DisplayListener {
     @Override
     public void onDisplayChanged(int displayId) {}
 
-    // ---------- the presentation and its WebView ----------
     private final class Screen extends Presentation {
         WebView web;
         boolean dropping;
@@ -315,7 +272,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
             super(outer, display);
             setCancelable(false);
             setOnDismissListener(dlg -> {
-                if (dropping) return; // we closed it
+                if (dropping) return;
                 main.post(() -> { if (screen == Screen.this) { dropScreen(); listener.onChange(); rebuildSoon(); } });
             });
         }
@@ -325,13 +282,11 @@ final class BottomScreen implements DisplayManager.DisplayListener {
             super.onCreate(savedInstanceState);
             Window w = getWindow();
             if (w != null) {
-                // (beta.12) no FLAG_KEEP_SCREEN_ON of its own: MainActivity keeps the screen on while Blackstone is used,
-                // and a touch here counts as use (dispatchTouchEvent below)
+
                 w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
                         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 w.setBackgroundDrawable(new ColorDrawable(BG));
-                // the whole panel, edge to edge: no strip kept for system bars or a cutout (on the Thor the page left
-                // black bands at the bottom and the side)
+
                 w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
                 w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -375,7 +330,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent ev) {
-            if (activity instanceof MainActivity) ((MainActivity) activity).noteInput(); // (the main thread: input arrives there)
+            if (activity instanceof MainActivity) ((MainActivity) activity).noteInput();
             return super.dispatchTouchEvent(ev);
         }
 
@@ -392,14 +347,10 @@ final class BottomScreen implements DisplayManager.DisplayListener {
                         c.hide(WindowInsets.Type.systemBars());
                     }
                 }
-            } catch (RuntimeException ignored) {} // bars on the bottom screen are cosmetic
+            } catch (RuntimeException ignored) {}
         }
     }
 
-    /**
-     * window.BlackstoneBottom.post(json) on the bottom page. Called on a WebView thread: handed to the main thread.
-     * A public static class with a public method, like Capacitor's own bridge, so the WebView may always call it.
-     */
     public static final class PageBridge {
         private final Handler main;
         private final Listener listener;
@@ -421,14 +372,13 @@ final class BottomScreen implements DisplayManager.DisplayListener {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-            return true; // the bottom page never navigates anywhere (a link would open a whole browser on the bottom screen)
+            return true;
         }
 
         @Override
         @TargetApi(Build.VERSION_CODES.O)
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            // the page's renderer died: drop this WebView (returning true promises that) and build a fresh one, instead of
-            // Android closing the whole app
+
             main.post(() -> {
                 Screen s = screen;
                 if (s != null && s.web == view) { dropScreen(); listener.onChange(); rebuildSoon(); }
@@ -438,9 +388,8 @@ final class BottomScreen implements DisplayManager.DisplayListener {
         }
     }
 
-    // ---------- the bottom page's files ----------
     private WebResourceResponse serve(Uri u) {
-        if (u == null || !"https".equals(u.getScheme()) || !"localhost".equals(u.getHost())) return null; // anything else (online art) loads normally
+        if (u == null || !"https".equals(u.getScheme()) || !"localhost".equals(u.getHost())) return null;
         String path = u.getPath();
         if (path == null || path.isEmpty() || "/".equals(path)) path = "/bottom.html";
         try {
@@ -456,7 +405,7 @@ final class BottomScreen implements DisplayManager.DisplayListener {
     private WebResourceResponse fileResponse(String abs) throws IOException {
         File f = new File(abs);
         String path = f.getCanonicalPath(), files = activity.getFilesDir().getCanonicalPath() + File.separator, cache = activity.getCacheDir().getCanonicalPath() + File.separator;
-        // the app's own files only: its storage, and its cache (the Art Studio's versions are kept there while you choose)
+
         if (!(path.startsWith(files) || path.startsWith(cache)) || !f.isFile()) return notFound();
         return ok(mime(abs), new FileInputStream(f));
     }

@@ -1,14 +1,11 @@
-// (beta.11) Other standalone emulators are found and started with their own options: DuckStation's builds under any of
-// their names, DeSmuME on the DS shelf, mGBA and VisualBoyAdvance-M on the Game Boy shelves. Plain Node (no Electron):
-// node android-app/ci/emu-names-test.js  → exits 1 on a failure. Windows names (the Linux table replaces them there).
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..', '..');
-// the Windows tables, also on GitHub's Linux runner (systems.js swaps in its Linux names when it loads on Linux)
+
 if (process.platform !== 'win32') Object.defineProperty(process, 'platform', { value: 'win32' });
 const { CONSOLES } = require(path.join(root, 'main', 'systems.js'));
 const by = id => CONSOLES.find(c => c.id === id);
-// the same matching detect.js findIn does: exact names, or "re:" patterns, against a folder's file names
+
 const finds = (sys, file) => by(sys).exeNames.some(n => n.startsWith('re:') ? new RegExp(n.slice(3), 'i').test(file) : n.toLowerCase() === file.toLowerCase());
 let bad = 0; const check = (name, ok, info = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + info}`); if (!ok) bad++; };
 
@@ -18,7 +15,6 @@ for (const f of ['DeSmuME_0.9.13_x64.exe', 'desmume.exe', 'DeSmuME-VS2022-x64-Re
 check('DS still looks for melonDS first', by('nds').exeNames[0] === 'melonDS.exe');
 for (const s of ['gb', 'gbc', 'gba']) { check(`${s} finds visualboyadvance-m.exe`, finds(s, 'visualboyadvance-m.exe')); check(`${s} finds VisualBoyAdvance-M-2.1.9.exe`, finds(s, 'VisualBoyAdvance-M-2.1.9.exe')); check(`${s} finds mGBA.exe`, finds(s, 'mGBA.exe')); check(`${s} looks for RetroArch first`, by(s).exeNames[0] === 'retroarch.exe'); }
 
-// the launch options main.js picks (ALT_ARGS, read from main.js so the test follows it)
 const src = fs.readFileSync(path.join(root, 'main.js'), 'utf8'), m = /const ALT_ARGS = (\[[^\n]*\]);/.exec(src);
 check('main.js has its ALT_ARGS table', !!m);
 if (m) { const ALT = eval(m[1]); const argsFor = (sys, exe) => { const def = by(sys), b = path.basename(exe); if (/retroarch/i.test(b)) return 'retroarch'; const a = ALT.find(([re]) => re.test(b)); return a ? a[1] : def.gameArgs; };
@@ -29,7 +25,6 @@ if (m) { const ALT = eval(m[1]); const argsFor = (sys, exe) => { const def = by(
   check('DuckStation under another name keeps its options', argsFor('psx', 'C:\\Emu\\duckstation-x64-Release.exe') === '-fullscreen -batch -nogui -- "{rom}"');
   check('RetroArch is left to its own core options', argsFor('gba', 'C:\\RetroArch\\retroarch.exe') === 'retroarch'); }
 
-// a real folder walk: the detect code finds them in a portable folder
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-emu-'));
 try {
   for (const [d, f] of [['duckstation-windows-x64-release', 'duckstation-qt-x64-Release.exe'], ['DeSmuME', 'DeSmuME_0.9.13_x64.exe'], ['VisualBoyAdvance-M', 'visualboyadvance-m.exe']]) { fs.mkdirSync(path.join(tmp, d)); fs.writeFileSync(path.join(tmp, d, f), 'x'); }

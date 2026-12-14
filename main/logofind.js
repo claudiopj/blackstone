@@ -1,9 +1,3 @@
-// Customize → Logo → Find a logo: a hand-picked list of official console logos on Wikimedia Commons. No account, no key:
-// each entry is the file's fixed address on upload.wikimedia.org (SVGs as Commons' own 960px PNG render, a standard size its
-// thumbnailer always serves), checked by hand to be the real logo and Public domain / CC0 (no credit needed). If upload.wikimedia.org
-// refuses a render, the same path on thumb.wikimedia.org (where Commons now hands out its renders) is tried once.
-// Files are cached a week in userData/logo-find/<id>/. Keys are made here; a download takes only a key, never an address from the screen.
-// (beta.14) search() adds more from a Commons search for any console (see TERMS); its results' addresses stay here too.
 const fs = require('fs');
 const path = require('path');
 
@@ -11,7 +5,7 @@ const VER = (() => { try { return require('../package.json').version; } catch { 
 const UA = `Blackstone/${VER} (personal emulator front end for TVs) Electron`;
 const TTL = 7 * 864e5, TIMEOUT = 15000, MAX_BYTES = 6 * 1048576;
 const HOSTS = ['https://upload.wikimedia.org/wikipedia/commons/', 'https://thumb.wikimedia.org/wikipedia/commons/'];
-// per console: [label, licence, path under /wikipedia/commons/] — best first
+
 const CON = {
   gc: [
     ["GameCube wordmark", "Public domain", "thumb/2/29/Nintendo_GameCube_Official_Logo.svg/960px-Nintendo_GameCube_Official_Logo.svg.png"],
@@ -56,8 +50,6 @@ const CON = {
   ]
 };
 
-// (beta.14) Search Commons too, for every console: what to search for, and what a file's title must contain to count as that
-// console's logo (Commons' search also returns game logos and photos). Arcade and DOS have no one logo, so they aren't searched.
 const TERMS = {
   gc: ['Nintendo GameCube', /gamecube/i], wii: ['Wii', /\bwii\b(?![ _-]?u\b)/i], wiiu: ['Wii U', /wii[ _-]?u\b/i],
   sw: ['Nintendo Switch', /switch(?![ _-]?2)/i], sw2: ['Nintendo Switch 2', /switch[ _-]?2/i],
@@ -74,7 +66,7 @@ const TERMS = {
   wonderswan: ['WonderSwan', /wonder[ _-]?swan/i]
 };
 const OK_LICENCE = /public domain|^pd\b|cc0|cc[ -]by/i, OK_MIME = ['image/png', 'image/svg+xml', 'image/webp'];
-const SEARCH_TTL = 3600e3, found = new Map(); // console id → { at, list: [{ key, source, label, licence, by, url }] }
+const SEARCH_TTL = 3600e3, found = new Map();
 const API = 'https://commons.wikimedia.org/w/api.php';
 const URL_OK = u => /^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(u);
 
@@ -88,14 +80,12 @@ async function limited(fn) { while (active >= 2) await new Promise(r => waitq.pu
 const items = id => (CON[id] || []).map(([label, licence, p], i) => ({ key: 'cm-' + id + '-' + i, source: 'commons', label, licence, by: '', p }));
 const pub = ({ key, source, label, licence, by }) => ({ key, source, label, licence, by });
 
-// { list: [{ key, source, label, licence, by }] } (no addresses: those stay here). A console with no hand-picked logos gets an empty list.
 async function list(id) {
   if (!CON[id] && !TERMS[id]) throw new Error('Unknown system.');
   return { list: items(id).map(pub) };
 }
 const plain = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-// (beta.14) more logos for a console from a Commons search: only free files (public domain, CC0, CC BY), only pictures that can be
-// see-through (PNG, SVG drawn as PNG, WebP), only files whose title names the console, never the hand-picked ones again. Kept an hour.
+
 async function search(id) {
   const T = TERMS[id]; if (!T) return { list: [] };
   const c = found.get(id); if (c && Date.now() - c.at < SEARCH_TTL) return { list: c.list.map(pub) };
@@ -110,7 +100,7 @@ async function search(id) {
     for (const p of got) if (p && !pages.some(x => x.title === p.title)) pages.push(p);
   }
   const have = new Set((CON[id] || []).map(x => decodeURIComponent(x[2].split('/').pop()).replace(/^\d+px-/, '').replace(/\.png$/i, '').toLowerCase()));
-  // a game's logo names its console only in brackets ("Donkey Kong (Game Boy) logo"): those go last
+
   const side = p => T[1].test(String(p.title || '').replace(/\([^)]*\)/g, '')) ? 0 : 1;
   pages.forEach((p, i) => { p._o = i; }); pages.sort((a, b) => side(a) - side(b) || a._o - b._o);
   const out = [];
@@ -131,7 +121,7 @@ async function search(id) {
 const KIND = b => b.length <= 64 ? null : (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e) ? '.png' : (b[0] === 0xff && b[1] === 0xd8) ? '.jpg'
   : (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') ? '.webp' : null;
 const PIC = b => !!KIND(b);
-// one key (from this console's list, or its last search) → { file, ext, source }
+
 async function file(id, key, dir) {
   if ((!CON[id] && !TERMS[id]) || typeof key !== 'string') throw new Error('Unknown logo.');
   const fromSearch = key.startsWith('cs-'), s = fromSearch && found.get(id);
@@ -150,7 +140,7 @@ async function file(id, key, dir) {
     await fs.promises.writeFile(f + '.part', b); await fs.promises.rename(f + '.part', f);
     return { file: f, ext, source: m.source };
   }
-  if (have) return { file: have.file, ext: have.ext, source: m.source }; // offline (or refused) a week later: the copy from last time still serves
+  if (have) return { file: have.file, ext: have.ext, source: m.source };
   log('Find a logo:', id, key, last && last.message); throw last || new Error("Couldn't get that logo.");
 }
 module.exports = { init, list, search, file, ids, searchable, _t: { CON, TERMS, items, PIC, reset: () => found.clear() } };

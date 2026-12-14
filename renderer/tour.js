@@ -1,9 +1,3 @@
-// (beta.11, Windows and Linux) The shelf tour: a one-minute look at the basics the first time the shelf opens after setup, and again
-// from Settings → Shelf → Show the tour. The real screens are opened in turn (Details, Inspect, the quick menu, the Art
-// Studio, Settings) with everything dimmed except the part being explained, and one card in Settings' style beside it.
-// A (Enter, →) goes on, B (Esc) ends it for good; it never comes back on its own. Not on Android (the Thor has its own).
-// Costs nothing while it isn't up: a few page elements made when it starts, no drawing loop. While it's up the shelf and
-// Settings leave the controller to it (app.js pollBody, settings.js poll) and the keyboard is caught before them.
 (function () {
   'use strict';
   const OS = () => (window.bsPlatform && bsPlatform.os) || 'web';
@@ -19,27 +13,24 @@
     return { x, y, w: r - x, h: b - y }; };
   const settingsOn = () => !!(window.Settings && Settings.isOpen && Settings.isOpen());
 
-  // ---------- where each step points ----------
-  // the case in the middle of the shelf
   function centreCase() {
     const vw = innerWidth, L = [...document.querySelectorAll('#track > *')].filter(shown);
     L.sort((a, b) => { const p = box(a), q = box(b); return Math.abs(p.x + p.w / 2 - vw / 2) - Math.abs(q.x + q.w / 2 - vw / 2); });
     return L[0] ? box(L[0]) : null;
   }
-  // Inspect draws the case in 3D in the middle of the screen: its place as measured there (1600 x 900: 652, 246, 292 x 420)
+
   const inspectCase = () => ({ x: innerWidth * .4075, y: innerHeight * .273, w: innerWidth * .1825, h: innerHeight * .467 });
-  // the quick menu from its top row (Favorite, Details, Box art, Hide) down to Trophies
+
   function qmRows() {
     const rows = [...document.querySelectorAll('#quickMenu .qm-row')].filter(shown);
     const k = rows.findIndex(r => /^\s*Trophies/.test(r.textContent));
-    // (the top row of buttons isn't a .qm-row: found by its Box art button, whose whole row is taken)
+
     const art = [...document.querySelectorAll('#quickMenu button, #quickMenu [role="button"], #quickMenu .qm-act')].find(e => shown(e) && /^\s*Box art\s*$/.test(e.textContent));
     return union([...(art && art.parentElement ? [art.parentElement] : []), ...(k >= 0 ? rows.slice(0, k + 1) : rows.slice(0, 6))]) || ($('quickMenu') ? box($('quickMenu')) : null);
   }
-  // the Art Studio's part tabs and its first row of versions
+
   const artTop = () => union([document.querySelector('#bss .bsa-parts'), ...[...document.querySelectorAll('#bss .bsa-card')].slice(0, 4)]);
-  // Settings' sidebar: Consoles, PC games and Custom games. (beta.14, Windows / Linux: Settings in eight tabs, so it's the
-  // Library tab and its PC games / Custom games / console rows; the Thor's Settings keeps the old sidebar entries)
+
   const addRows = () => {
     const old = [...document.querySelectorAll('#bss .bss-nav')].filter(e => /^(Consoles|PC games|Custom games)\b/.test(e.textContent.trim()));
     if (old.length) return union(old);
@@ -48,25 +39,23 @@
     return rows.length || lib.length ? union([...lib, ...rows.slice(0, 4)]) : null;
   };
 
-  // ---------- moving between the screens ----------
   async function toShelf() {
     const t = T(); if (!t) return;
     if (settingsOn()) { try { await Settings.close(); } catch {} await until(() => !settingsOn(), 1500); await wait(250); }
     if (t.qmOn()) { t.qmClose(); await wait(250); }
-    if (window.BS_FIND && BS_FIND.isOpen()) { BS_FIND.close(); await until(() => t.mode() === 'browse', 1000); await wait(200); } // (beta.12) Find a game
+    if (window.BS_FIND && BS_FIND.isOpen()) { BS_FIND.close(); await until(() => t.mode() === 'browse', 1000); await wait(200); }
     if (t.mode() === 'inspect') { t.closeInspect(); await until(() => t.mode() === 'browse', 1500); await wait(200); }
     if (t.mode() === 'details') { t.closeDetails(); await until(() => t.mode() === 'browse', 1500); await wait(250); }
   }
   const hasArt = () => { const t = T(), g = t && t.game(); return !!(g && g.kind === 'rom' && g.file && window.blackstone && window.blackstone.artStudio); };
 
-  // keys: [{ pad: [glyph keys as the hint bar names them], kbd: [key caps] }, what it does]
   const STEPS = [
     { k: 'Welcome', t: 'Your shelf, in a minute', p: 'A quick look at where things are. Skip it any time; it won’t come back on its own.', enter: toShelf },
     { k: 'Consoles', t: 'Switch consoles', p: 'Each console has its own shelf. The tabs show which one you’re on.', enter: toShelf, target: () => $('tabs') && shown($('tabs')) ? box($('tabs')) : null,
       keys: [[{ pad: ['L2', 'R2'], kbd: ['↑', '↓'] }, 'Next or previous console'], [{ pad: ['L1', 'R1'], kbd: ['Z', 'C'] }, 'Jump by letter']] },
     { k: 'Your games', t: 'Pick a game', p: 'Move along the shelf with the stick, the d-pad or the arrow keys.', enter: toShelf, target: centreCase,
       keys: [[{ pad: ['x'], kbd: ['Enter'] }, 'Play'], [{ pad: ['tri'], kbd: ['F'] }, 'Flip to the back'], [{ pad: ['tri'], kbd: ['H'] }, { pad: 'Hold to favourite', kbd: 'Favourite' }]] },
-    // (beta.12) the search (find.js): opened for this step, closed again as the tour moves on or ends (toShelf)
+
     { k: 'Find a game', t: 'Search every shelf', p: 'Type a few letters of a title and pick the game from the list. The shelf goes straight to it, whichever console it’s on. The magnifying glass beside Menu opens it too.',
       enter: async () => { await toShelf(); if (window.BS_FIND) { BS_FIND.open(); await until(() => BS_FIND.isOpen(), 1500); await wait(250); } },
       target: () => { const e = document.querySelector('#bsFind.on .fg-side'); return e && shown(e) ? box(e) : null; },
@@ -74,8 +63,7 @@
     { k: 'Details', t: 'Everything about a game', p: 'The trailer plays at the top. Below it: info, screenshots, the manual and achievements. Box art and Rename are under More.',
       enter: async () => { await toShelf(); T().openDetails(); await until(() => T().mode() === 'details', 1500); }, target: () => shown($('details')) ? box($('details')) : null,
       keys: [[{ pad: ['⧉'], kbd: ['I'] }, 'Open Details'], [{ pad: ['tri'] }, 'Trailer full screen'], [{ pad: ['L1', 'R1'], kbd: ['Q', 'E'] }, 'Switch tabs']] },
-    // (spin: the case turns a side every 2.2 s while this step is up, to show what Inspect does)
-    // (only a console game has a case to hold: on a Steam or custom game the step is left out, as the Art Studio's is)
+
     { k: 'Inspect', t: 'Hold the case', p: 'Turn it round, zoom in, and open it to see the disc and the manual.', spin: true,
       skip: () => { const t = T(), g = t && t.game(); return !(g && g.kind === 'rom'); },
       enter: async () => { await toShelf(); T().openInspect(); await until(() => T().mode() === 'inspect', 1500); await wait(900); }, target: inspectCase,
@@ -90,7 +78,7 @@
     { k: 'Adding games', t: 'Add more games', p: 'Consoles: point Blackstone at a games folder. PC games and Custom games: add anything else, one at a time or a whole folder.',
       enter: async () => { await toShelf(); if (window.Setup && Setup.open) Setup.open({ page: 'games' }); await until(() => settingsOn() && !!addRows(), 3000); }, target: addRows,
       keys: [[{ pad: ['☰'], kbd: ['S'] }, { pad: 'Menu, then Settings', kbd: 'Settings' }]] },
-    // (beta.12, Linux / Steam Deck only) there's no Home menu during a game there: how to get back, and Steam's layout
+
     { k: 'Leaving a game', t: 'Back to the shelf', p: 'Hold View and Menu together for a second and a half: the game closes and the shelf comes back. (In Steam’s Game Mode, the Steam button’s Exit game closes Blackstone too.) If the controller acts oddly, set Blackstone’s controller layout in Steam to Gamepad with mouse trackpad.',
       skip: () => !(window.bsPlatform && bsPlatform.os === 'linux'), enter: toShelf,
       keys: [[{ pad: ['⧉', '☰'], kbd: null, kbdText: 'In the game: its own quit key', padText: 'Hold' }, 'Close the game']] },
@@ -98,7 +86,6 @@
       keys: [[{ pad: ['⧉'], kbd: ['M'], padText: 'Hold' }, 'Museum']] },
   ];
 
-  // ---------- the overlay ----------
   let on = false, i = 0, el = null, busy = false, prev = {}, gen = 0;
   function ensure() {
     if (el) return el;
@@ -119,7 +106,7 @@
     const label = typeof what === 'string' ? what : (pad ? what.pad : what.kbd);
     let caps;
     if (pad) caps = (spec.padText ? '<span class="bt-word">' + spec.padText + '</span>' : '') + (spec.pad || []).map(glyph).join('');
-    else if (!spec.kbd && !spec.kbdText) return ''; // (nothing on the keyboard does it)
+    else if (!spec.kbd && !spec.kbdText) return '';
     else caps = spec.kbd ? spec.kbd.map(cap).join('') : '<span class="bt-word">' + spec.kbdText + '</span>';
     return '<div class="bt-kr"><span class="bt-caps">' + caps + '</span><span>' + label + '</span></div>';
   }
@@ -134,7 +121,7 @@
     el.querySelector('.bt-next .bt-g').innerHTML = pad ? glyph('x') : cap('Enter'); el.querySelector('.bt-next .bt-l').textContent = s.last ? 'Done' : 'Next';
     c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
   }
-  // the spotlight on the step's part, the card beside it (right, left, below or above: wherever it fits), or both centred
+
   function place(s) {
     const spot = el.querySelector('.bt-spot'), c = el.querySelector('.bt-card'), W = innerWidth, H = innerHeight, m = Math.max(16, W * .015);
     let r = null; try { r = s.target ? s.target() : null; } catch { r = null; }
@@ -149,14 +136,13 @@
     const under = [
       () => r.y + r.h + gap + ch <= H - m && { x: clampX(r.x + r.w / 2 - cw / 2), y: r.y + r.h + gap },
       () => r.y - gap - ch >= m && { x: clampX(r.x + r.w / 2 - cw / 2), y: r.y - gap - ch }];
-    // (a wide, low part such as the console tabs: the card below it reads better than beside it)
+
     const tries = s.cardAt === 'bottomLeft' ? [() => ({ x: m, y: H - ch - m })] : r.w > r.h * 3 ? [...under, ...side] : [...side, ...under];
     let p = null; for (const f of tries) { p = f(); if (p) break; }
-    if (!p) p = { x: clampX(r.x + m), y: clampY(r.y + r.h - ch - m) }; // (the part fills the screen: the card sits on its lower left)
+    if (!p) p = { x: clampX(r.x + m), y: clampY(r.y + r.h - ch - m) };
     c.style.left = Math.round(p.x) + 'px'; c.style.top = Math.round(p.y) + 'px';
   }
-  // the step's part, measured each frame until it has stopped moving (a panel sliding in, Settings fading up): 4 frames the
-  // same, or at most maxMs. Only while a step is changing, never while the tour just sits there
+
   const frame = () => new Promise(r => requestAnimationFrame(() => r()));
   async function settle(s, maxMs) {
     let last = '', same = 0; const t0 = performance.now();
@@ -168,7 +154,7 @@
   }
   async function show(n) {
     const L = list(); i = Math.max(0, Math.min(L.length - 1, n)); const s = L[i], my = ++gen;
-    // the spotlight closes at once (it used to stay on the last part while the next screen opened, then slide across late)
+
     busy = true; el.classList.add('moving'); el.querySelector('.bt-spot').classList.add('none'); spinStop();
     const run = entering = Promise.resolve().then(() => s.enter()).catch(e => console.error('tour step', s.k, e));
     await run; if (entering === run) entering = null;
@@ -176,7 +162,7 @@
     await settle(s, 1500); if (my !== gen || !on) return;
     paint(s, i, L.length); place(s); el.classList.remove('moving'); busy = false;
     if (s.spin) spinStart(my);
-    // (moved since, e.g. a late layout: placed again only if it really did, never a second jump for nothing)
+
     await wait(450); if (my !== gen || !on) return; await settle(s, 600); if (my === gen && on) place(s);
   }
   let spinT = 0, entering = null;
@@ -187,26 +173,23 @@
     if (!on) return; on = false; gen++; busy = false; spinStop();
     removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize);
     el.classList.remove('on'); el.setAttribute('aria-hidden', 'true');
-    // closed first: Settings saves its own copy of the settings as it closes, which would undo tourDone saved before it
+
     await toShelf();
-    // ended while a step was still opening its screen (Settings takes a moment to come up): once it's up, it goes too
+
     const late = entering; entering = null;
     if (late) { await late; if (settingsOn()) { try { await Settings.close(); } catch {} await until(() => !settingsOn(), 1500); } }
-    const t = T(); if (t) { t.uiSet('tourDone', true); t.poke(); } // (the idle wait for attract mode starts again from now)
+    const t = T(); if (t) { t.uiSet('tourDone', true); t.poke(); }
     try { localStorage.removeItem('bs-tour-pending'); } catch {}
     setTimeout(() => { if (!on && el) { el.querySelector('.bt-spot').classList.add('none'); } }, 300);
   }
   function onKey(e) {
     if (!on) return; const k = e.key;
-    if (k === 'F12' || (e.ctrlKey && e.shiftKey && (k === 'I' || k === 'i'))) return; // (DevTools)
+    if (k === 'F12' || (e.ctrlKey && e.shiftKey && (k === 'I' || k === 'i'))) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
     if (k === 'Enter' || k === ' ' || k === 'ArrowRight') go(1); else if (k === 'ArrowLeft' || k === 'Backspace') go(-1); else if (k === 'Escape') end();
   }
   function onResize() { if (on && !busy) place(list()[i]); }
-  // the controller (app.js pollBody hands it over while the tour is up, A / B already swapped for Nintendo-style confirm):
-  // A or RB goes on, LB goes back, B ends it. The d-pad and stick don't change step (moving around to look at a menu
-  // jumped through the tour): they nudge the Next button instead, so it's clear what goes on. Only presses count, never
-  // what was held when the tour began
+
   function pad(gp) {
     const B = n => !!(gp.buttons[n] && gp.buttons[n].pressed), ax = gp.axes || [];
     const now = { a: B(0), b: B(1), rb: B(5), lb: B(4), dir: B(12) || B(13) || B(14) || B(15) || Math.abs(ax[0] || 0) > .6 || Math.abs(ax[1] || 0) > .6 };
@@ -222,12 +205,6 @@
     show(0); return true;
   }
 
-  // ---------- the first time, on its own ----------
-  // A new install (setup not done when Blackstone started) gets the tour once the shelf is up after setup and still for a
-  // moment; an install that was set up before this version never gets it on its own (Settings → Shelf → Show the tour).
-  // It's owed from the first start, so closing Blackstone right after setup brings it on the next start. That's kept in
-  // the page's own storage (bs-tour-pending), not the settings: setup saves its own copy of the settings as it finishes.
-  // Checked every 2 s until then, never once it has shown or isn't wanted.
   let fresh = null, tries = 0;
   const owed = () => { try { return localStorage.getItem('bs-tour-pending') === '1'; } catch { return false; } };
   function watch() {

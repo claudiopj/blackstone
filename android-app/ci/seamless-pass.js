@@ -1,18 +1,9 @@
-// Device test pass "seamless" (beta.12), run by web-device-test.js (windows group). Checks results, never speed.
-//   The demo page as Windows (?platform=windows&watch=1: the pretend main watches Steam games like main/seamless.js):
-//   - a Steam game started with Seamless play on is watched: the starting screen stays up (no "Running through Steam"
-//     note), B can't leave a game that's running, and the shelf comes back when it ends; one that never shows up gets the
-//     old note and B returns; with Seamless play off it's handed to Steam with the old note, as before.
-//   - Settings → Display has Seamless play; Screen & TV has Screen mode (choosing Window reaches main) instead of Start
-//     in fullscreen, and Hide the taskbar goes in Window mode; Seamless play off: neither new row, the old ones back.
-//   - the Home menu page (renderer/home.html) with the shelf's items from main/seamless.js: Go to desktop with Seamless play
-//     on (A chooses it), not with it off.
 'use strict';
 const path = require('path');
 
 module.exports = async function seamlessPass({ browser, base, check, newPage, OUT }) {
   const seamless = require(path.join(__dirname, '..', '..', 'main', 'seamless.js'));
-  // ---------- a Steam game, watched ----------
+
   { const { ctx, page, errors } = await newPage(browser, null);
     try {
       await page.goto(base + '?platform=windows&shelf=1&watch=1');
@@ -23,22 +14,22 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
         const word = () => (document.getElementById('sysWord') || {}).textContent || '';
         const noteOn = () => { const n = document.getElementById('lNote'); return n && n.classList.contains('on') ? n.textContent : ''; };
         const back = async () => { for (let i = 0; i < 40 && Shelf.getMode() !== 'browse'; i++) await w(250); return Shelf.getMode(); };
-        // the demo's Steam library (a Steam folder set)
+
         const c = (await window.blackstone.getConfig()).config; c.steam = { enabled: true, path: 'C:\\Steam' }; await window.blackstone.saveConfig(c); await Shelf.refresh(true); await w(1500);
         for (let i = 0; i < 24 && !word().trim().startsWith('PC'); i++) { key('ArrowDown'); await w(500); }
         out.shelf = word(); out.game = Shelf._qs().g;
-        if (!/Cobalt Drift|Glasshouse|Hollow Crown|Night Courier/.test(out.game || '')) return out; // never Play some other game
-        // Seamless play on (the default): watched
-        window.__padAtSteamTest = true; // (played on a controller that Blackstone won't see afterwards: no pads in this page)
+        if (!/Cobalt Drift|Glasshouse|Hollow Crown|Night Courier/.test(out.game || '')) return out;
+
+        window.__padAtSteamTest = true;
         key('Enter'); await w(1200); out.on = { mode: Shelf.getMode(), watched: (window.__watched || []).length, note: noteOn() };
         key('Escape'); await w(500); out.on.afterB = Shelf.getMode(); out.on.ask = /press again/i.test(((document.getElementById('toast') || {}).textContent || '') + ' ' + [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' ')); out.on.back = await back();
         window.__padAtSteamTest = false;
         for (let i = 0; i < 40 && !document.querySelector('.note-card'); i++) await w(250);
         out.held = ((document.querySelector('.note-card') || {}).textContent || '').slice(0, 80);
         const nb = document.querySelector('.note-card .btn:not(.primary)'); if (nb) { nb.click(); await w(600); }
-        // never shows up: the old note, then B returns
+
         window.__watchMode = 'giveup'; key('Enter'); await w(3500); out.gu = { mode: Shelf.getMode(), note: noteOn() }; key('Escape'); out.gu.back = await back(); window.__watchMode = '';
-        // Seamless play off: handed to Steam with the old note, not watched
+
         const c2 = (await window.blackstone.getConfig()).config; c2.ui.seamless = false; await window.blackstone.saveConfig(c2);
         const n0 = (window.__watched || []).length; key('Enter'); await w(2600); out.off = { mode: Shelf.getMode(), watched: (window.__watched || []).length - n0, note: noteOn() };
         key('Escape'); out.off.back = await back();
@@ -55,7 +46,6 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
     } catch (e) { check('Seamless play: the Steam launches ran', false, e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); }
     await ctx.close().catch(() => {}); }
 
-  // ---------- Settings → Display: Seamless play, Screen mode ----------
   { const { ctx, page, errors } = await newPage(browser, null);
     try {
       await page.goto(base + '?platform=windows&shelf=1');
@@ -66,15 +56,15 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
         const row = n => [...document.querySelectorAll('#bss .bss-row')].find(r => ((r.querySelector('.nm') || {}).textContent || '') === n);
         const until = async f => { for (let i = 0; i < 50 && !f(); i++) await w(150); await w(400); };
         const close = async () => { if (window.Settings && Settings.isOpen && Settings.isOpen()) { await Settings.close(); await w(800); } };
-        // (beta.14, the Settings regroup) Screen & TV is on Look's "More options", Seamless play on Library's
+
         const display = async (want, page) => { Setup.open({ page: page || 'display' }); await until(() => row(want) || row('More options')); if (!row(want) && row('More options')) { row('More options').click(); await until(() => row(want)); } };
         await display('Seamless play', 'consoles'); out.seamRow = !!row('Seamless play'); await close();
         const more = async () => { await display('Screen & TV'); const d = names(); row('Screen & TV').click(); await until(() => row('Fit to TV')); return { d, m: names() }; };
         let v = await more(); out.display = v.d; out.more = v.m;
-        // (a click on the right half of a choice row picks the next choice, as with the mouse)
+
         if (row('Screen mode')) { const el = row('Screen mode'), b = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.right - 6, clientY: b.top + b.height / 2 })); await w(900); out.modes = (window.__screenModes || []).slice(); out.windowRows = names(); }
         await close(); await w(600);
-        // (beta.14) the quick menu's Screen row: shows the mode Settings just chose (Window), and Full screen reaches main at once
+
         const qmLabels = () => [...document.querySelectorAll('.qm-list .qm-lbl')].map(e => e.textContent.trim());
         const qmRow = n => [...document.querySelectorAll('.qm-list > *')].find(e => ((e.querySelector('.qm-lbl') || {}).textContent || '').trim() === n);
         Shelf.quickMenu(); await w(700); out.qmLabels = qmLabels(); const sr = qmRow('Screen');
@@ -83,7 +73,7 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
         if (full) { full.click(); await w(500); } out.qmModes = (window.__screenModes || []).slice(n0); out.qmVal2 = (qmRow('Screen') || {}).textContent || '';
         out.cfgMode = (await window.blackstone.getConfig()).config.ui.screenMode;
         if (Shelf._qs().open) { Shelf.quickMenu(); await w(500); }
-        // Seamless play off
+
         await display('Seamless play', 'consoles'); if (row('Seamless play')) { row('Seamless play').click(); await w(900); }
         out.cfgOff = (await window.blackstone.getConfig()).config.ui.seamless;
         await close(); await w(600);
@@ -103,7 +93,6 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
     } catch (e) { check('Seamless play: the Settings rows ran', false, e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); }
     await ctx.close().catch(() => {}); }
 
-  // ---------- the Home menu: Go to desktop ----------
   { const init = 'window.home = { onOpen(f) { window.__hOpen = f; }, onButton(f) { window.__hBtn = f; }, onToast() {}, onPaused() {}, act(a) { (window.__hActs = window.__hActs || []).push(a); } };';
     const { ctx, page, errors } = await newPage(browser, init);
     try {

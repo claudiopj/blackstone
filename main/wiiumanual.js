@@ -1,9 +1,3 @@
-// Wii U e-manuals → page images for the manual reader.
-// Every Wii U game carries its manual as meta/Manual.bfma: a SARC of zlib-packed SARCs. Per language there are page
-// layouts (BFLYT: background, content layers, a text layer, link buttons), pre-laid-out text lines, photos (JPEG);
-// textures (BFLIM) are shared. Index.bflyt holds the page titles and chapters.
-// This module reads all that and builds a "page model" — positioned drawing ops in page pixels (y down) — which a
-// hidden window draws (renderer/wiiu-manual.js) and returns as images, saved as <game>-manual-NN.jpg next to the cover.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -15,7 +9,6 @@ let dir = null, log = () => {};
 const VERSION = (() => { try { return require('../package.json').version; } catch { return '0'; } })();
 function init(dataDir, logger) { dir = path.join(dataDir, 'wiiu-manuals'); if (logger) log = logger; }
 
-// SARC: "SARC" header (BOM decides endianness), SFAT node table, SFNT name table, then the data
 function sarcList(buf) {
   if (!buf || buf.length < 0x20 || buf.toString('latin1', 0, 4) !== 'SARC') return null;
   const le = buf.readUInt16BE(6) === 0xFFFE, u16 = o => le ? buf.readUInt16LE(o) : buf.readUInt16BE(o), u32 = o => le ? buf.readUInt32LE(o) : buf.readUInt32BE(o);
@@ -30,9 +23,9 @@ function sarcList(buf) {
   }
   return out;
 }
-// untrusted input: no single unpacked part may grow past these (a real .arc is a few MB, a whole e-book well under 100 MB)
+
 const MAX_ARC = 128 << 20, MAX_ENTRY = 64 << 20, MAX_EPUB = 512 << 20;
-// the .arc members are zlib-compressed SARCs (some tools leave them raw)
+
 function arc(data) {
   let d = data;
   if (d[0] === 0x78) { try { d = zlib.inflateSync(d, { maxOutputLength: MAX_ARC }); } catch (e) { if (e && e.code === 'ERR_BUFFER_TOO_LARGE') throw new Error(`manual part unpacks past ${MAX_ARC >> 20} MB`); return null; } }
@@ -49,9 +42,6 @@ function fromWua(file) {
 }
 function fromFolder(rpx) { const f = path.join(path.dirname(path.dirname(rpx)), 'meta', 'Manual.bfma'); try { return fs.readFileSync(f); } catch { return null; } }
 
-// ---------- text ----------
-// textset files: one record per line: u16 1, u16 0, u16 chars, f32 x, y (relative to the text box), size x, size y,
-// char spacing (justification), u8 r g b + 5 bytes, then UTF-16BE text
 function textLines(b) {
   const out = []; let o = 0;
   while (o + 34 <= b.length && b.readUInt16BE(o) === 1) {
@@ -64,8 +54,7 @@ function textLines(b) {
 }
 const u16be = b => Buffer.from(b.length % 2 ? b.subarray(0, b.length - 1) : b).swap16().toString('utf16le').replace(/\0+$/, '');
 
-// ---------- layout → ops ----------
-const ORIGIN = [0.5, 0, 1]; // centre, left/top, right/bottom
+const ORIGIN = [0.5, 0, 1];
 function colorsOf(p) { return p.colors && p.colors.every(c => c.join() === p.colors[0].join()) ? p.colors[0] : p.colors || [255, 255, 255, 255]; }
 
 function flatten(L, ctx, layer) {
@@ -73,7 +62,7 @@ function flatten(L, ctx, layer) {
   const tex = i => L.materials[i];
   function walk(p, px, py, sx, sy, alpha, depth) {
     if (!p.visible) return;
-    // position relative to the parent's position point; y up in the layout, y down here
+
     const wx = px + p.x * sx, wy = py - p.y * sy, ssx = sx * (p.sx || 1), ssy = sy * (p.sy || 1);
     const a = alpha * (p.alpha / 255);
     const w = p.w * ssx, h = p.h * ssy;
@@ -103,7 +92,7 @@ function flatten(L, ctx, layer) {
   function wnd(p, r, a) {
     const frames = p.frames.map(f => { const m = tex(f.mat), t = texRef(m); return t && t.key ? { ...t, flip: f.flip, tint: tintOf(m), size: ctx.sizeOf(t.key) } : null; });
     const one = frames.length === 1 && frames[0];
-    // frame sizes come from the frame textures: LT, RT, LB, RB
+
     const F = one ? [one, { ...one, flip: 1 }, { ...one, flip: 2 }, { ...one, flip: 4 }] : frames.length === 4 ? frames : [];
     const sz = i => F[i] && F[i].size ? F[i].size : [0, 0];
     const l = F.length ? sz(0)[0] : 0, t = F.length ? sz(0)[1] : 0, rr = F.length ? sz(1)[0] : 0, b = F.length ? sz(3)[1] : 0;
@@ -115,30 +104,28 @@ function flatten(L, ctx, layer) {
       else ops.push({ k: 'rect', x: cx, y: cy, w: cw, h: ch, c: colorsOf(p), a, tint: tintOf(cm) });
     }
     if (!F.length || F.some(f => !f)) return;
-    // each frame covers its corner and the edge after it (clamped texture coordinates stretch the edge texels)
+
     const piece = (f, x, y, w, h, ax, ay) => {
       if (w <= 0 || h <= 0) return;
       const [tw, th] = f.size; let u0 = 0, u1 = w / tw, v0 = 0, v1 = h / th;
       if (ax) { u0 = 1 - w / tw; u1 = 1; } if (ay) { v0 = 1 - h / th; v1 = 1; }
-      // texture flips: 1 horizontal, 2 vertical, 4 rotate 180
+
       if (f.flip === 1 || f.flip === 4) { u0 = 1 - u0; u1 = 1 - u1; }
       if (f.flip === 2 || f.flip === 4) { v0 = 1 - v0; v1 = 1 - v1; }
       ops.push({ k: 'img', img: f.key, x, y, w, h, u0, v0, u1, v1, ws: 0, wt: 0, tint: f.tint, c: [255, 255, 255, 255], a });
     };
-    // anchors (which corner of the piece the texture's corner sits on) are in displayed-texture space; flips map back
+
     piece(F[0], r.x, r.y, r.w - rr, t, 0, 0);
     piece(F[1], r.x + r.w - rr, r.y, rr, r.h - b, 1, 0);
     piece(F[3], r.x + l, r.y + r.h - b, r.w - l, b, 1, 1);
     piece(F[2], r.x, r.y + t, l, r.h - t, 0, 1);
   }
-  if (L.root) walk(L.root, 0, 0, 1, 1, 1, 0); // (a damaged layout without one: nothing from this layer, not the whole manual failed)
+  if (L.root) walk(L.root, 0, 0, 1, 1, 1, 0);
   return ops;
 }
 
-// ---------- the whole manual ----------
 const PAGE_MIN = 640, PAGE_TARGET = 1000, PAGE_MAX = 1180;
 
-// choose cut lines between content blocks: never through a picture, frame or line of text when avoidable
 function splitPage(height, keep) {
   const iv = keep.filter(([a, b]) => b - a < PAGE_MAX * 0.8).map(([a, b]) => [Math.max(0, a - 6), Math.min(height, b + 6)]).sort((p, q) => p[0] - q[0]);
   const merged = []; for (const [a, b] of iv) { const m = merged[merged.length - 1]; if (m && a <= m[1]) m[1] = Math.max(m[1], b); else merged.push([a, b]); }
@@ -150,7 +137,7 @@ function splitPage(height, keep) {
     const c = Math.round(best == null ? s + PAGE_TARGET : best); cuts.push(c); s = c;
   }
   const out = []; let a = 0; for (const c of cuts) { out.push([a, c]); a = c; } out.push([a, height]);
-  // a tiny last piece joins the one before when that still fits
+
   if (out.length > 1 && out[out.length - 1][1] - out[out.length - 1][0] < 220 && out[out.length - 1][1] - out[out.length - 2][0] <= PAGE_MAX + 120) { const l = out.pop(); out[out.length - 1][1] = l[1]; }
   return out;
 }
@@ -179,7 +166,6 @@ function build(buf, opts = {}) {
     return null;
   };
 
-  // Index: titles and chapters
   let idx = null; for (const [, b] of index) { try { idx = bflyt.parse(b); } catch {} break; }
   const pageTitle = {}, chapters = [];
   if (idx && idx.root) for (const p of idx.root.children) {
@@ -203,7 +189,7 @@ function build(buf, opts = {}) {
       const o = flatten(L, ctx, ln);
       for (const op of o) { op.layer = ln === 'bg' ? 'bg' : 'c'; ops.push(op); if (ln !== 'bg') keep.push([op.y, op.y + op.h]); }
     }
-    // text boxes the content layers don't have come from the info layer (absolute positions)
+
     const info = middle.get(`Page_${id}_middle_info.bflyt`);
     if (info) { try { const ictx = { boxes: new Map(), useTexture: () => null, useJpeg: () => null, sizeOf: () => null }; flatten(bflyt.parse(info), ictx, 'info'); for (const [k, v] of ictx.boxes) if (!ctx.boxes.has(k)) ctx.boxes.set(k, v); } catch {} }
     const text = [];
@@ -220,7 +206,7 @@ function build(buf, opts = {}) {
     const chapter = chapters.find(c => c.valid && c.pages.includes(num));
     pages.push({ id, num, width, height, title: pageTitle[num] || tt[0] || `Page ${num + 1}`, chapter: chapter ? chapter.name : '', ops, text, parts: splitPage(height, keep) });
   }
-  // legal/health pages ("Important Information") have no chapter; keep them, but after the game pages
+
   const ordered = pages.filter(p => p.chapter).concat(pages.filter(p => !p.chapter));
   const toc = chapters.filter(c => c.valid && c.pages.length).map(c => ({ name: c.name, pages: c.pages.map(n => ordered.findIndex(p => p.num === n)).filter(i => i >= 0) }));
   const extra = ordered.map((p, i) => p.chapter ? -1 : i).filter(i => i >= 0); if (extra.length) toc.push({ name: '', pages: extra });
@@ -232,15 +218,13 @@ function jpegSize(b) {
   return [0, 0];
 }
 
-// ---------- EPUB e-manuals (Super Mario Maker, Paper Mario Color Splash and other late games) ----------
-// The .bfma then holds <lang>_Manual.epub: a zip of XHTML pages, CSS and pictures that the GamePad showed as web pages.
 function epubOf(buf) {
   const top = sarcList(buf); if (!top) return null;
   const eps = top.filter(e => /^([A-Z]{3}_[a-z]{2})_Manual\.epub$/.test(e.name)); if (!eps.length) return null;
   const pick = eps.find(e => /^USA_en_/.test(e.name)) || eps.find(e => /_en_/.test(e.name)) || eps[0];
   return { lang: pick.name.slice(0, 6), data: pick.data };
 }
-// minimal zip reader: central directory, stored or deflated entries, nothing outside `out`
+
 function unzip(buf, out) {
   let eocd = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error('bad e-book (no zip directory)');
@@ -260,7 +244,7 @@ function unzip(buf, out) {
   }
   return n;
 }
-// reading order from the package file (skips the nav page)
+
 function epubSpine(root) {
   const c = fs.readFileSync(path.join(root, 'META-INF', 'container.xml'), 'utf8'), m = /full-path="([^"]+)"/.exec(c); if (!m) return [];
   const opfPath = path.join(root, m[1]), opf = fs.readFileSync(opfPath, 'utf8'), items = {};
@@ -272,24 +256,21 @@ function epubSpine(root) {
 function readBfma(g) { return /\.wua$/i.test(g.file) ? fromWua(g.file) : /\.rpx$/i.test(g.file) ? fromFolder(g.file) : null; }
 const safe = s => s.replace(/[<>:"/\\|?*]+/g, '_');
 
-// For each Wii U game without manual pages: read its e-manual, draw the pages, save them for the reader.
-// opts: { artDirFor(g) -> folder, baseFor(g) -> file stem, render(model) -> [Buffer jpeg] }
 async function collect(games, opts = {}) {
   if (!dir) return;
-  const ls = require('./dircache').lister(); // each art folder listed once for the pass, not once per game
+  const ls = require('./dircache').lister();
   for (const g of games) {
     try {
       const artDir = opts.artDirFor && opts.artDirFor(g), base = opts.baseFor && opts.baseFor(g);
       if (!artDir || !base) continue;
       const pre = (base + '-manual-').toLowerCase();
       const cache = path.join(dir, safe(g.title) + '.bfma'), failed = cache + '.failed', mark = path.join(dir, safe(g.title) + '.made');
-      // already has one (or the user picked one). A .bfma kept from before is only a copy of the game's own manual (up to
-      // 27 MB): a tiny marker remembers that the pages were made here, and the copy goes
+
       if (ls.names(artDir).some(f => { const l = f.toLowerCase(); return l.startsWith(pre) && /\.(jpe?g|png|webp)$/.test(l); })) { if (fs.existsSync(cache)) { try { fs.writeFileSync(mark, VERSION); fs.unlinkSync(cache); } catch {} } continue; }
-      // a manual that couldn't be converted isn't retried on every launch (only after a Blackstone update)
-      try { if (fs.readFileSync(failed, 'utf8') === VERSION) { try { fs.unlinkSync(cache); } catch {} continue; } } catch {} // not retried: the copy isn't needed (it's read from the game again after an update)
+
+      try { if (fs.readFileSync(failed, 'utf8') === VERSION) { try { fs.unlinkSync(cache); } catch {} continue; } } catch {}
       let buf = null; try { buf = fs.readFileSync(cache); } catch {}
-      if (!buf) { buf = readBfma(g); if (!buf) { if (/\.(wua|rpx)$/i.test(g.file)) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(failed, VERSION); } catch {} } continue; } /* no e-manual in this game: don't re-read the .wua every launch */ try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache + '.part', buf); fs.renameSync(cache + '.part', cache); } catch {} }
+      if (!buf) { buf = readBfma(g); if (!buf) { if (/\.(wua|rpx)$/i.test(g.file)) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(failed, VERSION); } catch {} } continue; }  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache + '.part', buf); fs.renameSync(cache + '.part', cache); } catch {} }
       const t0 = Date.now();
       const ep = epubOf(buf); let model = null, imgs, tmp = null;
       if (ep) {
@@ -299,11 +280,11 @@ async function collect(games, opts = {}) {
           model = { lang: ep.lang, pages }; imgs = await opts.renderEpub(tmp, pages); }
         finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
       } else {
-        if (!opts.render) continue; // (checked first: no renderer, no point building the page model)
+        if (!opts.render) continue;
         model = build(buf, { title: g.title });
         imgs = await opts.render(model);
       }
-      if (imgs === null) { // timed out / renderer crashed: not necessarily the manual's fault — retry next time, but give up after 2 tries
+      if (imgs === null) {
         let n = 0; try { n = +(fs.readFileSync(cache + '.tries', 'utf8')) || 0; } catch {}
         try { if (n + 1 >= 2) { fs.writeFileSync(failed, VERSION); fs.unlinkSync(cache + '.tries'); try { fs.unlinkSync(cache); } catch {} } else fs.writeFileSync(cache + '.tries', String(n + 1)); } catch {}
         log('wiiu manual', g.title, 'render interrupted (try', n + 1, 'of 2)'); continue;
@@ -311,12 +292,11 @@ async function collect(games, opts = {}) {
       if (!imgs.length) { try { fs.writeFileSync(failed, VERSION); } catch {} log('wiiu manual', g.title, 'no pages drawn'); continue; }
       fs.mkdirSync(artDir, { recursive: true });
       try { fs.unlinkSync(failed); } catch {} try { fs.unlinkSync(cache + '.tries'); } catch {}
-      // pages go in under hidden temp names and are renamed only once all of them are written: a write failing half-way
-      // (disk full) used to leave the first few pages, which then counted as this game's whole manual for good
+
       ls.forget(artDir); const tmps = imgs.map((b, i) => path.join(artDir, `.${base}-wum-${process.pid}-${i}.tmp`)), placed = [];
       try { imgs.forEach((b, i) => fs.writeFileSync(tmps[i], b)); tmps.forEach((t, i) => { const d = path.join(artDir, `${base}-manual-${String(i + 1).padStart(2, '0')}.jpg`); fs.renameSync(t, d); placed.push(d); }); }
       catch (e) { for (const f of [...tmps, ...placed]) { try { fs.unlinkSync(f); } catch {} } throw e; }
-      try { fs.writeFileSync(mark, VERSION); fs.unlinkSync(cache); } catch {} // the pages are saved: no need to keep the manual's copy
+      try { fs.writeFileSync(mark, VERSION); fs.unlinkSync(cache); } catch {}
       log('wiiu manual', g.title, model.lang, model.pages.length, ep ? 'e-book pages ->' : 'layouts ->', imgs.length, 'pages in', Date.now() - t0, 'ms');
       if (opts.onDone) opts.onDone(g, imgs.length);
     } catch (e) { log('wiiu manual', g.title, e.message); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, safe(g.title) + '.bfma.failed'), VERSION); } catch {} }
@@ -324,7 +304,6 @@ async function collect(games, opts = {}) {
   }
 }
 
-/* true when this game's manual pages were made here from its e-manual (they open on the contents page: no cover) */
-function generated(title) { if (!dir) return false; if (fs.existsSync(path.join(dir, safe(title) + '.made'))) return true; const c = path.join(dir, safe(title) + '.bfma'); try { if (!fs.statSync(c).isFile()) return false; } catch { return false; } try { return fs.readFileSync(c + '.failed', 'utf8') !== VERSION; } catch { return true; } } /* a marker left by an older version that couldn't convert it doesn't count */
+function generated(title) { if (!dir) return false; if (fs.existsSync(path.join(dir, safe(title) + '.made'))) return true; const c = path.join(dir, safe(title) + '.bfma'); try { if (!fs.statSync(c).isFile()) return false; } catch { return false; } try { return fs.readFileSync(c + '.failed', 'utf8') !== VERSION; } catch { return true; } }
 
 module.exports = { init, collect, generated, build, sarcList, fromWua, splitPage, textLines, epubOf, unzip, epubSpine };

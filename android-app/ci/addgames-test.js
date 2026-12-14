@@ -1,13 +1,9 @@
-// (beta.7) Add games (main/addgames.js) in plain Node: a folder of games scanned (each folder's main program picked,
-// helpers left out), names from programs, and a pretend Playnite library turned into what Blackstone adds.
-// node ci/addgames-test.js
 const fs = require('fs'), path = require('path'), os = require('os');
 const A = require('../../main/addgames');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-addgames-'));
 let fails = 0; const ok = (c, m, d) => { console.log((c ? '✅ ' : '❌ ') + m + (c || d == null ? '' : '  → ' + d)); if (!c) fails++; };
 const put = (p, size = 10) => { const f = path.join(root, ...p.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.alloc(size)); return f; };
 
-// a games folder: a game named like its program, one whose program sits in bin\x64, one with only a big program, helpers
 put('Games/Hollow Knight/hollow_knight.exe', 500); put('Games/Hollow Knight/UnityCrashHandler64.exe', 900);
 put('Games/Celeste (GOG)/Celeste.exe', 300); put('Games/Celeste (GOG)/unins000.exe', 2000); put('Games/Celeste (GOG)/__redist/vcredist_x64.exe', 5000);
 put('Games/Hades/x64/Hades.exe', 700); put('Games/Hades/x64/EasyAntiCheat_Setup.exe', 9000);
@@ -20,7 +16,6 @@ ok(r.games.length === 4 && by['Hollow Knight'] === 'hollow_knight.exe' && by['Ce
 ok(A.titleFor(path.join(root, 'Games', 'Big Game', 'bin', 'win64', 'x.exe')) === 'Big Game' && A.titleFor(path.join(root, 'Odd', 'My_Cool.Game.exe'), path.join(root, 'Odd')) === 'My Cool Game',
   'Names: the nearest folder that isn\'t "bin" / "win64", else the program\'s own name tidied');
 
-// Playnite: a pretend library (the shape LiteDB's JSON gives once unwrapped)
 const app = path.join(root, 'Playnite'), lib = path.join(app, 'library'); fs.mkdirSync(path.join(lib, 'files', 'g1'), { recursive: true });
 const cover = put('Playnite/library/files/g1/cover.jpg', 50);
 const EMPTY = '00000000-0000-0000-0000-000000000000', STEAM = 'cb91dfc9-b977-43bf-8e70-55f46e410fab';

@@ -30,7 +30,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Blackstone can be the Home app (Android Settings → Default apps → Home app). Nothing changes until you pick it. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -50,7 +49,6 @@
         </provider>
     </application>
 
-    <!-- Android 11+: lets Blackstone see which emulator apps are installed (apps with a launcher icon only) -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -61,8 +59,6 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
     </queries>
-
-    <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />

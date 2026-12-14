@@ -1,10 +1,3 @@
-// The controller helper while a game or app runs (and for Home on the shelf). Blackstone's own window is in the background
-// then, and Chromium only delivers gamepad input to a focused page, so a small PowerShell helper reads the pads directly:
-// XInput (Xbox pads, and anything presenting as XInput such as DS4Windows / Steam Input) plus Nintendo and PlayStation
-// pads over HID.
-// It prints QUIT when the quit combo (L3 + R3 by default) is held, HOME for Guide / a held View, the buttons while the
-// Home menu is open, and over a media app turns the pad into a mouse pointer and keys. It also brings the game to the
-// front, presses an app's fullscreen key, tells when the game went fullscreen, and sends the Home menu's hotkeys.
 const { spawn } = require('child_process');
 
 const SCRIPT = `
@@ -532,20 +525,19 @@ while ($true) {
   $acc = [XI]::Sample($(if ($mouse) { 16 } else { 40 })); $passes += 1
 }`;
 
-// XInput button bits
 const BTN = { up: 0x0001, down: 0x0002, left: 0x0004, right: 0x0008, start: 0x0010, back: 0x0020, l3: 0x0040, r3: 0x0080, lb: 0x0100, rb: 0x0200, guide: 0x0400, a: 0x1000, b: 0x2000, x: 0x4000, y: 0x8000 };
 const COMBOS = {
   'start+back': BTN.start | BTN.back,
   'lb+rb+start': BTN.lb | BTN.rb | BTN.start,
   'l3+r3': BTN.l3 | BTN.r3,
   'back+b': BTN.back | BTN.b,
-  none: 0xFFFF // can't be pressed: used when only the Home menu or the pointer is wanted
+  none: 0xFFFF
 };
 
 let proc = null, log = () => {}, runs = 0, cacheDir = null;
-// dataDir: where the compiled helper DLL is kept (data\padwatch)
+
 function init(logger, dataDir) { if (logger) log = logger; if (dataDir) { cacheDir = require('path').join(dataDir, 'padwatch'); cleanCache(); setTimeout(prewarm, 8000); } }
-// build the DLL in the background a few seconds after Blackstone starts, so even the first game launch loads it ready-made
+
 function prewarm() {
   if (process.platform !== 'win32' || !cacheDir) return; const fs = require('fs'), path = require('path');
   if (fs.existsSync(dllPath())) return;
@@ -559,35 +551,32 @@ function prewarm() {
 }
 const CS_HASH = (() => { const a = SCRIPT.indexOf('@"'), b = SCRIPT.indexOf('"@', a); return require('crypto').createHash('sha1').update(SCRIPT.slice(a, b)).digest('hex').slice(0, 12); })();
 const dllPath = () => cacheDir ? require('path').join(cacheDir, `xi-${CS_HASH}.dll`) : '';
-// old builds of the helper, and per-process copies left by earlier runs (in use ones can't be deleted: skipped)
+
 function cleanCache() {
   const fs = require('fs'), path = require('path');
   try { fs.mkdirSync(cacheDir, { recursive: true }); for (const f of fs.readdirSync(cacheDir)) if (f !== `xi-${CS_HASH}.dll`) { try { fs.unlinkSync(path.join(cacheDir, f)); } catch {} } } catch {}
 }
 
-// opts: { mouse: true (left stick drives the pointer, buttons become keys while the app is in front),
-//         appPid, fullscreenKey: 'F11' (pressed once the app's window is up) }
 const VK = { F11: 0x7A, F: 0x46, ENTER: 0x0D };
-// opts also: home (true: report HOME / menu buttons), onHome(), onButton(name, down), cmdFile, nin (true: also read Nintendo pads; games and apps only)
+
 function start(comboName, holdMs, onQuit, opts = {}) {
   stop();
   if (process.platform !== 'win32') return false;
   const mask = COMBOS[comboName] || COMBOS['l3+r3'];
-  const hold = Math.max(200, Math.round(holdMs || 900)); // ms (the helper times the hold itself)
+  const hold = Math.max(200, Math.round(holdMs || 900));
   const fsKey = opts.fullscreenKey ? (VK[String(opts.fullscreenKey).toUpperCase()] || 0) : 0;
   sweepTemp();
-  // (replacement functions: a plain string would treat $& $' $$ in a path as patterns)
+
   const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
     .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
-  menuOn = false; if (!opts.shelf) shelfPad = false; /* (a new helper starts with MENU 0; the shelf's asks again below, see isMenuOpen) */
+  menuOn = false; if (!opts.shelf) shelfPad = false;
   if (focusWant && !opts.appPid && Date.now() - focusWant.at < 8000) setTimeout(() => focusWant && command('FOCUS ' + focusWant.h), 0);
-  // a helper that (re)starts while the Home menu is still open must report the menu's buttons again (it starts with MENU 0)
-  if (opts.isMenuOpen || shelfPad) setTimeout(() => { try { const m = !!(opts.isMenuOpen && opts.isMenuOpen()); if (m) menuOn = true; if (m || shelfPad) command('MENU 1'); } catch {} }, 0); /* asked just before the game's helper went away (only the shelf's helper repeats it, never a game's) */
-  // The script runs from a temp file: passed inline (-EncodedCommand) it outgrew Windows' 32,767-character command
-  // line and the helper silently never started (no Guide, no quit combo). UTF-8 with a BOM for Windows PowerShell 5.1.
+
+  if (opts.isMenuOpen || shelfPad) setTimeout(() => { try { const m = !!(opts.isMenuOpen && opts.isMenuOpen()); if (m) menuOn = true; if (m || shelfPad) command('MENU 1'); } catch {} }, 0);
+
   const ps1 = require('path').join(require('os').tmpdir(), `blackstone-pad-${process.pid}-${++runs}.ps1`);
   try { require('fs').writeFileSync(ps1, '\ufeff' + script, 'utf8'); } catch (e) { log('padwatch script', e.message); return false; }
   try {
@@ -598,15 +587,15 @@ function start(comboName, holdMs, onQuit, opts = {}) {
     buf += d.toString(); let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (line === 'CLICK 1' || line === 'CLICK 0') { me.clickHeld = line === 'CLICK 1'; continue; } // (tracked even once replaced: see stop())
-      if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
+      if (line === 'CLICK 1' || line === 'CLICK 0') { me.clickHeld = line === 'CLICK 1'; continue; }
+      if (proc !== me) continue;
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
       if (line === 'GAMEFS' && opts.onFullscreen) { try { opts.onFullscreen(); } catch (e) { log('padwatch onFullscreen', e.message); } }
       if ((line === 'GAMEGONE' || line === 'GAMEBACK') && opts.onWindow) { try { opts.onWindow(line === 'GAMEBACK'); } catch (e) { log('padwatch onWindow', e.message); } }
       if (line.startsWith('TASKBAR-DONE')) { const f = tbWait; tbWait = null; if (f) f(true); }
-      if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } } // (the pad's prompts: slot 5 PlayStation, 4 Nintendo, XInput unknown)
+      if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } }
       if (line.startsWith('BTN ') && opts.onButton) { const [, name, d] = line.split(' '); try { opts.onButton(name, d === '1'); } catch {} }
       if (line.startsWith('KEYS-DONE ') || line.startsWith('KEYS-FAIL ')) { const ok = line.startsWith('KEYS-DONE'), id = line.slice(10).trim(); const f = pendingKeys.get(id); if (f) { pendingKeys.delete(id); if (!ok) log('padwatch: the game window could not be brought to the front, keys not sent'); try { f(ok); } catch {} } }
       if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Blackstone the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
@@ -615,55 +604,48 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   });
   me.stderr.on('data', d => { const t = require('./paths').psError(d); if (t) log('padwatch:', t.slice(0, 300)); });
   me.on('exit', code => { if (me.clickHeld) { me.clickHeld = false; releaseClick(); } const mine = proc === me; if (proc === me) proc = null; if (code && code !== 1) log('padwatch exited', code); try { require('fs').unlinkSync(ps1); } catch {}
-    // (beta.10) the helper ended by itself while the game still runs (not the quit combo, not stop()): started again after a
-    // moment, at most twice per game (the Guide button and the quit combo were dead for the rest of it). Without the
-    // fullscreen key: pressed again, it would take the app out of fullscreen.
+
     if (!mine || me.quit || typeof opts.keepUp !== 'function' || (opts.restarts || 0) >= 2) return;
     let up = false; try { up = !!opts.keepUp(); } catch {} if (!up) return;
     const n = (opts.restarts || 0) + 1, g = stops; log('padwatch: the helper stopped during the game (exit ' + code + '), starting it again (' + n + ' of 2)');
     setTimeout(() => { let still = false; try { still = !!opts.keepUp(); } catch {} if (stops === g && !proc && still) start(comboName, holdMs, onQuit, { ...opts, fullscreenKey: null, onFullscreen: undefined, restarts: n }); }, 1500); });
-  me.on('error', e => { log('padwatch error', e.message); if (proc === me) proc = null; try { require('fs').unlinkSync(ps1); } catch {} }); // e.g. no powershell.exe: no 'exit' follows
+  me.on('error', e => { log('padwatch error', e.message); if (proc === me) proc = null; try { require('fs').unlinkSync(ps1); } catch {} });
   return true;
 }
-// (the script file goes now too: the 'exit' cleanup never runs if Blackstone itself is quitting)
-let stops = 0; // (beta.10) counts stop() calls: a restart planned before one is dropped
+
+let stops = 0;
 function stop() { stops++; if (tbWait) { const f = tbWait; tbWait = null; f(false); } if (proc) { const p = proc; proc = null; try { p.kill(); } catch {} if (p.clickHeld) { p.clickHeld = false; releaseClick(); } } if (curPs1) { try { require('fs').unlinkSync(curPs1); } catch {} curPs1 = null; } pendingKeys.clear(); }
-// A helper killed (game over, Blackstone quitting) while A held the pointer's left button down can't let it go itself: a
-// one-line PowerShell does it, with the cached helper DLL when there is one (no compile). (Encoded: no quoting trouble.)
+
 function releaseClick() {
   if (process.platform !== 'win32') return; const d = dllPath(), fs = require('fs');
   const ps = "$ErrorActionPreference = 'SilentlyContinue'; " + (d && fs.existsSync(d) ? `Add-Type -Path '${psq(d)}'; [XI]::Click($false)`
     : `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class BxUp { [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e); }'; [BxUp]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)`);
   try { const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore' }); p.on('error', () => {}); log('padwatch: let go of the left mouse button'); } catch {}
 }
-// What goes into the script's code: plain integers, $true/$false, and text for a '…' string with every quote doubled,
-// including the curly ones (‘ ’ ‚ ‛), which PowerShell also takes as single quotes
+
 const num = v => String(Math.trunc(Number(v)) || 0), psb = v => v ? '$true' : '$false';
 const psq = v => String(v).replace(/['\u2018-\u201B]/g, c => c + c);
-// script files left by runs that never got to clean up (a crash, power loss): once per session, older than a day
+
 let swept = false, curPs1 = null;
 function sweepTemp() {
   if (swept) return; swept = true; const fs = require('fs'), path = require('path'), dir = require('os').tmpdir();
   try { for (const f of fs.readdirSync(dir)) { if (!/^blackstone-pad(build)?-[\d-]+\.ps1$/i.test(f)) continue; const p = path.join(dir, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch {} } } catch {}
 }
-// Commands to the running helper go through a small file it checks every loop (stdin isn't reliable from PowerShell).
-let cmdFile = null, pendingKeys = new Map(), keySeq = 0; // each KEYS command carries an id, answered by KEYS-DONE <id>
+
+let cmdFile = null, pendingKeys = new Map(), keySeq = 0;
 function command(line) { if (!proc || !cmdFile) return false; try { require('fs').appendFileSync(cmdFile, line + '\r\n'); return true; } catch (e) { log('padwatch command', e.message); return false; } }
-// (beta.14, #1) shelfPad: the shelf gets nothing from a PlayStation pad Windows has connected (some DualSense pads over
-// Bluetooth never reach Chromium), so the shelf's helper reports its buttons all the time and main.js passes them on.
-// Only ever on for the shelf's own helper: a game's helper starts with it off (start()), so a media app keeps its pointer.
+
 let menuOn = false, shelfPad = false;
 function setMenu(on) { menuOn = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 let focusWant = null;
-// hwnd: a window handle as a decimal string. Also replayed once by the next helper that starts within a few seconds.
-function focusOnce(hwnd) { return hwnd ? command('FOCUS ' + String(hwnd)) : false; } // just now (not repeated for the next helper, unlike focusWindow)
+
+function focusOnce(hwnd) { return hwnd ? command('FOCUS ' + String(hwnd)) : false; }
 const focusPending = () => !!(focusWant && Date.now() - focusWant.at < 8000);
 function focusWindow(hwnd) { if (!hwnd) return false; focusWant = { h: String(hwnd), at: Date.now() }; return command('FOCUS ' + focusWant.h); }
-// bring the running game's window to the front (and park the mouse pointer) — after Blackstone's launch cover lifts.
-// keepPointer: the Home menu closing over a media app, where the pointer stays where the user left it
+
 function front(keepPointer) { return command(keepPointer ? 'FRONT keep' : 'FRONT'); }
-// keys: ['f10'], ['shift+f1'], 'wait300' between steps; resolves when the helper has sent them
+
 function sendKeys(keys) {
   return new Promise(res => {
     const id = String(++keySeq);
@@ -673,12 +655,8 @@ function sendKeys(keys) {
   });
 }
 
-// (beta.6) Blackstone's black cover is up (a game starting or closing) / lifted: while it's up the helper keeps it over the
-// game's windows and the taskbar, and doesn't take the game's window closing as the game ending
 function cover(on) { return command('COVER ' + (on ? 1 : 0)); }
-// (beta.6) Hide / show the taskbar. The running helper does it within one pass (~40 ms, answered); with none running, a
-// one-off PowerShell does (the cached helper DLL when there is one, a few lines compiled otherwise). Resolves when done
-// (or after a short wait: a launch never waits long for it).
+
 let tbWait = null;
 function taskbar(show) {
   if (process.platform !== 'win32') return Promise.resolve(false);
@@ -693,17 +671,12 @@ function taskbar(show) {
     p.on('exit', () => { clearTimeout(t); res(true); }); p.on('error', () => { clearTimeout(t); res(false); });
   });
 }
-// the same, waiting for it (Blackstone quitting: the taskbar must be back before the process ends)
+
 function taskbarSync(show) {
   if (process.platform !== 'win32') return;
   try { require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(taskbarPs(show), 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore', timeout: 4000 }); } catch (e) { log('taskbar', e.message); }
 }
-// A watchdog while the taskbar is hidden. It keeps it hidden (every ~100 ms: Windows 11 shows it again by itself on some
-// focus changes, e.g. as a game's window closes, also in the moments no controller helper runs), and if Blackstone crashes
-// or is ended from Task Manager it shows it again (every process Blackstone starts goes into Node's kill-on-close job, so
-// the helpers die with it). It quits by itself as soon as the marker file is gone (the taskbar shown normally). Started
-// through a short-lived PowerShell (Start-Process): a grandchild breaks out of the job by itself (the job allows silent
-// breakaway), while a detached PowerShell never ran.
+
 function taskbarGuard(parentPid, marker) {
   if (process.platform !== 'win32') return;
   const t = taskbarType();
@@ -712,7 +685,7 @@ function taskbarGuard(parentPid, marker) {
   const step = `Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${Buffer.from(guard, 'utf16le').toString('base64')}'`;
   try { const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(step, 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore' }); p.on('error', () => {}); } catch (e) { log('taskbar guard', e.message); }
 }
-// the taskbar's hide / show in PowerShell: the cached helper DLL when there is one, else a few lines compiled on the spot
+
 function taskbarType() {
   const d = dllPath(), fs = require('fs'), on = v => v ? '$true' : '$false';
   if (d && fs.existsSync(d)) return { load: `Add-Type -Path '${psq(d)}'`, call: v => `[void][XI]::Taskbar(${on(v)})` };
@@ -722,8 +695,8 @@ function taskbarType() {
 function taskbarPs(show) { const t = taskbarType(); return `$ErrorActionPreference = 'SilentlyContinue'; ${t.load}; ${t.call(show)}`; }
 
 const isRunning = () => !!proc;
-// Blackstone's own window handle (decimal string): kept below a running game (see Sink in the helper)
+
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
-// the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
+
 let homeNin = false; const homeFromNintendo = () => homeNin;
 module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

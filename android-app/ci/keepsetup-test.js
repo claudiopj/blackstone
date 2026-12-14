@@ -1,14 +1,3 @@
-// (beta.14) "Updates keep your setup", the parts in main/ (updater.js, keepsetup.js, updateflow.js). Plain Node, no real
-// network (a local server stands in for GitHub), everything in temp folders. Run from setup-test.js. One line per check.
-//   - the release file for this platform, and only from our repos' release download addresses
-//   - the download: size / Content-Length / SHA-256 (digest or SHA256SUMS) checked, redirects only to allowed hosts,
-//     cancel, nothing half-downloaded left behind
-//   - the zip reader (names that climb out refused) and the plan (data\ never, the real exe, only files in the zip)
-//   - the helper end to end on this platform (Windows: PowerShell over a pretend app folder, user files and data\ kept,
-//     a failing copy puts everything back; Linux: sh swaps the AppImage)
-//   - the safety copy (state files only, newest 3 kept), the check after an update, Undo, a half-made change dropped
-//   - installs.json and Bring my setup over (with and without extras, {app} paths, the key store on Windows)
-//   - backup / restore extra parts, with and without keys
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), zlib = require('zlib'), crypto = require('crypto');
 const { spawnSync, spawn } = require('child_process');
@@ -21,7 +10,6 @@ const W = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.wri
 const R = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 const REPOS = ['owner-a/blackstone-beta', 'owner-a/blackstone-source'];
 
-// a small zip writer (stored and deflated entries), as a release zip would be
 const CRC = (() => { if (zlib.crc32) return b => zlib.crc32(b) >>> 0; const T = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; } return b => { let c = 0xffffffff; for (const x of b) c = T[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }; })();
 function makeZip(entries) {
   const parts = [], cds = []; let off = 0;
@@ -38,7 +26,7 @@ function makeZip(entries) {
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 
 (async () => {
-  // ---------- the release file ----------
+
   {
     const url = (repo, tag, name) => `https://github.com/${repo}/releases/download/${tag}/${name}`, tag = 'v1.82.0-beta.15', v = '1.82.0-beta.15';
     const rel = { tag_name: tag, assets: [
@@ -66,7 +54,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     check('Release file: SHA256SUMS lines are read (plain and *binary)', U.sumFor(`${'b'.repeat(64)}  Blackstone-1-windows.zip\n${'c'.repeat(64)} *Blackstone-1-linux.AppImage\n`, 'Blackstone-1-linux.AppImage') === 'c'.repeat(64) && U.sumFor('x', 'y') === '');
   }
 
-  // ---------- the download, against a local server ----------
   {
     const body = crypto.randomBytes(300000), good = sha(body);
     const srv = http.createServer((q, r) => {
@@ -98,7 +85,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     srv.close();
   }
 
-  // ---------- the zip and the plan ----------
   const app = path.join(tmp, "app it's here"), stage = path.join(tmp, 'stage');
   const zipFile = path.join(tmp, 'Blackstone-9-windows.zip');
   fs.writeFileSync(zipFile, makeZip([{ name: 'Blackstone/', data: '' }, { name: 'Blackstone/Blackstone.exe', data: 'MZ new program ' + 'x'.repeat(5000), deflate: true }, { name: 'Blackstone/Start here.txt', data: 'new start here' },
@@ -114,7 +100,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     check('Zip: names that climb out, absolute paths and drive letters are refused before anything is written', [e1, e2, e3, e4].every(x => x === 'zip') && !fs.existsSync(path.join(tmp, 'outside.txt')), JSON.stringify([e1, e2, e3, e4]));
     let noExe = ''; try { U.planWindows({ root: u.root, files: ['Start here.txt'], appRoot: app, realExe: path.join(app, 'B.exe') }); } catch (e) { noExe = e.code; }
     check('Zip: a download without Blackstone.exe is refused', noExe === 'zip');
-    // the same reader on a zip Windows' own tar (bsdtar) makes, as scripts/pack-windows.js does
+
     const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'bsdtar';
     const src = path.join(tmp, 'tarsrc'); W(path.join(src, 'Blackstone', 'Blackstone.exe'), 'MZ' + 'y'.repeat(200000)); W(path.join(src, 'Blackstone', 'licenses', 'b.txt'), 'b');
     const tz = path.join(tmp, 'tar.zip'), t = spawnSync(tar, ['-a', '-c', '-f', tz, '-C', src, 'Blackstone'], { encoding: 'utf8' });
@@ -123,7 +109,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     else console.log('(skipped: no bsdtar here for the packer check)');
   }
 
-  // ---------- the helper, end to end on this platform ----------
   const deadPid = () => { const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }); return +r.stdout; };
   if (process.platform === 'win32') {
     fs.rmSync(app, { recursive: true, force: true });
@@ -139,17 +124,17 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       R(path.join(app, 'Blackstone 1.82.exe')).startsWith('MZ new program') && R(path.join(app, 'Start here.txt')) === 'new start here' && R(path.join(app, 'licenses', 'fonts', 'A.txt')) === 'new licence'
         && R(path.join(app, 'data', 'config.json')) === '{"setupDone":true,"mine":1}' && R(path.join(app, 'ROMS', 'gc', 'game.iso')) === 'my game' && R(path.join(app, 'themes', 'gc', 'logo.png')) === 'my logo' && R(path.join(app, 'licenses', 'only-old.txt')) === 'kept' && R(path.join(app, 'Dolphin', 'Dolphin.exe')) === 'emu'
         && res1.ok === true && res1.to === '1.82.0-beta.15', JSON.stringify({ status: r1.status, err: (r1.stderr || '').slice(0, 300), res1 }));
-    // a copy that can't be done: everything already copied goes back, the old program stays runnable
+
     W(path.join(app, 'Blackstone 1.82.exe'), 'MZ old program'); fs.mkdirSync(path.join(app, 'blocked.txt'), { recursive: true });
     const r2 = run({ kind: 'update', from: '1.82.0-beta.14', to: '1.82.0-beta.15', pairs: [...pairs, [path.join(u.root, 'Start here.txt'), path.join(app, 'blocked.txt')]], keepDir: path.join(tmp, 'keep2'), waitPid: deadPid(), retries: 1, start: null, resultFile: result, logFile: logf }, 'h2');
     const res2 = JSON.parse(R(result) || '{}');
     check('Helper (Windows): when a copy fails, every file already replaced is put back (the old Blackstone still runs) and the error is written for the next start',
       res2.ok === false && !!res2.error && R(path.join(app, 'Blackstone 1.82.exe')) === 'MZ old program' && R(path.join(app, 'Start here.txt')) === 'new start here', JSON.stringify({ status: r2.status, res2, exe: R(path.join(app, 'Blackstone 1.82.exe')) }));
-    // it waits for Blackstone to close
+
     const busy = spawn(process.execPath, ['-e', 'setTimeout(()=>{},2500)']); const t0 = Date.now();
     run({ kind: 'restart', from: 'a', to: 'a', pairs: [], keepDir: path.join(tmp, 'keep3'), waitPid: busy.pid, start: null, resultFile: result, logFile: logf }, 'h3');
     check('Helper (Windows): waits for Blackstone\'s process to end first', Date.now() - t0 >= 2000, Date.now() - t0);
-    // started the way Blackstone starts it (on its own, hidden), it runs to the end
+
     const lr = path.join(tmp, 'launch', 'r.json'); W(path.join(tmp, 'launch', 'src.txt'), 'new'); W(path.join(tmp, 'launch', 'dst.txt'), 'old');
     U.launch(U.windowsScript({ kind: 'restart', from: '1', to: '1', pairs: [[path.join(tmp, 'launch', 'src.txt'), path.join(tmp, 'launch', 'dst.txt')]], keepDir: path.join(tmp, 'launch', 'keep'), waitPid: deadPid(), start: null, resultFile: lr, logFile: path.join(tmp, 'launch', 'l.log') }), { tempDir: path.join(tmp, 'launch') });
     for (let i = 0; i < 60 && !R(lr); i++) await new Promise(r => setTimeout(r, 250));
@@ -168,7 +153,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       s.includes("'C:\\a it''s\\x.exe'") && !/Remove-Item|rmdir|\bdel\b/i.test(s) && l.includes("'/t/it'\\''s new'") && !l.includes('rm -rf /') && !/rm -r/.test(l), s.slice(0, 200));
   }
 
-  // ---------- the safety copy ----------
   const data = path.join(tmp, 'A', 'data'), appA = path.join(tmp, 'A');
   W(path.join(data, 'config.json'), JSON.stringify({ setupDone: true, ui: { favorites: ['x'] }, systems: { gc: { emulator: '{app}\\Dolphin\\Dolphin.exe' } }, keysEnc: { fanart: 'c2VhbGVk' } }));
   W(path.join(data, 'history.json'), '{"gc:a":{"count":3}}'); W(path.join(data, 'art-provenance.json'), '{"a":1}'); W(path.join(data, 'companion.json'), '{"phones":[1]}');
@@ -180,12 +164,12 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     check('Safety copy: the state files and pack / theme definitions only (no caches, log or Chromium files); the newest 3 are kept',
       L.length === 3 && m.version === '1.82.0-beta.14' && JSON.stringify(names) === JSON.stringify(['app/Custom themes/th1/theme.json', 'app/sounds/pack1/pack.json', 'data/art-provenance.json', 'data/companion.json', 'data/config.json', 'data/history.json'])
         && !fs.existsSync(path.join(data, 'backups', '1.82.0-beta.11')), JSON.stringify({ n: L.length, names }));
-    // the first start of the next version: a damaged config.json is put back at once, a missing file is listed
+
     const goodCfg = R(path.join(data, 'config.json')); W(path.join(data, 'config.json'), '{"setupDone":tr'); fs.rmSync(path.join(data, 'art-provenance.json'));
     const c1 = K.checkAfterUpdate({ dataDir: data, appRoot: appA, version: '1.82.0-beta.15' }), c2 = K.checkAfterUpdate({ dataDir: data, appRoot: appA, version: '1.82.0-beta.15' });
     check('After an update: a damaged settings file is put back from the safety copy, anything else missing is listed (once)',
       c1 && c1.fixedConfig && R(path.join(data, 'config.json')) === goodCfg && JSON.stringify(c1.problems) === '["data/art-provenance.json"]' && c2 === null, JSON.stringify({ c1, c2 }));
-    // Undo: the safety copy comes back at the next start
+
     W(path.join(data, 'history.json'), '{}');
     K.stageUndo({ dataDir: data }); const before = R(path.join(data, 'history.json')); const p = K.applyPending({ dataDir: data, appRoot: appA });
     check('Undo the update\'s settings changes: staged, then put in at the next start (history and picks back), nothing left waiting',
@@ -194,7 +178,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     check('A change that was only half made (Blackstone closed while copying) is dropped, not applied', half === null && R(path.join(data, 'history.json')) === '{"gc:a":{"count":3}}' && !fs.existsSync(K.pendingDir(data)));
   }
 
-  // ---------- installs.json and Bring my setup over ----------
   {
     const reg = K.registryFile(path.join(tmp, 'appdata'), 'win32'), regL = K.registryFile('/home/x/.config', 'linux');
     const dataB = path.join(tmp, 'B', 'data'), appB = path.join(tmp, 'B'); W(path.join(dataB, 'config.json'), '{"setupDone":false,"ui":{},"systems":{}}');
@@ -220,7 +203,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       s2 && ap && ap.kind === 'bring' && nc.setupDone === true && nc.ui.favorites[0] === 'x' && R(path.join(dataB, 'thumbs', 't1.jpg')) && R(path.join(appB, 'sounds', 'pack1', 'pack.json')) === '{"name":"Pack"}' && R(path.join(dataB, 'history.json')), JSON.stringify(ap));
   }
 
-  // ---------- backup / restore extra parts, with and without keys ----------
   {
     const flow = require(path.join(ROOT, 'main', 'updateflow'));
     flow.init({ app: { getPath: k => (k === 'userData' ? data : path.join(tmp, k)), isPackaged: false, getVersion: () => '1.82.0-beta.15' }, handle: () => {}, log: () => {}, updates: {}, version: '1.82.0-beta.15', appRoot: () => appA, getCfg: () => null, isGameRunning: () => false, flushConfig: () => {}, send: () => {} });
@@ -231,7 +213,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       plain.state.files['art-provenance.json'] && plain.state.defs['sounds/pack1/pack.json'] && plain.state.defs['Custom themes/th1/theme.json'] && !plain.secrets && !plain.state.files['companion.json'] && !/FAKE-/.test(txt), txt.slice(0, 200));
     check('Backup file with "Include keys and passwords": the keys and the RetroAchievements key are in it, and the paired phones',
       withK.keysIncluded && withK.secrets.keys.fanart === 'FAKE-FANART-KEY' && !('steamgriddb' in withK.secrets.keys) && withK.secrets.ra.key === 'FAKE-RA-KEY' && !!withK.state.files['companion.json'], JSON.stringify(withK.secrets));
-    // restore on "another PC" (an empty folder): its keys come back only from a file that has them
+
     const cur = { keys: { fanart: '', steamgriddb: 'MINE' }, ra: { user: '', key: '' } };
     const a = flow.withKeys(cur, { secrets: withK.secrets }), b = flow.withKeys(cur, {}), c = flow.withKeys(cur, { secrets: { keys: { notAKey: 'x', fanart: 5 } } });
     check('Restore with keys: they come back (to be sealed again here), keys you have and the file lacks are kept; without keys nothing changes',
@@ -243,7 +225,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       n === 3 && JSON.parse(R(path.join(dataC, 'art-provenance.json'))).a === 1 && R(path.join(dataC, 'companion.json')) && R(path.join(appC, 'sounds', 'pack1', 'pack.json')) && !fs.existsSync(path.join(appC, 'Custom themes')) && !fs.existsSync(path.join(dataC, 'config.json')) && !fs.existsSync(path.join(tmp, 'evil.json')), n);
   }
 
-  // ---------- the start (updateflow.early): a waiting change put in, a failed update said, installs.json written ----------
   {
     const flow = require(path.join(ROOT, 'main', 'updateflow')), dataE = path.join(tmp, 'E', 'data'), appE = path.join(tmp, 'E'), appData = path.join(tmp, 'appdataE');
     W(path.join(dataE, 'config.json'), '{"setupDone":true,"ui":{},"systems":{}}'); W(path.join(dataE, 'update', 'result.json'), JSON.stringify({ ok: false, kind: 'update', from: '1.82.0-beta.14', to: '1.82.0-beta.15', error: 'The file is in use.' }));
@@ -257,7 +238,6 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
         && reg.length === 1 && reg[0].dataDir === dataE && reg[0].setupDone === true, JSON.stringify({ notes, reg }));
   }
 
-  // ---------- (beta.14) a Blackstone from before installs.json: found nearby, or its folder chosen ----------
   {
     const dl = path.join(tmp, 'N', 'Downloads'), desk = path.join(tmp, 'N', 'Desktop');
     const old12 = path.join(dl, 'Blackstone-1.82.0-beta.12-windows', 'Blackstone'), old11 = path.join(desk, 'Blackstone-old'), deep = path.join(dl, 'Stuff', 'Blackstone');

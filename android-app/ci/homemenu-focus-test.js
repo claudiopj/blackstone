@@ -1,6 +1,6 @@
-// (beta.14) The in-game Home menu over Azahar: its fullscreen OpenGL game hides any window over it, so the menu takes
-// the focus once the game is paused and gives it back on Resume. Over Dolphin nothing changes; over a media app the menu
-// still takes the focus at once. Plain Node: electron and the controller helper are stand-ins.
+
+
+
 'use strict';
 const path = require('path');
 const Module = require('module');
@@ -34,7 +34,7 @@ const check = (name, ok, info) => { console.log((ok ? '✅ ' : '❌ ') + name + 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  // Azahar (3DS)
+
   hm.begin({ systemId: 'n3ds', exe: 'C:\\Emus\\Azahar\\azahar.exe', title: 'Metroid' }); hm.ready();
   events.length = 0; await hm.open(); await wait(20);
   const pauseAt = events.indexOf('keys f4'), focusAt = events.indexOf('focus 1234');
@@ -43,7 +43,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('Azahar: Resume unpauses and gives the game the focus back (pointer parked)', events.includes('keys f4') && events.includes('front park') && events.includes('focusable false'), events.join(', '));
   hm.end();
 
-  // Dolphin (GameCube): unchanged, the menu never takes the focus
+
   hm.begin({ systemId: 'gc', exe: 'C:\\Emus\\Dolphin\\Dolphin.exe', title: 'Wind Waker' }); hm.ready();
   events.length = 0; await hm.open(); await wait(20);
   check('Dolphin: paused (F10), the menu does not take the focus', events.includes('keys f10') && !events.some(e => e.startsWith('focus ')), events.join(', '));
@@ -51,7 +51,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('Dolphin: Resume does not move the focus', events.includes('keys f10') && !events.some(e => e.startsWith('front')), events.join(', '));
   hm.end();
 
-  // A media app: the menu takes the focus at once; Resume gives it back keeping the pointer
+
   hm.begin({ systemId: 'media', exe: 'C:\\Apps\\Stremio\\stremio.exe', title: 'Stremio' }); hm.ready();
   events.length = 0; await hm.open(); await wait(20);
   check('Media app: the menu takes the focus at once', events[0] === 'focusable true' && events.includes('focus 1234'), events.join(', '));

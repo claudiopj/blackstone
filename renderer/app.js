@@ -1705,8 +1705,9 @@ function slotPose(s){if(!s||!s.el||!s.el.isConnected||!s.img)return null;const f
 
 function relight(e){if(!e||!e.classList.contains("lift"))return;e.classList.add("glowfade");e.classList.remove("lift");clearTimeout(e._gl);e._gl=setTimeout(()=>e.classList.remove("glowfade"),450)}
 function unhold(e,fade){if(!e)return;if(!e.classList.contains("held")){relight(e);return}if(fade){e.classList.add("unhold");clearTimeout(e._uh);e._uh=setTimeout(()=>e.classList.remove("unhold"),260)}e.classList.remove("held");relight(e)}
-function openInspect(){uiCrumb("Inspect");
+async function openInspect(){uiCrumb("Inspect");
   const g=curGame(),s=pickShelf();if(!g||g.kind!=="rom"||sysBusy()||(mode!=="browse"&&mode!=="details"))return;
+  if(window.BS_LOAD&&!(window.Inspect3D&&Inspect3D.available())){try{await window.BS_LOAD.threeD()}catch{}}
   detailsBack=mode==="details"?g:null;closeDetails(true);mode="inspect";clearTimeout(isp.wd);const tok=++isp.tok;
   const el=$("inspect"),style=STYLE[s.id]||STYLE.media,m=MEDIA[s.id]||MEDIA.wii;
   const ch=Math.min(innerHeight*.58,innerWidth*.34/style.ratio),cw=ch*style.ratio;
@@ -3606,8 +3607,10 @@ function museumData(){
 
 function musArtOf(g){const a=g&&g.art||{};return {spine:a.spine||null,back:a.back?(/^bsfile:/.test(a.back)?a.back+(a.back.includes("?")?"&":"?")+"t=1024":a.back):null,disc:a.disc||null,boxFull:!!(a.front&&a.back&&a.spine)}}
 let musOpenTok=0;
-function openMuseum(at){uiCrumb("Museum");
-  if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;if(!window.Museum||!Museum.available()){toast("The museum needs WebGL, which isn't available here");return}
+async function openMuseum(at){uiCrumb("Museum");
+  if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;
+  if(window.BS_LOAD){try{await window.BS_LOAD.threeD()}catch{}}
+  if(!window.Museum||!Museum.available()){toast("The museum needs WebGL, which isn't available here");return}
   if(!allShelves.some(sh=>(sh.kind==="console"||sh.kind==="steam")&&sh.items.some(isGame))){toast("Nothing on the shelves yet");return}
   closeDetails(true);musLaunch=null;
 
@@ -3941,7 +3944,7 @@ setInterval(attractCheck,5000);
 
 
 const warmStart=performance.now();
-(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse")return warmLater();if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})();
+(function warmLater(){setTimeout(()=>{const go0=()=>{if(mode!=="browse")return warmLater();if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()};if(window.BS_LOAD&&!(window.Museum&&Museum.available()))window.BS_LOAD.threeD().then(go0).catch(go0);else go0()},2500)})();
 
 
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;

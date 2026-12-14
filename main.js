@@ -232,6 +232,9 @@ function log(...a) {
 }
 process.on('uncaughtException', e => log('ERROR', e && e.stack || e));
 process.on('unhandledRejection', e => log('ERROR', e && e.stack || e));
+let __bootT0 = Date.now(), __bootMarks = [];
+const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms'); };
+const bootLog = () => { try { log('startup:', __bootMarks.join(' ')); } catch {} __bootMarks = []; };
 log('Starting Blackstone', app.getVersion());
 if (linux.isLinux) { steamdeck.init({ log }); linuxpad.init({ log }); const d = steamdeck.info(); log('Linux start:', d.deck ? 'Steam Deck' : 'PC', '| started by Steam:', d.steam, '| Game Mode:', d.gameMode, '| options:', d.flags.join(' ') || 'none'); }
 
@@ -383,9 +386,10 @@ function createWindow() {
     title: 'Blackstone',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  win.once('ready-to-show', () => { if (alive() && !win.isVisible()) win.show(); });
+  win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible()) win.show(); });
   setTimeout(() => { if (alive() && !win.isVisible()) win.show(); }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   try { let hungAt = 0; win.on('unresponsive', () => { hungAt = Date.now(); log('The screen stopped answering (last:', lastWhat() + ')'); }); win.on('responsive', () => { if (hungAt) log('The screen answers again after', Date.now() - hungAt, 'ms'); hungAt = 0; }); } catch {}
@@ -3366,7 +3370,7 @@ handle('companion:pin', () => companion.renewPin());
 
 function denyPermissions(ses) { try { ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'fullscreen')); ses.setPermissionCheckHandler((wc, perm) => perm === 'fullscreen'); } catch {} }
 app.on('session-created', denyPermissions);
-if (firstInstance) app.whenReady().then(() => { try { startUp(); } catch (e) {
+if (firstInstance) app.whenReady().then(() => { bootMark('ready'); try { startUp(); } catch (e) {
 
   log('ERROR starting', e && e.stack || e);
   try { dialog.showErrorBox('Blackstone could not start', `${e && e.message || e}\n\nDetails are in data\\blackstone.log. Blackstone needs to be able to write to its own folder.`); } catch {}
@@ -3380,6 +3384,7 @@ function startUp() {
   emusetup.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); racores.init({ log }); previews.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); ytclips.init({ log, dataDir: app.getPath('userData') }); addgames.init({ log });
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
   protocol.handle('bsfile', serveFile);
+  bootMark('cfg');
   createWindow();
 
 
@@ -3412,9 +3417,10 @@ function startUp() {
   manuals.init(log); archive.init(log); manuals.setStore(path.join(app.getPath('userData'), 'manual-auto.json')); manuals.setRejectStore(path.join(app.getPath('userData'), 'manual-rejects.json'));
   manuals.setShrink(shrinkPage);
   manualcoll.init({ cacheDir: path.join(app.getPath('userData'), 'boxart-cache'), memoFile: path.join(app.getPath('userData'), 'manual-collections.json'), log });
+  bootMark('subs'); bootLog();
   initCompanion();
-  setTimeout(watchShelf, 4000);
-  setTimeout(() => { wmReady = true; wmStart(); }, 3000);
+  setTimeout(watchShelf, 1500);
+  setTimeout(() => { wmReady = true; wmStart(); }, 500);
   nx2.setMemoFile(path.join(app.getPath('userData'), 'sw2-builds.json'));
   setTimeout(() => makeBacks(CONSOLES.map(c => c.id)).then(() => makeSpines(CONSOLES.map(c => c.id))), 90000);
 

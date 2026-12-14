@@ -3374,11 +3374,13 @@ if (firstInstance) app.whenReady().then(() => { try { startUp(); } catch (e) {
 } });
 function startUp() {
   if (session && session.defaultSession) denyPermissions(session.defaultSession);
-  try { updateflow.early(); } catch (e) { log('Keep setup at start:', e.message); }
   config.init(app.getPath('userData'), log);
+  try { updateflow.early(); } catch (e) { log('Keep setup at start:', e.message); }
   arcadenames.init(app.getPath('userData'), log);
   emusetup.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); racores.init({ log }); previews.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); ytclips.init({ log, dataDir: app.getPath('userData') }); addgames.init({ log });
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
+  protocol.handle('bsfile', serveFile);
+  createWindow();
 
 
   if (linux.isLinux && steamdeck.info().deck && !cfg.ui.deckScaled) { cfg = { ...cfg, ui: { ...cfg.ui, uiScale: Math.max(1.15, +cfg.ui.uiScale || 1), deckScaled: true } }; try { persistCfg(cfg); log('Steam Deck: Interface size starts at', cfg.ui.uiScale); } catch {} }
@@ -3410,8 +3412,6 @@ function startUp() {
   manuals.init(log); archive.init(log); manuals.setStore(path.join(app.getPath('userData'), 'manual-auto.json')); manuals.setRejectStore(path.join(app.getPath('userData'), 'manual-rejects.json'));
   manuals.setShrink(shrinkPage);
   manualcoll.init({ cacheDir: path.join(app.getPath('userData'), 'boxart-cache'), memoFile: path.join(app.getPath('userData'), 'manual-collections.json'), log });
-  protocol.handle('bsfile', serveFile);
-  createWindow();
   initCompanion();
   setTimeout(watchShelf, 4000);
   setTimeout(() => { wmReady = true; wmStart(); }, 3000);

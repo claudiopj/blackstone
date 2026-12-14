@@ -381,13 +381,13 @@ function createWindow() {
     width: 1600, height: 900, ...(seamless.savedBounds() || startBounds()),
     fullscreen: !WINDOWED && seamless.startFullscreen(cfg.ui.startFullscreen),
     backgroundColor: '#07070c',
-    show: true,
+    show: false,
     autoHideMenuBar: true,
     title: 'Blackstone',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.once('ready-to-show', () => { bootMark('window'); bootLog(); if (alive() && !win.isVisible()) win.show(); });
-  setTimeout(() => { if (alive() && !win.isVisible()) { bootMark('window-fallback'); bootLog(); win.show(); } }, 4000);
+  setTimeout(() => { if (alive() && !win.isVisible()) win.show(); }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.once('did-finish-load', () => { bootMark('loaded'); bootLog(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

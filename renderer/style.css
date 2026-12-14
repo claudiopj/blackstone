@@ -127,7 +127,9 @@ body.shine-off .sheen{display:none}
 .slot.flick{filter:drop-shadow(0 0 18px rgba(255,255,255,.3))}
 @keyframes flick{0%{opacity:0;background-position:120% 120%}20%{opacity:1}100%{opacity:0;background-position:-30% -30%}}
 
-#app.attract .hud-top,#app.attract .hints,#app.attract .info,#app.attract .sel-halo{opacity:0;transition:opacity 1.6s}
+#app.attract .hud-top,#app.attract .hints,#app.attract .sel-halo,#app.attract #scene,#app.attract .floor{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1.6s,visibility 0s 1.6s}
+#app.attract .info{opacity:1;visibility:visible;transition:opacity 1.6s}
+#app.attract .g-meta{display:none}
 #app.attract .slot{transition:transform 2.6s cubic-bezier(.45,0,.2,1),opacity 1.4s}
 #app.attract .vignette{opacity:1}
 @keyframes sheen{to{transform:translateX(488%) skewX(-14deg)}}

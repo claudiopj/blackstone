@@ -2864,7 +2864,7 @@ function qsSwatch(id){if(QS_SW.has(id))return QS_SW.get(id);try{const g=curGame(
 function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   {const seen=new Set();const emus=allShelves.filter(sh=>{if(!sh||sh.kind!=="console"||!sh.hasEmulator||!sh.emulator)return false;const k=String(sh.emulator).toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
    const opts=emus.map(sh=>[sh.id,sh.emulatorName||sh.name]);
-   out.push({id:"emus",icon:QS_I.cube,lbl:"Emuladores",val:()=>String(emus.length),lines:()=>[opts.length?{k:"emu",l:"Emuladores encontrados",opts}:{k:"note",note:"Nenhum emulador encontrado."}]});}
+   out.push({id:"emus",icon:QS_I.cube,lbl:"Emulators",val:()=>String(emus.length),lines:()=>[opts.length?{k:"emu",l:"Emulators found",opts}:{k:"note",note:"No emulator found."}]});}
 
   if(g)out.push(addCan(g)?{id:"acts",lines:()=>{const x=qsGame();return x?addLines(x):[]}}:{id:"acts"});
 
@@ -3071,7 +3071,7 @@ function qsChoose(){const f=qsFocusEl();if(!f)return;const k=f.dataset.k,v=f.dat
   if(k==="addto"){addPick(qsGame(),v);return}
   if(k==="go"){qmClose(true);play_("open");if(v==="achg")openAchievements();else if(v==="rasetup")Setup.open({page:"ra"});return}
   if(k==="pow"){qmClose(true);if(v==="quit")api.quit("quick menu: Power → Exit");else if(api.power)api.power(v);return}
-  if(k==="emu"){qmClose(true);play_("open");Promise.resolve(api.launchEmulator(v)).catch(e=>toast((e&&e.message)||"Não foi possível abrir o emulador"));return}
+  if(k==="emu"){qmClose(true);play_("open");Promise.resolve(api.launchEmulator(v)).catch(e=>toast((e&&e.message)||"Couldn't open the emulator"));return}
   if(k==="song"){if(window.Sound&&Sound.nextSong){Sound.nextSong("shelf");play_("tick",{dir:1})}qsSoft();return}
   if(k==="themes"){qmClose(true);if(window.BS_THEMES)BS_THEMES.open({from:"qm"});return}
   if(k==="scr"){if(v!==qsScr()){ui.screenMode=v;play_("open");Promise.resolve(api.setScreenMode(v)).catch(e=>toast((e&&e.message)||"Couldn't switch the screen mode"))}qsSoft();return}
@@ -5107,15 +5107,15 @@ function dvBuild(){
       const r=await api.gameTrainerPick(g.id);
       if(r&&r.trainer){
         if(cfgInfo){cfgInfo.config.games=Object.assign({},cfgInfo.config.games);const o=Object.assign({},cfgInfo.config.games[g.id]||{});o.trainer=r.trainer;cfgInfo.config.games[g.id]=o}
-        dvTrainerPaint();toast("Trainer vinculado");
+        dvTrainerPaint();toast("Trainer linked");
       }
     }catch(e){toast(String(e&&e.message||e))}
   });
   trB.addEventListener("contextmenu",async e=>{
     e.preventDefault();const g=curGame();if(!g||!isGame(g))return;
     const t=cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id]&&cfgInfo.config.games[g.id].trainer;
-    if(!t)return;if(!confirm(`Remover trainer?\n${t}`))return;
-    try{await api.gameTrainerClear(g.id);if(cfgInfo&&cfgInfo.config.games[g.id]){const o=Object.assign({},cfgInfo.config.games[g.id]);delete o.trainer;if(Object.keys(o).length)cfgInfo.config.games[g.id]=o;else delete cfgInfo.config.games[g.id]}dvTrainerPaint();toast("Trainer removido")}catch(ex){toast(String(ex&&ex.message||ex))}
+    if(!t)return;if(!confirm(`Remove trainer?\n${t}`))return;
+    try{await api.gameTrainerClear(g.id);if(cfgInfo&&cfgInfo.config.games[g.id]){const o=Object.assign({},cfgInfo.config.games[g.id]);delete o.trainer;if(Object.keys(o).length)cfgInfo.config.games[g.id]=o;else delete cfgInfo.config.games[g.id]}dvTrainerPaint();toast("Trainer removed")}catch(ex){toast(String(ex&&ex.message||ex))}
   });
   const mb=$("dMoreBtn");mb.classList.add("dv-round");mb.setAttribute("aria-label","More");mb.title="More: the manual, the case, the emulator, box art, rename, My shelves, hide";mb.before(artB);mb.before(renB);mb.before(fav);mb.before(trB);
   {const ae=$("dActEnd");if(ae)["dManual","dInspect","dGameEmu","dBoxArt","dBoxArtPc","dRename","dAddTo","dCols","dHide","dChooseManual","dEmu","dTrailerPick"].forEach(id=>{const b=$(id);if(b)ae.before(b)})}
@@ -5204,7 +5204,7 @@ function dvFavPaint(){const b=$("dFav"),g=curGame();if(!b)return;const ok=!!g&&i
   const q=$("dBoxArtQuick");if(q)q.hidden=!(g&&((g.kind==="rom"&&api.artStudio)||(g.kind==="steam"&&api.pcCoverOptions)));
   const rq=$("dRenameQuick");if(rq)rq.hidden=!(g&&api.renameGame&&((g.kind==="rom"&&g.file)||g.kind==="steam"));
   b.setAttribute("aria-label",on?"Remove from favorites":"Add to favorites");b.title=on?"In your favorites (H takes it out)":"Add to your favorites (H)"}
-function dvTrainerPaint(){const b=$("dTrainerQuick"),g=curGame();if(!b)return;const ok=!!g&&isGame(g);if(!ok){b.hidden=true;return}b.hidden=false;const has=cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id]&&cfgInfo.config.games[g.id].trainer;b.classList.toggle("set",!!has);b.title=has?`Trainer: ${has} (clique para alterar, botão direito para remover)`:"Vincular Trainer (.exe)";b.setAttribute("aria-label",has?"Trainer vinculado":"Vincular Trainer")}
+function dvTrainerPaint(){const b=$("dTrainerQuick"),g=curGame();if(!b)return;const ok=!!g&&isGame(g);if(!ok){b.hidden=true;return}b.hidden=false;const has=cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id]&&cfgInfo.config.games[g.id].trainer;b.classList.toggle("set",!!has);b.title=has?`Trainer: ${has} (click to change, right-click to remove)`:"Link Trainer (.exe)";b.setAttribute("aria-label",has?"Trainer linked":"Link Trainer")}
 
 function dvStatusPaint(g){const b=$("dvStatus");if(!b)return;const e=DV_STATUS.find(x=>x[0]===statusOf(g))||DV_STATUS[0];b.dataset.v=e[0];b.firstChild.textContent=e[1];
   b.setAttribute("aria-label",`Status: ${e[1]}. Press for the next one`);b.title=`Status: ${e[1]} (press for the next one)`}

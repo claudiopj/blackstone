@@ -2116,7 +2116,7 @@ async function launchTrainerForId(id) {
   const file = paths.expand(exe.replace(/^"(.*)"$/, '$1'));
   if (!paths.isFile(file)) {
     log('Trainer not found', key, file);
-    if (alive()) win.webContents.send('app:notice', `Trainer não encontrado: ${file}`);
+    if (alive()) win.webContents.send('app:notice', `Trainer not found: ${file}`);
     return;
   }
   try {

@@ -121,7 +121,7 @@ function create(deps = {}) {
   }
 
   function schedule(w, ms) { if (w.timer) d.clearTimeout(w.timer); w.timer = d.setTimeout(() => { w.timer = null; tick(w); }, ms); }
-  function keepLaunchApps(w) { if (!w || !w.launchPids || !w.launchPids.size) return; const live = new Map(); for (const [pid, info] of w.launchPids) { if (info && (info.why === 'trainer' || /ubisoft|uplay|steam|epic|origin|eadesktop|xbox|gog|galaxy/i.test((info.name || '') + ' ' + (info.exe || '')))) { live.set(pid, info); continue; } if (d.alive(pid)) live.set(pid, info); } w.launchPids = live; }
+  function keepLaunchApps(w) { if (!w || !w.launchPids || !w.launchPids.size) return; const live = new Map(); for (const [pid, info] of w.launchPids) { const name = info && (info.name || W.basename(info.exe || '')); const isTrainer = info && info.why === 'trainer'; const isStore = /ubisoft|uplay|steam|epic|origin|eadesktop|xbox|gog|galaxy/i.test(name + ' ' + (info && info.exe || '')); if (isTrainer || isStore) { live.set(pid, info); continue; } if (d.alive(pid)) live.set(pid, info); } w.launchPids = live; }
   function launchSeen(w, list) {
     if (!w || w.closing) return;
     const byPid = new Map((list || []).map(p => [p.pid, p]));

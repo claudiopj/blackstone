@@ -126,6 +126,7 @@ function create(deps = {}) {
     const byPid = new Map((list || []).map(p => [p.pid, p]));
     const kids = new Map();
     for (const p of list || []) { if (p.ppid > 0) { if (!kids.has(p.ppid)) kids.set(p.ppid, []); kids.get(p.ppid).push(p.pid); } }
+    const fresh = [];
     const add = (pid, why) => {
       if (!pid || pid <= 4 || pid === d.selfPid || w.basePids.has(pid) || w.pids.has(pid) || w.launchPids.has(pid)) return;
       const p = byPid.get(pid); if (!p) return;
@@ -133,6 +134,7 @@ function create(deps = {}) {
       if (isNeverClose(name) || isNeverClose(W.basename(p.exe || ''))) return;
       if (!p.exe && !p.ppid) return;
       w.launchPids.set(pid, { pid, name, exe: p.exe || '', ppid: p.ppid || 0, why: why || '' });
+      fresh.push(pid);
       d.log('game watch: launch app detected', pid, name || p.exe);
     };
     if (w.trainerExe) {
@@ -149,12 +151,8 @@ function create(deps = {}) {
       const q = [...w.launchPids.keys()], seen = new Set(q);
       while (q.length) { const r = q.shift(); for (const c of kids.get(r) || []) { if (!seen.has(c)) { seen.add(c); q.push(c); add(c, 'launch-child'); } } }
     }
-    if (w.launchPids.size > T.launchMax) {
-      const keep = new Map([...w.launchPids.entries()].slice(-T.launchMax));
-      d.log('game watch: launch apps capped at', T.launchMax, '(oldest dropped)');
-      w.launchPids = keep;
-    }
-    try { w.emit('launch-apps', [...w.launchPids.values()]); } catch {}
+    if (w.launchPids.size > T.launchMax) { const entries = [...w.launchPids.entries()], keep = new Map(entries.slice(-T.launchMax)), dropped = entries.slice(0, entries.length - T.launchMax); for (const [pid] of dropped) { if (fresh.includes(pid)) continue; const p = byPid.get(pid); if (p && !p.exe) w.basePids.add(pid); } d.log('game watch: launch apps capped at', T.launchMax, '(oldest dropped)'); w.launchPids = keep; }
+    if (fresh.length) { const freshSet = new Set(fresh); try { w.emit('launch-apps', [...w.launchPids.values()].filter(a => freshSet.has(a.pid))); } catch {} }
   }
   function launchCleanup(w) {
     if (!w || !w.launchPids || !w.launchPids.size) return [];

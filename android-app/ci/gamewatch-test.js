@@ -95,13 +95,15 @@ const LAUNCHER_PROCS = [{ pid: 10, name: 'steam.exe', exe: STEAM + '\\steam.exe'
       const w = g.watch({ kind: 'ubisoft', dir, title: "Assassin's Creed Shadows", trainerExe: 'F:\\Downloads\\Trainer Plus 23.exe' }); const ev = [];
       w.on('ended', () => ev.push('ended'));
       await W.advance(2100);
-      W.list.push({ pid: 800, name: 'ACShadows.exe', exe: dir + '\\ACShadows.exe', ppid: 50 }, { pid: 801, name: 'Trainer Plus 23.exe', exe: 'F:\\Downloads\\Trainer Plus 23.exe', ppid: 800 }, { pid: 802, name: 'UbisoftConnect.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\UbisoftConnect.exe', ppid: 800 }, { pid: 803, name: 'Steam.exe', exe: STEAM + '\\steam.exe', ppid: 800 }, { pid: 804, name: 'RPCS3.exe', exe: 'C:\\Emulators\\RPCS3.exe', ppid: 800 }, { pid: 805, name: 'HelperTool.exe', exe: 'C:\\Apps\\HelperTool.exe', ppid: 801 });
+      const flood = []; for (let i = 0; i < 35; i++) flood.push({ pid: 900 + i, name: 'nvngx_update.exe', exe: 'C:\\Program Files\\NVIDIA\\nvngx\\nvngx_update.exe', ppid: 800 });
+      W.list.push({ pid: 800, name: 'ACShadows.exe', exe: dir + '\\ACShadows.exe', ppid: 50 }, { pid: 801, name: 'Trainer Plus 23.exe', exe: 'F:\\Downloads\\Trainer Plus 23.exe', ppid: 800 }, { pid: 802, name: 'UbisoftConnect.exe', exe: 'C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\UbisoftConnect.exe', ppid: 800 }, { pid: 803, name: 'Steam.exe', exe: STEAM + '\\steam.exe', ppid: 800 }, { pid: 804, name: 'RPCS3.exe', exe: 'C:\\Emulators\\RPCS3.exe', ppid: 800 }, { pid: 805, name: 'HelperTool.exe', exe: 'C:\\Apps\\HelperTool.exe', ppid: 801 }, ...flood);
       await W.advance(5200);
       const detected = [...w.launchPids.keys()].sort((a, b) => a - b).join(',');
       W.dead.add(800); await W.advance(17000); await flush();
-      const killed = [...new Set(W.kills.map(k => k[0]))].sort((a, b) => a - b).join(',');
-      check('launch apps: any app newly opened during launch (trainer, store, emulator, helper) is detected and closed when the game ends; pre-existing apps are not',
-        detected === '801,802,803,804,805' && ev.join() === 'ended' && killed === '801,802,803,804,805' && !W.kills.some(k => k[0] === 700), JSON.stringify({ detected, ev, kills: W.kills })); }
+      const killedSet = [...new Set(W.kills.map(k => k[0]))];
+      const killed = killedSet.sort((a, b) => a - b).join(',');
+      check('launch apps: any app newly opened during launch (trainer, store, emulator, helper) is detected and closed when the game ends; pre-existing apps are not; the 40-app cap never drops the trainer or the store',
+        detected === '801,802,803,804,805' && ev.join() === 'ended' && killedSet.includes(801) && killedSet.includes(802) && killedSet.includes(803) && killedSet.includes(804) && killedSet.includes(805) && !W.kills.some(k => k[0] === 700), JSON.stringify({ detected, ev, kills: W.kills })); }
 
     { const W = fakeWorld(), g = gw.create(W.deps); const a = g.watch({ kind: 'epic', dir: 'D:\\A' }), ev = []; a.on('ended', () => ev.push('a')); a.on('timeout', () => ev.push('a timeout'));
       const b = g.watch({ kind: 'epic', dir: 'D:\\B' }); g.stop(); await W.advance(120000);

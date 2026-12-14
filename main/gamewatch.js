@@ -82,7 +82,7 @@ function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { ret
 function kill(pid, force) {
   if (process.platform === 'linux') { try { process.kill(pid, force ? 'SIGKILL' : 'SIGTERM'); } catch {} return; }
   if (process.platform !== 'win32') return;
-  try { const c = execFile('taskkill', ['/PID', String(pid), ...(force ? ['/T', '/F'] : [])], { windowsHide: true }, () => {}); c.on('error', () => {}); } catch {}
+  try { const c = execFile('taskkill', ['/PID', String(pid), ...(force ? ['/T', '/F'] : ['/T'])], { windowsHide: true }, () => {}); c.on('error', () => {}); } catch {}
 }
 
 
@@ -158,17 +158,21 @@ function create(deps = {}) {
     if (!w || !w.launchPids || !w.launchPids.size) return [];
     const list = [...w.launchPids.values()];
     w.launchPids.clear();
+    let asked = 0;
     for (const p of list) {
       if (!p.pid || p.pid === d.selfPid || w.pids.has(p.pid)) continue;
       if (isNeverClose(p.name) || isNeverClose(W.basename(p.exe || ''))) continue;
       if (!d.alive(p.pid)) continue;
-      d.log('game watch: closing the launch app', p.pid, p.name || p.exe);
+      if (asked === 0) d.log('game watch: closing', list.filter(x => x && x.pid && d.alive(x.pid) && !isNeverClose(x.name || '')).map(x => x.name || x.exe).join(', '));
       d.kill(p.pid, false);
+      asked++;
     }
     if (w.launchForceT) d.clearTimeout(w.launchForceT);
     w.launchForceT = d.setTimeout(() => {
       w.launchForceT = null;
-      for (const p of list) { if (p.pid && p.pid !== d.selfPid && d.alive(p.pid) && !isNeverClose(p.name) && !isNeverClose(W.basename(p.exe || ''))) { d.log('game watch: forcing the launch app closed', p.pid, p.name || p.exe); d.kill(p.pid, true); } }
+      let forced = 0;
+      for (const p of list) { if (p.pid && p.pid !== d.selfPid && d.alive(p.pid) && !isNeverClose(p.name) && !isNeverClose(W.basename(p.exe || ''))) { d.kill(p.pid, true); forced++; } }
+      if (forced) d.log('game watch: forcing', forced, 'launch app(s) closed');
     }, 3000);
     if (w.launchForceT && w.launchForceT.unref) try { w.launchForceT.unref(); } catch {}
     return list;
@@ -285,7 +289,7 @@ function create(deps = {}) {
 
   function poke() { const w = cur; if (w && !w.busy) schedule(w, 0); }
 
-  return { watch, stop, close, poke, active: () => cur, polling: () => !!(cur && (cur.timer || cur.busy)) };
+  return { watch, stop, close, poke, active: () => cur, polling: () => !!(cur && (cur.timer || cur.busy)), init: c => { if (c && typeof c.log === 'function') d.log = c.log; } };
 }
 
 module.exports = Object.assign(create(), { create, steamInstallDir, under, isLauncher, isNeverClose, parseList, linuxProcs, readers: { readRunningAppId, listProcesses }, LAUNCHERS, HELPERS, NEVER_CLOSE });

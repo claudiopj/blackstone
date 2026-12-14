@@ -824,6 +824,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   progress: (phase, title) => { try { if (alive()) win.webContents.send('run:progress', { phase: String(phase || ''), title: String(title || '') }); } catch {} },
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what));
+try { gamewatch.init && gamewatch.init({ log }); } catch {}
 
 let pendingPower = null, lastPadOpts = null, runKind = null;
 

@@ -23,7 +23,10 @@
       return p3d;
     },
     settings: function () {
-      if (!pset) pset = Promise.all([load('js/settings/setup.js'), load('js/settings/settings.js')]);
+      if (!pset) pset = Promise.all([load('js/settings/setup.js'), (function () {
+        var seq = ['js/settings/core.js', 'js/settings/devices.js', 'js/settings/accounts.js', 'js/settings/consoles.js', 'js/settings/pages.js', 'js/settings/engine.js', 'js/settings/updates.js', 'js/settings/previews.js', 'js/settings/shelf.js', 'js/settings/art.js', 'js/settings/artpick.js', 'js/settings/manual.js', 'js/settings/render.js', 'js/settings/ui.js'];
+        return seq.reduce(function (p, src) { return p.then(function () { return load(src); }); }, Promise.resolve());
+      })()]);
       return pset;
     }
   };

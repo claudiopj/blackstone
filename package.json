@@ -37,11 +37,11 @@
     },
     "win": {
       "target": "portable",
-      "icon": "renderer/app-icon.png"
+      "icon": "renderer/assets/app-icon.png"
     },
     "linux": {
       "target": "AppImage",
-      "icon": "renderer/app-icon.png",
+      "icon": "renderer/assets/app-icon.png",
       "category": "Game",
       "synopsis": "TV-style launcher for emulators and Steam",
       "artifactName": "Blackstone-${version}-linux.${ext}"

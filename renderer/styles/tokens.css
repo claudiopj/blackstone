@@ -1,0 +1,12 @@
+:root{
+  --ink:#f3f5fb;
+  --ink-dim:rgba(243,245,251,.62);
+  --glass:rgba(8,10,20,.46);
+  --line:rgba(255,255,255,.16);
+  --tri:#3fd0b6; --sq:#ee8fd6; --cross:#86a8ff; --circ:#ff7a7a;
+  --ok:#5fe0a0;--warn:#ffcf6b;--bad:#ff8a8a;--field:rgba(255,255,255,.06);
+  --ui:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --bw:240px; --bh:340px; --bd:24px; --edge:6px; --cw:240px; --ch:340px; --cd:24px; --ce:6px;
+  --case:#141418; --case-side:#0b0b0e; --spine-ink:#e6e6ee; --sel-glow:rgba(120,140,255,.45);
+  color-scheme:dark;
+}

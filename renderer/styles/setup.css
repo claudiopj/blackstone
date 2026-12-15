@@ -1,4 +1,3 @@
-:root{--ok:#5fe0a0;--warn:#ffcf6b;--bad:#ff8a8a;--field:rgba(255,255,255,.06)}
 body{margin:0;font-family:var(--ui)}
 .hud-buttons{display:flex;gap:6px}
 .l-note b{color:var(--ink)}

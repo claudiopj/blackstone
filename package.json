@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "windowed": "electron . --windowed",
+    "check": "node scripts/check-renderer.js",
     "dist": "electron-builder --win portable",
     "dist:linux": "electron-builder --linux AppImage --publish never"
   },

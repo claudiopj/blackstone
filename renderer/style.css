@@ -119,6 +119,8 @@ body.shine-off .sheen{display:none}
 .slot.rolling .box{animation:roll .32s ease-in-out infinite}
 @keyframes roll{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .f-front img,.f-back img{transition:opacity .35s}
+@keyframes artIn{0%{opacity:0;filter:blur(6px) brightness(1.25)}55%{opacity:.96}100%{opacity:1;filter:none}}
+.art-in{animation:artIn .5s ease-out}
 .slot.unreveal .f-front img{opacity:0}
 
 .slot.flick .sheen::before{content:"";position:absolute;inset:-20%;mix-blend-mode:screen;pointer-events:none;

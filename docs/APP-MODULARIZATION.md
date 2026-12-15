@@ -16,10 +16,13 @@ Done:
 | folders | 8bc7b2e | `renderer/{styles,pages,assets}/`, `renderer/js/{boot,core,audio,themes,features,settings,museum3d,workers}/`; refs fixed in `index.html`, `bs-load.js`, workers, `main.js`, `main/homemenu.js`, `android-app/copy-web.js`, `android-app/ci/*`, `scripts/release-notes.js` |
 | app.js split | 559b78e | 5,605 lines → 39 classic-script modules on `window.BS` (+`BS.S` state object); `js/app.js` is now the 21-line boot module; load order in `index.html` |
 | styles tokens | acb2a77 | `styles/tokens.css` (one `:root`); `:root` removed from `style.css`/`setup.css` |
+| museum.js split | dfca859 | `js/museum3d/museum.js` (core: lights/state/helpers) + `room`, `models`, `delivery`, `shelfart`, `movies`, `tv`, `reader`, `loop`, `api` on `window.BSM`; `bs-load.js` loads them in order |
+| settings.js split | d8915ae | `js/settings/{core,devices,accounts,consoles,pages,engine,updates,previews,shelf,art,artpick,manual,render,ui}.js` on `window.BSS`; `ui.js` defines `window.Settings`; `bs-load.js` loads them in order; `customshelf-test.js` reads the folder |
+| main.js split | c7c9fe7 | 221 `handle()`/`ipcMain.on` registrations moved to `main/ipc/{app,art,audio,companion,games,library,preview,ra,romm,shelf,stremio,themes}.js` (one file per domain, `module.exports = function (CTX) {...}`); `main.js` keeps definitions and builds `CTX` (383 props + 113 state getters/setters) at the end |
 
 How the split works: `core/core.js` creates `window.BS = {}`, `BS.S = {}` (218 state fields) and `BS.core` (36 helpers: `api`, `$`, `safe`, `cur`, `curGame`, `st`, `isGame`, `play_`, formats…). Every other file is `(function(){ "use strict"; const BS=window.BS,S=BS.S; const {…}=BS.core; … BS.<id>={…}; })();` and reaches other modules as `BS.<id>.<name>`. Cross-module exports (955 names) and the state fields were verified statically (no bare top-level name left, no missing `BS.<id>.<name>`, no unassigned `S` field) and every file passes `node --check`. `window.Shelf` (bridge, bridge-bottom) still owns the external contract — untouched names.
 
-Not done yet (next session): `settings.js` (2,919 lines) split by `BS_SETPAGES` pages, `museum.js` (2,074) → `museum3d/*`, `main.js` (3,473, 221 IPC channels) → `main/ipc/*`, lint gate (eslint could not be installed from this machine: npm registry unreachable; `scripts/check-renderer.js` covers syntax/ids/page refs in the meantime).
+Still open: lint gate (eslint could not be installed from this machine: npm registry unreachable; `scripts/check-renderer.js` covers syntax/ids/page refs in the meantime), the settings pages still share one closure through `BSS` (moving each page to its own file behind `BS_SETPAGES` is the next pass), and `app.js`'s own pages (museum.css/insert.css) are still flat under `styles/`.
 
 ## 1. Baseline
 

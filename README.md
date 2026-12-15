@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/blackstone-gem.png" alt="Blackstone" width="300"></p>
+<p align="center"><img src="docs/blackstone-gem-v2.png" alt="Blackstone" width="300"></p>
 
 # Blackstone
 

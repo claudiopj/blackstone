@@ -1130,7 +1130,7 @@ function helperJob(page, makeMsg, ms, bg, key) {
       const w = H.w = new BrowserWindow({ show: false, width: 400, height: 300, webPreferences: { preload: path.join(__dirname, 'preload-wum.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
       w.webContents.on('render-process-gone', () => { if (H.w === w) H.w = null; if (H.cur) H.cur({ err: 'helper window gone', pages: [] }); setImmediate(() => { if (!w.isDestroyed()) w.destroy(); }); });
       H.ready = new Promise(r => { w.webContents.once('did-finish-load', () => r(true)); setTimeout(() => r(false), 30000); });
-      w.loadFile(path.join(__dirname, 'renderer', page)).catch(() => {});
+      w.loadFile(path.join(__dirname, 'renderer', 'pages', page)).catch(() => {});
     }
     const w = H.w; let finished = false;
     const finish = r => { if (finished) return; finished = true; H.cur = null; clearTimeout(t); ipcMain.removeListener('wum:done', onDone);
@@ -2765,7 +2765,7 @@ handle('ytclip:clear', () => { ytclips.clear(); return true; });
 
 handle('deck:info', () => ({ ...steamdeck.info(), inSteam: linux.isLinux && process.env.APPIMAGE ? steamdeck.inSteam(linux.stableAppImage() || process.env.APPIMAGE) : false }));
 
-handle('deck:addToSteam', ({ closeSteam } = {}) => steamdeck.addToSteam({ exe: linux.stableAppImage() || process.env.APPIMAGE || '', iconSrc: path.join(__dirname, 'renderer', 'app-icon.png'), dataDir: app.getPath('userData'), closeSteam: !!closeSteam }));
+handle('deck:addToSteam', ({ closeSteam } = {}) => steamdeck.addToSteam({ exe: linux.stableAppImage() || process.env.APPIMAGE || '', iconSrc: path.join(__dirname, 'renderer', 'assets', 'app-icon.png'), dataDir: app.getPath('userData'), closeSteam: !!closeSteam }));
 
 
 
@@ -3415,7 +3415,7 @@ function startUp() {
     title: 'Blackstone',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  bootWin.loadFile(path.join(__dirname, 'renderer', 'boot.html'));
+  bootWin.loadFile(path.join(__dirname, 'renderer', 'pages', 'boot.html'));
   bootWin.once('ready-to-show', () => bootSend(Math.max(20, bootPct)));
   bootWin.on('closed', () => { bootWin = null; if (win && !win.isDestroyed() && !win.isVisible()) { try { win.show(); } catch {}; try { win.webContents.setBackgroundThrottling(true); } catch {} } });
   createWindow();

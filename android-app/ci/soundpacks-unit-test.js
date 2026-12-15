@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert');
 const SP = require('../../main/soundpacks');
 global.window = global.window || {};
-require('../../renderer/songs.js');
+require('../../renderer/js/audio/songs.js');
 const Songs = window.Songs;
 
 let pass = 0, fail = 0;

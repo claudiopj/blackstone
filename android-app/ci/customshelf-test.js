@@ -51,7 +51,7 @@ try {
     ok(sh[0].games.length === 3 && sh[0].games.every(x => x.kind === 'rom') && r.onCustom.length === 1, 'Back to Custom: the console\'s shelf has its ROMs only again', JSON.stringify(sh[0].games.map(x => x.title))); }
 
 
-  const txt = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), main = txt('main.js'), app = txt('renderer/app.js'), set = txt('renderer/settings.js');
+  const txt = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), main = txt('main.js'), app = txt('renderer/js/app.js'), set = txt('renderer/js/settings/settings.js');
   ok(/const \{ toPc, onCustom \} = pcgames\.placeCustom\(shelves, mine, CONSOLES, pcGame\);/.test(main) && main.indexOf('pcgames.placeCustom(') < main.indexOf("shelves.push({ id: 'pc'"),
     'main.js buildLibrary shares the games out with placeCustom before the PC and Custom shelves are made');
   ok(!/Move to shelf…"/.test(app) && /k==="addto"\)\{addPick\(/.test(app) && /function addCan\(g\)\{return !ANDROID&&!kidOn\(\)/.test(app),

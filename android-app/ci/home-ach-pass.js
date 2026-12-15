@@ -26,16 +26,16 @@ module.exports = async function homeAchPass({ browser, base, check, newPage, OUT
   } catch (e) { check('Home menu Achievements: main/homeach.js ran', false, e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); }
 
   try {
-    const sb = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'achgroup.js'), 'utf8'), sb);
+    const sb = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'js', 'boot', 'achgroup.js'), 'utf8'), sb);
     const AG = sb.window.AchGroup;
     const L = [{ title: 'old', earned: true, date: '2026-01-01' }, { title: 'new', earned: true, date: '2026-02-01' }, { title: 'story', type: 'progression', rarity: 50 }, { title: 'win', type: 'win_condition', rarity: 5 },
       { title: 'miss', type: 'missable', rarity: 1 }, { title: 'plain', rarity: 20 }, { title: 'none' }].map(a => Object.assign({ points: 5, earned: false }, a));
     const lab = S => S.map(s => s.label + ':' + s.items.map(a => a.title).join('/')).join(' | ');
     const order = lab(AG.sections(L, 'all', 'order')), rare = lab(AG.sections(L, 'all', 'rarity')), got = lab(AG.sections(AG.filtered(L, 'got'), 'got', 'order'));
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'app.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'js', 'app.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'index.html'), 'utf8');
     check('Achievements grouping (achgroup.js): the trophy shelf (newest first), then Story / Missable / Everything else; Rarity in tiers; the shelf\'s screen uses the same functions',
       order === 'Your trophies:new/old | Story:story/win | Missable:miss | Everything else:plain/none' && rare === 'Your trophies:new/old | Ultra rare:miss | Rare:win | Uncommon:plain | Common:story | No rarity yet:none' && got === 'Unlocked:old/new'
-      && /achSections=list=>AchGroup\.sections\(list,ach\.filter,ach\.sort\)/.test(app) && idx.indexOf('src="achgroup.js"') > 0 && idx.indexOf('src="achgroup.js"') < idx.indexOf('src="app.js"'), JSON.stringify({ order, rare, got }));
+      && /achSections=list=>AchGroup\.sections\(list,ach\.filter,ach\.sort\)/.test(app) && idx.indexOf('src="js/boot/achgroup.js"') > 0 && idx.indexOf('src="js/boot/achgroup.js"') < idx.indexOf('src="js/app.js"'), JSON.stringify({ order, rare, got }));
   } catch (e) { check('Achievements grouping: achgroup.js ran', false, e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : e); }
 
   const init = 'window.home = { onOpen(f) { window.__hOpen = f; }, onButton(f) { window.__hBtn = f; }, onToast() {}, onPaused() {}, onAch(f) { window.__hAch = f; },'
@@ -44,7 +44,7 @@ module.exports = async function homeAchPass({ browser, base, check, newPage, OUT
   const { ctx, page, errors } = await newPage(browser, init);
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto(base.replace(/index\.html$/, 'home.html'));
+    await page.goto(base.replace(/index\.html$/, 'pages/home.html'));
     await page.waitForFunction(() => typeof window.__hOpen === 'function' && !!window.AchGroup, null, { timeout: 30000, polling: 200 });
     const r = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)), out = {};

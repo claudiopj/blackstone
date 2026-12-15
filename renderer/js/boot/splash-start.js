@@ -6,7 +6,7 @@
     const c = document.createElement('canvas'); if (!c.transferControlToOffscreen || !window.Worker) return;
     const w = Math.min(1100, innerWidth * .92), h = Math.max(320, Math.min(520, innerHeight * .48)), fs = Math.max(34, Math.min(70, innerWidth * .042));
     c.className = 'sp-canvas'; c.style.width = w + 'px'; c.style.height = h + 'px'; sp.appendChild(c);
-    const off = c.transferControlToOffscreen(), wk = new Worker('splash-worker.js');
+    const off = c.transferControlToOffscreen(), wk = new Worker('js/workers/splash-worker.js');
     window.__splash = { worker: wk, ready: false, done: null, onDone: null };
     wk.onmessage = e => { const d = e.data; if (d.ready) { window.__splash.ready = true; sp.classList.add('cv'); } if (d.done) { window.__splash.done = d; if (window.__splash.onDone) window.__splash.onDone(d); } };
     wk.postMessage({ canvas: off, w, h, fs, dpr: Math.min(2, devicePixelRatio || 1) }, [off]);

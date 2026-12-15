@@ -96,7 +96,7 @@ module.exports = async function seamlessPass({ browser, base, check, newPage, OU
   { const init = 'window.home = { onOpen(f) { window.__hOpen = f; }, onButton(f) { window.__hBtn = f; }, onToast() {}, onPaused() {}, act(a) { (window.__hActs = window.__hActs || []).push(a); } };';
     const { ctx, page, errors } = await newPage(browser, init);
     try {
-      await page.goto(base.replace(/index\.html$/, 'home.html'));
+      await page.goto(base.replace(/index\.html$/, 'pages/home.html'));
       await page.waitForFunction(() => typeof window.__hOpen === 'function', null, { timeout: 30000, polling: 200 });
       const show = async actions => page.evaluate(async a => { const w = ms => new Promise(r => setTimeout(r, ms));
         window.__hOpen({ inGame: false, title: 'Home', system: 'Blackstone', actions: a, power: ['sleep', 'restart', 'shutdown', 'quitapp'], confirmButton: 'a' }); await w(400);

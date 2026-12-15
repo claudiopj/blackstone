@@ -851,7 +851,7 @@ function cleanLogoHere(url){
 
 
 const LOGO_V=3;let logoW=null,logoSeq=0;const logoWait=new Map();
-function logoWorker(){if(logoW!==null)return logoW;try{logoW=new Worker("logo-worker.js");logoW.onmessage=e=>{const f=logoWait.get(e.data.id);if(f){logoWait.delete(e.data.id);f(e.data.res)}};logoW.onerror=()=>{logoW=false;logoWait.forEach(f=>f(null));logoWait.clear()}}catch{logoW=false}return logoW}
+function logoWorker(){if(logoW!==null)return logoW;try{logoW=new Worker("js/workers/logo-worker.js");logoW.onmessage=e=>{const f=logoWait.get(e.data.id);if(f){logoWait.delete(e.data.id);f(e.data.res)}};logoW.onerror=()=>{logoW=false;logoWait.forEach(f=>f(null));logoWait.clear()}}catch{logoW=false}return logoW}
 
 
 

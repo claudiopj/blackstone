@@ -5,12 +5,12 @@ fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(src, dst, { recursive: true, dereference: true, filter: s => !SKIP.has(path.relative(src, s).split(path.sep)[0]) });
 
 for (const f of fs.readdirSync(path.join(__dirname, 'web-extras'))) fs.copyFileSync(path.join(__dirname, 'web-extras', f), path.join(dst, f));
-const idx = path.join(dst, 'index.html'), html = fs.readFileSync(idx, 'utf8'), tag = '<script src="platform.js"></script>';
+const idx = path.join(dst, 'index.html'), html = fs.readFileSync(idx, 'utf8'), tag = '<script src="js/boot/platform.js"></script>';
 if (!html.includes(tag)) throw new Error('index.html has no platform.js tag; is renderer/ up to date?');
 
 fs.cpSync(path.join(__dirname, '..', 'shared'), path.join(dst, 'shared'), { recursive: true, dereference: true });
 fs.copyFileSync(require.resolve('@capacitor/core/dist/capacitor.js'), path.join(dst, 'capacitor.js'));
-const mockTag = '<script src="mock.js"></script>';
+const mockTag = '<script src="js/boot/mock.js"></script>';
 if (!html.includes(mockTag)) throw new Error('index.html has no mock.js tag');
 const build = require('./package.json').version + (process.env.GITHUB_SHA ? ' (' + process.env.GITHUB_SHA.slice(0, 7) + ')' : ' (local)');
 fs.writeFileSync(path.join(dst, 'build-info.js'), `window.BS_BUILD = ${JSON.stringify(build)};\n`);

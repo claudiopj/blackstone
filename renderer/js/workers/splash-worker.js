@@ -61,7 +61,7 @@ onmessage = async e => {
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
   try {
-    const res = await fetch('brand-logo.png');
+    const res = await fetch('../../assets/brand-logo.png');
     const blob = await res.blob();
     img = await createImageBitmap(blob);
   } catch (x) { img = null; }

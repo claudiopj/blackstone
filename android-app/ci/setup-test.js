@@ -10,7 +10,7 @@ module.exports = async function setupPass({ browser, base, check, OUT }) {
   { const { CONSOLES } = require(path.join(ROOT, 'main', 'systems'));
     const rows = WAVE2.map(id => CONSOLES.find(c => c.id === id));
     const txt = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-    const main = txt('main.js'), covers = txt('main/covers.js'), ss = txt('main/screenscraper.js'), man = txt('main/manuals.js'), style = txt('renderer/style.css'), extra = txt('renderer/systems-extra.js');
+    const main = txt('main.js'), covers = txt('main/covers.js'), ss = txt('main/screenscraper.js'), man = txt('main/manuals.js'), style = txt('renderer/styles/style.css'), extra = txt('renderer/js/boot/systems-extra.js');
     const missing = [];
     rows.forEach((c, i) => { const id = WAVE2[i]; if (!c || !c.raCore || !c.retro) { missing.push(id + ':systems'); return; }
       if (!new RegExp('\\b' + c.raCore + ": '").test(main)) missing.push(id + ':core name');

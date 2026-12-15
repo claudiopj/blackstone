@@ -60,7 +60,7 @@ function ensureWindow() {
     resizable: false, movable: false, hasShadow: false, fullscreenable: false, backgroundColor: '#00000000', title: 'Blackstone Home',
     webPreferences: { preload: path.join(__dirname, '..', 'preload-home.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
   win.setIgnoreMouseEvents(true);
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'home.html'));
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'pages', 'home.html'));
   win.on('closed', () => { win = null; });
 
   win.webContents.on('render-process-gone', (e, d) => {

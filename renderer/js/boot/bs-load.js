@@ -17,12 +17,12 @@
     one: load,
     threeD: function () {
       if (!p3d) p3d = load('vendor/three.bundle.js').then(function () {
-        return Promise.all([load('consolefit.js'), load('model.js'), load('inspect3d.js'), load('museum.js')]);
+        return Promise.all([load('js/museum3d/consolefit.js'), load('js/museum3d/model.js'), load('js/museum3d/inspect3d.js'), load('js/museum3d/museum.js')]);
       });
       return p3d;
     },
     settings: function () {
-      if (!pset) pset = Promise.all([load('setup.js'), load('settings.js')]);
+      if (!pset) pset = Promise.all([load('js/settings/setup.js'), load('js/settings/settings.js')]);
       return pset;
     }
   };
@@ -82,7 +82,7 @@
   stub('Inspect3D', INSPECT_API, window.BS_LOAD.threeD);
   stub('Settings', SETTINGS_API, window.BS_LOAD.settings);
   stub('Setup', SETUP_API, window.BS_LOAD.settings);
-  window.BS_LOAD.find = function () { return load('find.js'); };
-  window.BS_LOAD.tour = function () { return load('tour.js'); };
-  window.BS_LOAD.whatsnew = function () { return load('whatsnew.js'); };
+  window.BS_LOAD.find = function () { return load('js/features/find.js'); };
+  window.BS_LOAD.tour = function () { return load('js/features/tour.js'); };
+  window.BS_LOAD.whatsnew = function () { return load('js/features/whatsnew.js'); };
 })();

@@ -4,7 +4,7 @@ wum.onModel(async job => {
   let doc = null;
   try {
     if (!window.pdfjsLib) throw new Error('PDF support not loaded');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.js';
 
 
     doc = await pdfjsLib.getDocument(job.url ? { url: job.url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, isEvalSupported: false } : { data: job.data, isEvalSupported: false }).promise;

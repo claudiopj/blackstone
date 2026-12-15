@@ -1,29 +1,21 @@
-
 const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen } = require('electron');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const url = require('url');
 const fs = require('fs');
 const path = require('path');
-
 const paths = require('./main/paths');
 const stremio = require('./main/stremio');
 const commercials = require('./main/commercials');
-
-
 const linux = require('./main/linux');
 const steamdeck = require('./main/steamdeck');
 const linuxpad = require('./main/linuxpad');
 paths.setAppRoot(linux.isLinux ? linux.appRoot(app.isPackaged, __dirname) : app.isPackaged ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath)) : __dirname);
-
 const config = require('./main/config');
 const { CONSOLES, APPS } = require('./main/systems');
 const { detectAll, detectSystem, findSteam } = require('./main/detect');
 const { scanSystem: scanFolders, scanSystemAsync: scanFoldersAsync, forget: scanForget, setLog: scanSetLog } = require('./main/scanner');
 const arcadenames = require('./main/arcadenames');
-
-
-
 function scanSystem(def, sc, fresh) { return ownNames(def, scanFolders(def, sc, fresh)); }
 async function scanSystemAsync(def, sc, fresh) { return ownNames(def, await scanFoldersAsync(def, sc, fresh)); }
 function ownNames(def, gs) { const G = cfg && cfg.games; if (!G) return gs;
@@ -70,13 +62,9 @@ const ra = require('./main/ra');
 const companion = require('./main/companion');
 const updates = require('./main/updates');
 const updateflow = require('./main/updateflow');
-
 const WINDOWED = process.argv.includes('--windowed');
 let win = null;
-
-
 let history = null, histFile = null, histOpen = null;
-
 function loadHistory() {
   if (history) return history; histFile = path.join(app.getPath('userData'), 'history.json'); history = Object.create(null);
   let raw = null; try { raw = fs.readFileSync(histFile, 'utf8'); } catch {}
@@ -84,11 +72,7 @@ function loadHistory() {
     catch (e) { try { fs.copyFileSync(histFile, histFile + '.corrupt-' + Date.now()); } catch {} log('history unreadable, kept a copy', e.message); } }
   return history;
 }
-
 function saveHistory() { try { fs.writeFileSync(histFile + '.tmp', JSON.stringify(history)); fs.renameSync(histFile + '.tmp', histFile); } catch (e) { log('history save', e.message); } }
-
-
-
 const HIST_SESSIONS = 120;
 function histEntry(v) {
   const e = { count: +v.count || 0, ms: +v.ms || 0, last: +v.last || 0 };
@@ -97,12 +81,9 @@ function histEntry(v) {
   return e;
 }
 function historyStart(id) { id = String(id).slice(0, 1024); const h = loadHistory(); const e = h[id] = h[id] || { count: 0, ms: 0, last: 0 }; const prev = { count: e.count, last: e.last, first: e.first }; e.count++; e.last = Date.now(); if (!e.first) e.first = e.last; histOpen = { id, at: Date.now(), prev }; saveHistory(); }
-
 function historyUndo() { if (!histOpen) return; const { id, prev } = histOpen, h = loadHistory(), e = h[id]; histOpen = null; if (!e || !prev) return; if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } saveHistory(); }
 function historyEnd() { if (!histOpen) return; const h = loadHistory(), e = h[histOpen.id]; if (e) { const len = Math.max(0, Date.now() - histOpen.at); e.ms += len; if (len > (e.long || 0)) e.long = len;
   const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(histOpen.at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } histOpen = null; }
-
-
 let trailerWin = null, coverWindowed = false;
 function openTrailer(url, title) {
   if (!/^https?:\/\//i.test(url)) return { external: true };
@@ -140,10 +121,6 @@ function openTrailer(url, title) {
   { let n = 0; const send = () => { let ok = false; try { ok = padwatch.setShelfPad(true); } catch {} if (!ok && ++n < 15) setTimeout(send, 300); }; setTimeout(send, 200); }
   return { external: false };
 }
-
-
-
-
 function videoPage(url) {
   return `<!doctype html><meta charset="utf-8"><title>vid-playing</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000}</style>
 <video src="${String(url).replace(/"/g,'%22')}" autoplay controls playsinline></video>
@@ -168,8 +145,6 @@ else if(s===3){if(window.__ytPaused){p.playVideo();window.__ytPaused=false}else{
 setTimeout(function(){if(document.title==='yt')document.title='yt-error'},15000);</script>`;
 }
 const ytLoad = (wc, id, o) => wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(ytPage(id, o)), { baseURLForDataURL: 'https://player.blackstone.localhost/' });
-
-
 let ytView = null, ytWant = null;
 function ytEnsure() {
   if (ytView && !ytView.webContents.isDestroyed()) return ytView;
@@ -187,24 +162,12 @@ function ytEnsure() {
 }
 function ytBounds(r) { const z = alive() ? win.webContents.getZoomFactor() || 1 : 1; return { x: Math.round(r.x * z), y: Math.round(r.y * z), width: Math.max(1, Math.round(r.w * z)), height: Math.max(1, Math.round(r.h * z)) }; }
 function ytStop() { ytWant = null; if (ytView && !ytView.webContents.isDestroyed()) { ytView.setVisible(false); ytView.webContents.loadURL('about:blank').catch(() => {}); } }
-
 function closeTrailer() { if (!trailerWin || trailerWin.isDestroyed()) return false; try { trailerWin.close(); } catch {} return true; }
 let cfg = null;
-
-
 app.setPath('userData', path.join(paths.appRoot(), 'data'));
-
-
 try { app.setPath('crashDumps', path.join(paths.appRoot(), 'data', 'Crashpad')); require('electron').crashReporter.start({ uploadToServer: false, compress: true }); } catch {}
-
-
 const LOG = path.join(paths.appRoot(), 'data', 'blackstone.log');
-
 const HOME_RE = (() => { const h = require('os').homedir(); return h ? new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null; })();
-
-
-
-
 const privacyScrub = (() => {
   const os = require('os'), SEP = '(?:\\\\\\\\|\\\\|/|%5[cC]|%2[fF])+', esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '(?: |%20)');
   let user = ''; try { user = os.userInfo().username || ''; } catch {}
@@ -251,22 +214,11 @@ function swapToMain() {
 }
 const bootMark = n => { __bootMarks.push(n + '@' + (Date.now() - __bootT0) + 'ms'); if (n === 'ready') bootSend(15); else if (n === 'cfg') bootSend(40); else if (n === 'subs') bootSend(55); else if (n === 'window') bootSend(92); else if (n === 'loaded') bootSend(95); };
 const bootLog = () => { try { log('startup:', __bootMarks.join(' ')); } catch {} __bootMarks = []; };
-ipcMain.on('boot:progress', (e, p) => {
-  const n = Math.round(Number(p) || 0);
-  if (n >= 100) { bootMark('shown'); bootLog(); bootSend(100); if (win && !win.isDestroyed()) dropSplash(win.webContents); setTimeout(swapToMain, 150); return; }
-  bootSend(n);
-});
 log('Starting Blackstone', app.getVersion());
 if (linux.isLinux) { steamdeck.init({ log }); linuxpad.init({ log }); const d = steamdeck.info(); log('Linux start:', d.deck ? 'Steam Deck' : 'PC', '| started by Steam:', d.steam, '| Game Mode:', d.gameMode, '| options:', d.flags.join(' ') || 'none'); }
-
-
 const firstInstance = app.requestSingleInstanceLock();
 if (!firstInstance) { log('Already running, focusing the open window'); app.quit(); }
-
-
-
 const crumbs = [];
-ipcMain.on('ui:crumb', (e, t) => { crumbs.push(new Date().toISOString().slice(11, 19) + ' ' + String(t).slice(0, 160)); if (crumbs.length > 10) crumbs.shift(); });
 app.on('render-process-gone', (e, wc, d) => {
   let what = ''; try { what = alive() && wc === win.webContents ? 'the shelf' : (path.basename(String(wc.getURL() || '').split(/[?#]/)[0]) || wc.getTitle() || 'a helper page'); } catch {}
   log('Screen process stopped:', d.reason, d.exitCode, '(' + (what || 'unknown page') + ')');
@@ -274,32 +226,18 @@ app.on('render-process-gone', (e, wc, d) => {
   if (crumbs.length) log("Shelf's last steps:", crumbs.join(' | '));
   try { const m = process.getSystemMemoryInfo(); log('Memory then: free', Math.round(m.free / 1024), 'MB of', Math.round(m.total / 1024), 'MB'); } catch {}
 });
-
 setTimeout(() => { try { const root = app.getPath('crashDumps'), all = []; const walk = d => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, n.name); if (n.isDirectory()) walk(f); else if (/\.dmp$/i.test(n.name)) all.push({ f, t: fs.statSync(f).mtimeMs }); } };
   walk(root); all.sort((a, b) => b.t - a.t).slice(10).forEach(x => { try { fs.unlinkSync(x.f); } catch {} }); } catch {} }, 60000).unref();
 app.on('child-process-gone', (e, d) => log('Helper process stopped:', d.type, d.reason, d.exitCode));
 process.on('exit', code => log('Exiting with code', code));
 app.on('second-instance', () => { if (alive() && launcher.isRunning()) { padwatch.front(runKind === 'app'); return; }   if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); } });
-
-
-
 app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
-
-
 if (process.platform === 'win32') app.commandLine.appendSwitch('force_high_performance_gpu');
-
-
-
-
 if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-
-
-
 if (process.platform === 'win32') app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
 protocol.registerSchemesAsPrivileged([{ scheme: 'bsfile', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, bypassCSP: false } }]);
-
 let rootsCache = null, rootsCfg = null;
 function allowedRoots() {
   if (rootsCache && rootsCfg === cfg) return rootsCache;
@@ -321,14 +259,12 @@ function computeRoots() {
   roots.push(path.join(app.getPath('userData'), 'steam-art'), path.join(app.getPath('userData'), 'pc-covers'), path.join(app.getPath('userData'), 'pc-cover-cache'));
   return roots.filter(Boolean).map(r => { r = path.resolve(r).toLowerCase(); return r.endsWith(path.sep) ? r : r + path.sep; });
 }
-
 const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', m4v: 'video/mp4', m4a: 'audio/mp4', webm: 'video/webm', mov: 'video/quicktime', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', json: 'application/json' };
-
-
-
 const THUMB_EXT = /\.(jpe?g|png)$/i;
-let thumbQ = Promise.resolve(); const thumbTurn = () => { const p = thumbQ.then(() => new Promise(r => setTimeout(r, 4))); thumbQ = p; return p; };
-let thumbTmpN = 0, thumbHelperFails = 0; const thumbOriginal = new Set(), thumbBusy = new Map();
+let thumbQ = Promise.resolve();
+const thumbTurn = () => { const p = thumbQ.then(() => new Promise(r => setTimeout(r, 4))); thumbQ = p; return p; };
+let thumbTmpN = 0, thumbHelperFails = 0;
+const thumbOriginal = new Set(), thumbBusy = new Map();
 function thumbFor(file, stat, h) {
   const key = file + '|' + Math.floor(stat.mtimeMs) + '|' + stat.size + '|' + h;
   if (thumbOriginal.has(key)) return Promise.resolve(null);
@@ -381,22 +317,16 @@ async function serveFile(request) {
     return new Response('Not found', { status: 404 });
   }
 }
-
 const artVer = new Map();
-
-
-
 let libGen = 0;
 function artBump(p) { const k = path.resolve(p).toLowerCase(); artVer.set(k, Math.max(Date.now(), (artVer.get(k) || 0) + 1)); libGen++; }
 function fileUrl(p) { if (!p) return null; const v = artVer.get(path.resolve(p).toLowerCase()); return 'bsfile://local/' + encodeURIComponent(p) + (v ? '?v=' + v : ''); }
-
 function gameFile(systemId, file) {
   const sc = cfg.systems[systemId]; if (!sc) throw new Error('Unknown system.');
   const f = path.resolve(String(file || '')).toLowerCase();
   if (!(sc.romDirs || []).some(d => paths.inDir(f, d)) && !paths.inDir(f, rommDir(systemId))) throw new Error('That game is not in a games folder.');
   return { sc, file: String(file) };
 }
-
 function createWindow() {
   win = new BrowserWindow({
     width: 1600, height: 900, ...(seamless.savedBounds() || startBounds()),
@@ -440,7 +370,6 @@ function createWindow() {
   win.on('blur', () => { try { if (coverTimer || quitCover) coverFullSize(); } catch {} });
   seamless.trackWindow(win);
 }
-
 function taskbarLeave(ev) {
   if (!tbHidden || launcher.isRunning() || launching) return;
   if (ev !== 'blur') { taskbarShow('left the shelf: ' + ev); return; }
@@ -451,10 +380,7 @@ function taskbarLeave(ev) {
     taskbarShow('left the shelf: blur');
   }, 60);
 }
-
 const alive = () => win && !win.isDestroyed();
-
-
 function coverForQuit() {
   markEvent('coverForQuit'); quitAt = Date.now(); quitSeq++; seamless.mark('quit: cover up');
   if (!alive()) return;
@@ -489,9 +415,6 @@ function coverForQuit() {
   } catch {}
 }
 let quitCover = null, quitAt = 0, quitSeq = 0;
-
-
-
 function coverFullSize() {
   try { if (!alive() || !win.isFullScreen()) return; const b = win.getBounds(), d = screen.getDisplayMatching(b).bounds;
     const over = 16;
@@ -499,12 +422,6 @@ function coverFullSize() {
     if (b.x !== want.x || b.y !== want.y || b.width !== want.width || b.height !== want.height) win.setBounds(want); } catch {}
 }
 function clearQuitCover() { if (quitCover) { clearInterval(quitCover); quitCover = null; } goneCover = false; }
-
-
-
-
-
-
 let tbHidden = false;
 const tbMark = () => path.join(app.getPath('userData'), 'taskbar-hidden');
 const tbWanted = () => process.platform === 'win32' && cfg.ui.hideTaskbar !== false && !seamless.windowMode();
@@ -515,11 +432,6 @@ async function taskbarHide() {
   tbHidden = true; try { fs.writeFileSync(tbMark(), String(Date.now())); padwatch.taskbarGuard(process.pid, tbMark()); } catch {}
   const t0 = Date.now(); const ok = await padwatch.taskbar(false); log('Taskbar hidden for the game', ok ? `(${Date.now() - t0} ms)` : '(no answer)');
 }
-
-
-
-
-
 function taskbarBack(focused) {
   if (!tbHidden || launcher.isRunning() || launching) return;
   if (focused && alive() && win.isFullScreen() && win.isVisible() && !win.isMinimized()) { log('Taskbar stays hidden while the fullscreen shelf is in front'); return; }
@@ -531,9 +443,6 @@ function taskbarShow(why) {
 
   setTimeout(() => { if (!tbHidden) padwatch.taskbar(true); }, 400);
 }
-
-
-
 let goneCover = false;
 function onGameWindow(back) {
   if (!back) {
@@ -544,9 +453,6 @@ function onGameWindow(back) {
   log('Game window back: stepping aside again'); clearQuitCover(); quitAt = 0;
   try { win.setAlwaysOnTop(false); } catch {} padwatch.cover(false); stepAside(); padwatch.front();
 }
-
-
-
 function stepAside() {
 
   if (linux.isLinux) { try { win.webContents.send('run:aside', true); } catch {} try { win.hide(); } catch {} return; }
@@ -560,7 +466,6 @@ function stepIn() {
   try { win.setIgnoreMouseEvents(false); } catch {}
   try { win.webContents.send('run:aside', false); } catch {}
 }
-
 function liftCover() {
   const t = coverTimer; if (!t || !t.lift) return;
   seamless.mark('window up');
@@ -597,9 +502,6 @@ function bringBack() {
   const paint = () => { try { if (alive() && !launcher.isRunning()) win.webContents.invalidate(); } catch {} };
   paint(); setTimeout(paint, 300); setTimeout(paint, 1200);
 }
-
-
-
 let coverTimer = null;
 function coverWhileStarting(seconds) {
   if (coverTimer && coverTimer.keep) clearInterval(coverTimer.keep);
@@ -649,7 +551,6 @@ function coverWhileStarting(seconds) {
   coverTimer.keep = keep; coverTimer.lift = lift; coverTimer.at = Date.now();
   return seconds;
 }
-
 function watchPad(opts) {
   opts = opts || {}; lastPadOpts = opts;
 
@@ -662,8 +563,6 @@ function watchPad(opts) {
     { ...opts, home, nin: true, taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `blackstone-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs });  Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? liftCover : undefined,
       keepUp: () => launcher.isRunning() && !quitCover });
 }
-
-
 function flatpakFix(l) {
   if (!linux.isLinux || !l || !l.exe || !l.rom) return '';
   const m = /\/flatpak\/exports\/bin\/([\w.-]+)$/.exec(l.exe); if (!m) return '';
@@ -698,8 +597,6 @@ function onExit(info) {
   if (pendingPower) { const p = pendingPower; pendingPower = null; if (Date.now() - p.at < 20000) { setTimeout(() => powerAction(p.kind), 800); setTimeout(() => { if (alive() && !launcher.isRunning()) watchShelf(); }, 15000); return; }  log('Power: dropped a stale', p.kind); }
   setTimeout(watchShelf, 1500);
 }
-
-
 function coverDeadline(seconds) {
   const t = coverTimer; if (!t || !t.lift || !(seconds > 0)) return;
   clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
@@ -715,9 +612,7 @@ function coverHold(seconds) {
   clearTimeout(t); const n = setTimeout(t.lift, seconds * 1000);
   Object.assign(n, { keep: t.keep, lift: t.lift, at: Date.now(), minMs: t.minMs }); coverTimer = n;
 }
-
 function historyTrack(id) { histOpen = { id: String(id).slice(0, 1024), at: Date.now(), prev: null }; }
-
 function watchGaveUp() {
   clearQuitCover(); padwatch.stop(); homemenu.end(); linuxpad.end();
   if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
@@ -726,34 +621,24 @@ function watchGaveUp() {
   if (alive()) win.webContents.send('run:watchGaveUp');
   setTimeout(() => { if (!launcher.isRunning()) watchShelf(); }, 1500);
 }
-
-
-
-
 let lagAt = Date.now(), lastEvent = 'start', lastAt = 0, lastCall = '', callAt = 0;
 const hms = t => new Date(t).toISOString().slice(11, 19);
 const markEvent = e => { lastEvent = e; lastAt = Date.now(); };
 const markCall = n => { lastCall = n; callAt = Date.now(); };
 const lastWhat = () => (lastAt ? lastEvent + ' @' + hms(lastAt) : lastEvent) + (lastCall ? ', last call: ' + lastCall + ' @' + hms(callAt) : '');
 setInterval(() => { const now = Date.now(), lag = now - lagAt - 100; lagAt = now; if (lag > 250) log('freeze watch: main process blocked', lag, 'ms (last:', lastWhat() + ')'); }, 100).unref();
-
-
 app.on('child-process-gone', (e, d) => { if (!d || d.reason === 'clean-exit') return; log('Helper process gone:', d.type, d.reason, 'code', d.exitCode, d.serviceName || d.name || '');
 
 
   if (d.type === 'GPU') for (const ms of [1500, 4000]) setTimeout(() => { try { if (alive() && !launcher.isRunning()) { win.webContents.invalidate(); win.webContents.send('gpu:back'); } } catch {} }, ms); });
 setInterval(() => { try { let all = 0, gpu = 0, screen = 0; for (const p of app.getAppMetrics()) { const k = ((p.memory && p.memory.workingSetSize) || 0) / 1024; all += k; if (p.type === 'GPU') gpu += k; else if (p.type === 'Tab') screen += k; }
   log('Memory:', Math.round(all), 'MB in all (screens', Math.round(screen), 'MB, graphics', Math.round(gpu), 'MB, main', Math.round(process.memoryUsage().rss / 1048576), 'MB)'); } catch {} }, 15 * 60e3).unref();
-
-
 let iconLateT = null;
 function iconQuick(exe) {
   const p = icons.iconFor(emuPath(exe)); let late = false, t;
   return Promise.race([p.then(v => { clearTimeout(t); return v; }), new Promise(r => { t = setTimeout(() => { late = true; r(null); }, 2500); })])
     .finally(() => { if (late) p.then(v => { if (v && !iconLateT) iconLateT = setTimeout(() => { iconLateT = null; if (alive()) win.webContents.send('library:changed', { icons: 1 }); }, 1000); }).catch(() => {}); });
 }
-
-
 const STORE_SRC = new Set(['epic', 'gog', 'ubisoft', 'ea', 'xbox']);
 async function buildLibrary() {
   const shelves = [];
@@ -819,11 +704,7 @@ async function buildLibrary() {
   covers.flushInfoCache();
   return shelves;
 }
-
-
-ipcMain.on('renderer:log', (e, msg) => log('[ui]', msg));
 padwatch.init(log, app.getPath('userData'));
-
 try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(true).then(() => log('Taskbar back (left hidden by the last session)')); } } catch {}
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
 homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
@@ -838,7 +719,6 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
     if (action === 'desktop') { if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); return; }
     if (alive()) { win.webContents.send('shelf:menu', { open: false, action }); bringBack(); }
   } });
-
 seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: () => launcher.runningName(),
   saveUi: patch => { cfg = persistCfg(config.normalize({ ...cfg, ui: { ...cfg.ui, ...patch } })); },
   busyCheck: () => busyCheck(), setLaunching: v => { launching = !!v; }, taskbarHide: () => taskbarHide(), taskbarShow: why => taskbarShow(why),
@@ -851,15 +731,8 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what));
 try { gamewatch.init && gamewatch.init({ log }); } catch {}
-
 let pendingPower = null, lastPadOpts = null, runKind = null;
-
 function closeGame() { return launcher.closeRunning(runKind === 'app' ? 2500 : 8000, pid => log('Quit: had to force-close', pid)); }
-
-
-
-
-
 let scaleSent = '';
 function applyScale() {
   if (!alive()) return;
@@ -869,7 +742,8 @@ function applyScale() {
   try { if (Math.abs(win.webContents.getZoomFactor() - z) > .001) win.webContents.setZoomFactor(z); } catch {}
   const sig = auto + '|' + z; if (sig !== scaleSent) { scaleSent = sig; try { win.webContents.send('ui:scale', { auto, zoom: z }); } catch {} }
 }
-let scaleT = null; const applyScaleSoon = () => { clearTimeout(scaleT); scaleT = setTimeout(applyScale, 150); };
+let scaleT = null;
+const applyScaleSoon = () => { clearTimeout(scaleT); scaleT = setTimeout(applyScale, 150); };
 function powerAction(kind) {
   log('Power:', kind);
 
@@ -887,19 +761,14 @@ function powerAction(kind) {
     else if (kind === 'restart' || kind === 'shutdown') spawn('shutdown.exe', [kind === 'restart' ? '/r' : '/s', '/t', '0'], { windowsHide: true, stdio: 'ignore', detached: true }).on('error', e => log('Power failed', e.message)).unref();
   } catch (e) { log('Power failed', e.message); }
 }
-
-
-
 let shelfPadFallback = false;
 const fallbackButton = (b, d) => { if (shelfPadFallback && b !== 'home' && alive() && win.isFocused()) win.webContents.send('pads:fallbackButton', { b, d }); };
 const fallbackOpts = () => ({ home: false, shelf: true, cmdFile: path.join(app.getPath('temp'), `blackstone-pad-${process.pid}.txt`), onButton: fallbackButton });
-
 function ensureFallbackHelper() {
   if (!shelfPadFallback || process.platform !== 'win32' || launcher.isRunning()) return;
   if (cfg.ui.homeMenu === false && !padwatch.isRunning()) padwatch.start('none', 900, () => {}, fallbackOpts());
   padwatch.setShelfPad(true);
 }
-
 function watchShelf() {
   if (launcher.isRunning()) return;
   if (cfg.ui.homeMenu === false) { ensureFallbackHelper(); return; }
@@ -913,16 +782,6 @@ function watchShelf() {
       homemenu.button(b, d); }, isMenuOpen: () => homemenu.isOpen() });
   if (shelfPadFallback) padwatch.setShelfPad(true);
 }
-handle('pads:fallback', ({ on }) => {
-  on = !!on && process.platform === 'win32'; if (on === shelfPadFallback) return { ok: true, on };
-  shelfPadFallback = on; log(on ? 'Controller: listening for a PlayStation pad the shelf gets nothing from' : 'Controller: the shelf sees a controller itself; direct reading off');
-  if (launcher.isRunning()) return { ok: true, on };
-  if (on) ensureFallbackHelper();
-  else { padwatch.setShelfPad(false); if (cfg.ui.homeMenu === false && process.platform === 'win32' && !padwatch.focusPending()) padwatch.stop(); }
-  return { ok: true, on };
-});
-
-
 let focusOnlyT = null;
 function focusOnlyHelper() {
   if (launcher.isRunning()) return;
@@ -932,7 +791,6 @@ function focusOnlyHelper() {
   if (shelfPadFallback) padwatch.setShelfPad(true);
   clearTimeout(focusOnlyT); focusOnlyT = setTimeout(() => { if (!launcher.isRunning() && cfg.ui.homeMenu === false && !shelfPadFallback) padwatch.stop(); }, 10000);
 }
-
 function openShelfMenu(fromKey) {
   if (alive() && !launcher.isRunning() && seamless.backFromDesktop(win)) { log('Guide: back from the desktop'); bringBack(); return; }
   if (!alive() || homemenu.isOpen() || launcher.isRunning() || (!fromKey && (!win.isFocused() || cfg.ui.homeMenu === false))) return;
@@ -942,12 +800,8 @@ function openShelfMenu(fromKey) {
   if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Blackstone', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
     win.webContents.send('shelf:menu', { open: true });
 }
-
-
-
-
-
-const wm = { b: 0, aMouse: false, sx: -1, sy: -1, seen: false, seenAt: 0, px: -1, py: -1, sentAt: 0, on: false }; let wmReady = false;
+const wm = { b: 0, aMouse: false, sx: -1, sy: -1, seen: false, seenAt: 0, px: -1, py: -1, sentAt: 0, on: false };
+let wmReady = false;
 function wmGain() { const n = +cfg.ui.wmSpeed; return Number.isFinite(n) && n >= .8 && n <= 3 ? n : 1.5; }
 function wmState(s) {
   if (!alive()) return;
@@ -976,16 +830,12 @@ function wmState(s) {
 
   if (now - wm.sentAt >= 12 || s.buttons !== prevB) { wm.sentAt = now; win.webContents.send('wiimote', { x: wm.sx, y: wm.sy, seen: wm.seen && !menu, b: menu ? 0 : s.buttons & ~(wm.aMouse ? B.a : 0), hold: cfg.ui.wmHold === 'sideways' ? 'sideways' : 'upright' }); }
 }
-
 function wmMenu(press, lift) {
   const B = wiimote.BTN, side = cfg.ui.wmHold === 'sideways', dir = side ? { up: 'left', down: 'right', left: 'down', right: 'up' } : { up: 'up', down: 'down', left: 'left', right: 'right' };
   for (const [k, name] of [['up', dir.up], ['down', dir.down], ['left', dir.left], ['right', dir.right], ['a', 'a'], ['two', 'a'], ['b', 'b'], ['one', 'b'], ['home', 'home'], ['plus', 'start']]) {
     if (press(B[k])) homemenu.button(name, true); else if (lift(B[k])) homemenu.button(name, false);
   }
 }
-
-
-
 const wmW = { b: 0, homeAt: 0, fired: false };
 function wmWatch(buttons) {
   const B = wiimote.BTN, prev = wmW.b; wmW.b = buttons;
@@ -1000,21 +850,9 @@ function wmStart() {
   wiimote.start({ cacheDir: path.join(app.getPath('userData'), 'wiimote-cache'), log, onState: wmState, onWatch: wmWatch,
     onConnect: on => { wm.on = on; if (!on) { wm.seen = false; wm.b = 0; if (wm.aMouse && alive()) { wm.aMouse = false; try { win.webContents.sendInputEvent({ type: 'mouseUp', x: wm.px, y: wm.py, button: 'left', clickCount: 1 }); } catch {} } } if (alive()) win.webContents.send('wiimote', { on, seen: false, b: 0 }); } });
 }
-
-handle('pads:present', () => padsense.list());
-ipcMain.on('wm:rumble', (e, ms) => { if (wm.on && !launcher.isRunning()) wiimote.rumble(Math.max(10, Math.min(80, +ms || 25))); });
-
 let shelfSummary = '', shelfGlyphs = 'xbox', shelfSwap = false;
 const glyphsOf = g => g === 'ps' || g === 'nintendo' ? g : 'xbox';
-ipcMain.on('shelf:info', (e, i) => { if (i && typeof i === 'object') { shelfSummary = String(i.summary || '').slice(0, 120); shelfGlyphs = glyphsOf(i.glyphs); shelfSwap = !!i.swap; } });
-
-ipcMain.on('shelf:openMenu', () => openShelfMenu(true));
-ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home' } ; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
-
 const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop'];
-ipcMain.on('home:act', (e, a) => homemenu.act(HOME_ACTIONS.includes(a) ? a : 'resume'));
-ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
-  homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} });
@@ -1027,22 +865,9 @@ function handle(name, fn) {
     catch (err) { if ((/^(archive|library|reading):/.test(name) || name === 'art:games') && !err.cancelled) log('IPC', name, 'failed:', err.message || String(err)); return { ok: false, error: err.message || String(err) }; }
   });
 }
-
-
-handle('clipboard:text', () => { const { clipboard } = require('electron'); return String(clipboard.readText() || '').split(/\r?\n/)[0].trim().slice(0, 512); });
-
-handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: APPS, appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
-
-handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
 updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
   pickFolder: async title => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openDirectory'] }); return r && !r.canceled && r.filePaths[0] ? String(r.filePaths[0]) : ''; } });
-
-handle('config:save', next => { if (!next || typeof next !== 'object' || !next.systems || !next.ui) throw new Error('Bad settings.'); scanForget(); return applyCfg({ ...next, art: cfg.art, games: cfg.games, emuSetup: { ...(next.emuSetup || {}), pending: (cfg.emuSetup || {}).pending || [] }, ui: { ...next.ui, sw2Last: cfg.ui.sw2Last, screenMode: cfg.ui.screenMode, windowBounds: cfg.ui.windowBounds }, ...(next.steam && !next.steam.path && steamAuto && cfg.steam && cfg.steam.path === steamAuto ? { steam: { ...next.steam, path: steamAuto } } : {}),
-  keys: { ...(next.keys || {}), ...rommKeysFor(next) } }); });
-
-
 let steamAuto = '';
-
 function applyCfg(next) { const prev = cfg, hadMenu = cfg.ui.homeMenu !== false; next = rememberEmus(prev, next); const x = o => o && o.systems && o.systems.x360 && o.systems.x360.emulator; if (x(next) !== x(prev)) next = fixXenia(next);  cfg = persistCfg(config.normalize(next)); applyArtLibrary(); applyScale(); setTimeout(watchRoms, 0); if (cfg.ui.wiimote === false) wiimote.stop(); else if (wmReady) wmStart();
 
   if (!launcher.isRunning() && hadMenu !== (cfg.ui.homeMenu !== false)) { if (cfg.ui.homeMenu === false) padwatch.stop(); else watchShelf(); }
@@ -1050,38 +875,20 @@ function applyCfg(next) { const prev = cfg, hadMenu = cfg.ui.homeMenu !== false;
   try { cfgChanged(prev, cfg); } catch (e) { log('settings change', e.message); }
   try { seamless.applied(prev.ui, cfg.ui, alive() && !launcher.isRunning() ? win : null); } catch {}
   return cfg; }
-handle('detect', () => detectAll());
-
-
-
-
-
 function manualMiss(sysId, g) {
   if ((g.art && ((g.art.manual || []).length || g.art.manualPdf)) || sysId === 'wiiu') return undefined;
   try { const key = sysId + '|' + String(g.file).toLowerCase(), a = manuals.autoInfo(key), c = manualcoll.info(key);
     if (!a || !a.none || (c && c.src)) return undefined; return a.at || undefined; } catch { return undefined; }
 }
 function withCover(sysId, g, pages) { return sysId === 'wiiu' && pages.length && g.art.front && (wiiumanual.generated(g.title) || emanualPages(g)) && !manualstudio.chosen(sysId, g.file)  ? [fileUrl(g.art.front), ...pages] : pages; }
-
-
-
 function emanualPages(g) { try { const f = (g.art.manual || [])[0]; if (!f) return false; const z = require('./main/spreads').sizeOf(f); return !!z && z[0] % 688 === 0 && z[0] <= 2064 && z[1] > z[0] * 1.2; } catch { return false; } }
-
-
 const emanualSeen = new Map();
 async function emanualPagesAsync(g) { try { const f = (g.art.manual || [])[0]; if (!f) return false; const st = await fs.promises.stat(f), k = Math.floor(st.mtimeMs) + '|' + st.size, c = emanualSeen.get(f); if (c && c.k === k) return c.v;
   const z = await spreads.sizeOfAsync(f), v = !!z && z[0] % 688 === 0 && z[0] <= 2064 && z[1] > z[0] * 1.2; if (emanualSeen.size > 5000) emanualSeen.clear(); emanualSeen.set(f, { k, v }); return v; } catch { return false; } }
 async function withCoverAsync(sysId, g, pages) { return sysId === 'wiiu' && pages.length && g.art.front && (wiiumanual.generated(g.title) || await emanualPagesAsync(g)) && !manualstudio.chosen(sysId, g.file) ? [fileUrl(g.art.front), ...pages] : pages; }
 const libCacheFile = () => path.join(app.getPath('userData'), 'library-cache.json');
-
 let atomicN = 0;
 async function writeAtomic(file, data) { const tmp = `${file}.${process.pid}-${++atomicN}.tmp`; try { await fs.promises.writeFile(tmp, data); await fs.promises.rename(tmp, file); } catch (e) { fs.promises.unlink(tmp).catch(() => {}); throw e; } }
-handle('library:cached', async () => { try { return JSON.parse(await fs.promises.readFile(libCacheFile(), 'utf8')); } catch { return null; } });
-
-
-
-
-
 let scanning = null, scanCfg = null, scanGen = -1, scanWaits = false, lastLib = null;
 const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.steam, cfg.apps, cfg.ui && cfg.ui.artLibrary, cfg.pc ]); } catch { return String(Math.random()); } };
 const scanOnce = () => {
@@ -1091,12 +898,6 @@ const scanOnce = () => {
   scanning = run.finally(() => { if (scanning === mine) scanning = null; }); const mine = scanning; scanCfg = scanSig(); scanWaits = true;
   return scanning;
 };
-handle('library:scan', async (arg) => { const lib = await scanOnce(), json = JSON.stringify(lib); lastLib = lib; artstudio.forget();
-
-
-  let same = false; if (arg && arg.ifChanged) { try { same = (await fs.promises.readFile(libCacheFile(), 'utf8')) === json; } catch {} }
-  if (!same) writeAtomic(libCacheFile(), json).catch(() => {}); setTimeout(() => autoCovers(lib), 1500); setTimeout(() => steamFill(lib), 2500); setTimeout(() => wiiuManuals(lib), 3500); setTimeout(() => autoManuals(lib), 6000); setTimeout(() => moreShotsBg(lib), 12000); return same ? { unchanged: true } : lib; });
-
 let wiiuBusy = false;
 async function wiiuManuals(lib) {
   const wu = lib.find(s => s.id === 'wiiu'), sc = cfg.systems.wiiu; if (!wu || !sc || wiiuBusy) return;
@@ -1112,12 +913,7 @@ async function renderWiiuManual(model) {
   if (r.err) log('wiiu manual render', r.err); if (r.err && !r.pages.length && /timed out|gone|did not load/.test(r.err)) return null;
   return r.pages.map(d => { const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(d)); return m ? Buffer.from(m[1], 'base64') : null; }).filter(Boolean);
 }
-
-
-
-
-
-let uiBusyAt = 0; ipcMain.on('ui:busy', () => { uiBusyAt = Date.now(); });
+let uiBusyAt = 0;
 async function uiQuiet() { const t0 = Date.now(); while (alive() && Date.now() - uiBusyAt < 1500 && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 300)); }
 const helpers = {};
 function helperJob(page, makeMsg, ms, bg, key) {
@@ -1148,8 +944,6 @@ async function renderPdfPages(pdf, size, max, last, bg) {
   const r = await helperJob('pdf-pages.html', async () => { const data = await fs.promises.readFile(pdf); return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), max: max || 80, size: size || 1600, last: !!last }; }, 300000, bg);
   if (r.err) log('manual pdf', path.basename(pdf), r.err); return jpegs(r.pages);
 }
-
-
 async function renderPdfCover(pdf, last) {
   const r = await helperJob('pdf-pages.html', async () => ({ url: fileUrl(pdf), max: 1, size: 900, last: !!last }), 60000, false, 'pdf-cover');
   if (!r.err) return jpegs(r.pages);
@@ -1159,10 +953,7 @@ async function renderPdfCover(pdf, last) {
   const r2 = await helperJob('pdf-pages.html', async () => { const d = await fs.promises.readFile(pdf); return { data: new Uint8Array(d.buffer, d.byteOffset, d.length), max: 1, size: 900, last: !!last }; }, 60000, false, 'pdf-cover');
   if (r2.err) log('library cover (whole file)', path.basename(pdf), r2.err); return jpegs(r2.pages);
 }
-
 const spreads = require('./main/spreads');
-
-
 async function shrinkPage(file, w) {
   const r = await helperJob('img-tools.html', async () => { const b = await fs.promises.readFile(file); return { data: new Uint8Array(b.buffer, b.byteOffset, b.length), mode: 'shrink', w }; }, 60000, true);
   if (r.err) { log('shrink page', path.basename(file), r.err); return null; }
@@ -1175,9 +966,6 @@ async function cropBoth(file) {
   const b = r.pages.map(d => { const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(d)); return m ? Buffer.from(m[1], 'base64') : null; });
   return b[0] && b[1] ? { left: b[0], right: b[1] } : null;
 }
-
-
-
 const CASE = { gc: [.711, .074], wii: [.711, .074], ps2: [.711, .074], x360: [.711, .074], xbox: [.711, .074], wiiu: [.711, .058], ps3: [.789, .07], ps4: [.789, .07], ps5: [.789, .07], sw: [.618, .059], sw2: [.618, .059], psp: [.578, .078], n3ds: [1.127, .112] };
 async function spineCut(file, sysId, part) {
   const [front, spine] = CASE[sysId] || CASE.gc;
@@ -1186,18 +974,13 @@ async function spineCut(file, sysId, part) {
   const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(r.pages[0] || '')); return m ? Buffer.from(m[1], 'base64') : null;
 }
 covers.setSpineCutter(spineCut);
-
-
 async function cartMake(front, sysId) {
   const r = await helperJob('img-tools.html', async () => { const b = await fs.promises.readFile(front); return { data: new Uint8Array(b.buffer, b.byteOffset, b.length), mode: 'cart', sys: sysId }; }, 30000, true);
   if (r.err) log('cartridge from cover', path.basename(front), r.err);
   const m = /^data:image\/png;base64,(.+)$/.exec(String(r.pages[0] || '')); return m ? Buffer.from(m[1], 'base64') : null;
 }
 covers.setCartMaker(cartMake);
-
-
 function makeCropper() { const cache = new Map(); return async (file, side) => { if (!cache.has(file)) cache.set(file, cropBoth(file)); const p = cache.get(file), r = await p; if (side === 'right' && cache.get(file) === p) cache.delete(file); return r ? r[side] : null; }; }
-
 let backAt = 0;
 async function gameIdle() { while (alive() && (launcher.isRunning() || Date.now() - backAt < 5000)) await new Promise(r => setTimeout(r, 1000)); }
 const yieldNow = () => new Promise(r => setImmediate(r));
@@ -1218,7 +1001,6 @@ async function fixSpreads() {
   }
   return n;
 }
-
 async function convertPdfManuals(done) {
   markEvent('convertPdfManuals');
   let n = 0;
@@ -1237,8 +1019,6 @@ async function convertPdfManuals(done) {
   }
   return n;
 }
-
-
 const EPUB_W = 854, EPUB_MIN_H = 480, EPUB_MAX_H = 12000;
 const EPUB_MEASURE = `(() => { const H = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0), keep = [];
   for (const el of document.querySelectorAll('img,svg,video,canvas,p,li,h1,h2,h3,h4,h5,h6,tr,figure,dt,dd,table,span,a')) {
@@ -1290,7 +1070,6 @@ function renderEpubManual(root, pages) {
     })();
   });
 }
-
 let steamFilling = false;
 async function steamFill(lib) {
   if (steamFilling || cfg.ui.autoCovers === false) return; const pcs = lib.filter(s => s.kind === 'steam'); if (!pcs.length) return;
@@ -1308,11 +1087,7 @@ async function steamFill(lib) {
   }  catch (e) { log('steam art failed', e.message); } finally { steamFilling = false; }
 }
 let autoManualsDone = false, autoManualJob = null, manualSeen = null, manualAgain = false;
-
 const libGameIds = lib => { const ids = new Set(); (lib || []).forEach(s => (s.games || []).forEach(g => { if (g && (g.kind === 'rom' || !g.kind)) ids.add(s.id + '|' + (g.file || g.id)); })); return ids; };
-
-
-
 let artLibSet = null, artCopy = null;
 function applyArtLibrary() { paths.setReadingLibrary(cfg && cfg.ui && typeof cfg.ui.readingLibrary === 'string' ? cfg.ui.readingLibrary : ''); rootsCache = null;  const want = (cfg && cfg.ui && cfg.ui.artLibrary) || '', roots = Object.values((cfg && cfg.systems) || {}).filter(sc => sc && !sc.artDir).flatMap(sc => sc.romDirs || []), sig = want + '\n' + roots.join('\n');
   if (sig === artLibSet) return; artLibSet = sig; paths.setArtLibrary(want, roots); if (want) {  const p = copyArtToLibrary().catch(e => { log('Art library copy failed', e.message); return 0; }); artCopy = p; p.finally(() => { if (artCopy === p) artCopy = null; }); } }
@@ -1359,8 +1134,6 @@ async function autoManuals(lib) {
   } catch (e) { log('Auto manuals failed', e.message); }
   finally { manualsBusy = false; autoManualJob = null; if (manualUser) { autoManualsDone = false; manualResume = true; }  fin(); if (manualAgain && alive()) { manualAgain = false; setTimeout(() => scanOnce().then(l => autoManuals(l)).catch(() => {}), 4000); } }
 }
-
-
 let manualUser = 0, manualResume = false;
 const bgStop = () => !alive() || manualUser > 0;
 async function manualTurn(run) {
@@ -1371,26 +1144,22 @@ async function manualTurn(run) {
   finally { manualUser--; manualResumeSoon(); }
 }
 function manualResumeSoon() { if (!manualUser && manualResume && alive()) { manualResume = false; setTimeout(() => scanOnce().then(l => autoManuals(l)).catch(() => {}), 4000); } }
-
-
 async function manualBgWait(tell) { if (!autoManualJob) return; if (tell) tell(); manualUser++; try { await autoManualJob; } catch {} finally { manualUser--; } }
-
 async function pdfToPages(sc, g) {
   const pdf = path.join(paths.manualDirFor(sc, g.file), paths.artBase(g.file) + '-manual.pdf'); if (!paths.isFile(pdf)) return 0;
   const pages = await renderPdfPages(pdf, undefined, undefined, undefined, true);
   return pages.length ? manuals.savePages(sc, g.file, pages, true, pages.length < 80) : 0;
 }
-const autoTried = new Set(); let autoRunning = false;
-let backMemo = null; const backFile = () => path.join(app.getPath('userData'), 'cover-checks.json');
+const autoTried = new Set();
+let autoRunning = false;
+let backMemo = null;
+const backFile = () => path.join(app.getPath('userData'), 'cover-checks.json');
 function backDue(id) {
   if (!backMemo) { try { backMemo = JSON.parse(fs.readFileSync(backFile(), 'utf8')); } catch { backMemo = {}; } }
   if (backMemo[id] && Date.now() - backMemo[id] < 7 * 864e5) return false;
   backMemo[id] = Date.now(); return true; }
 function saveBackMemo() { if (backMemo) writeAtomic(backFile(), JSON.stringify(backMemo)).catch(() => {});
 }
-
-
-
 let coversGamePaused = false, coversGameT = 0;
 function coversForGame() {
   const st = autoState; if (!st || st.paused || coversGamePaused) return;
@@ -1443,16 +1212,8 @@ async function autoCovers(lib) {
     if (cut || (st && st.stopped)) for (const id of only) if (backMemo) delete backMemo[id];
     saveBackMemo(); done(); if (!(st && st.stopped)) setTimeout(() => makeBacks(ids).then(() => makeSpines(ids)), 3000); }
 }
-
-
 let autoState = null;
 function autoPause(on) { const st = autoState; if (!st || st.stopped) return false; if (st.paused === !!on) return true; if (!covers.pause('auto', on)) return false; st.paused = !!on; clearInterval(st.t); st.t = on ? setInterval(() => { if (!launcher.isRunning()) st.send(); }, 5000) : 0; st.send();  log('Auto covers', on ? 'paused' : 'resumed'); return true; }
-handle('covers:pause', () => { coversGamePaused = false; return { ok: autoPause(true) }; });
-handle('covers:resume', () => ({ ok: autoPause(false) }));
-
-
-
-
 const BACK_BAND = { sw2: ['#e60012', '#fff', 'Nintendo Switch 2'], sw: ['#e60012', '#fff', 'Nintendo Switch'], ps5: ['#f2f4f8', '#111318', 'PS5'], ps4: ['#1d4ed8', '#fff', 'PS4'], ps3: ['#141414', '#fff', 'PS3'], ps2: ['#1d3fb8', '#fff', 'PlayStation 2'], psp: ['#141414', '#fff', 'PSP'], wii: ['#f2f2f2', '#222', 'Wii'], wiiu: ['#1fa3d9', '#fff', 'Wii U'], gc: ['#3b2a7a', '#fff', 'GameCube'], n3ds: ['#cf0a2c', '#fff', 'Nintendo 3DS'], x360: ['#57b52d', '#fff', 'Xbox 360'], xbox: ['#2f8f1f', '#fff', 'Xbox'] };
 let backsBusy = false;
 async function fetchImage(u) {
@@ -1476,10 +1237,6 @@ async function makeBacks(ids) {
     }
   } finally { backsBusy = false; if (made) { log('Made backs:', made); if (alive()) win.webContents.send('library:changed', {}); } }
 }
-
-
-
-
 let spinesBusy = false;
 async function makeSpines(ids) {
   if (spinesBusy || cfg.ui.makeBacks === false || !Array.isArray(ids) || !ids.length) return;
@@ -1498,8 +1255,6 @@ async function makeSpines(ids) {
     }
   } finally { spinesBusy = false; if (made) { log('Made spines:', made); if (alive()) win.webContents.send('library:changed', {}); } }
 }
-
-
 async function renderBack(id, title, front) {
   if (!front || !paths.isFile(front)) return null;
   const def = CONSOLES.find(c => c.id === id), info = covers.gameInfo(id, title) || {}, band = BACK_BAND[id] || ['#16161b', '#fff', def ? def.name : ''];
@@ -1524,11 +1279,8 @@ async function renderSpine(id, title, front) {
   return Buffer.from(m[1], 'base64');
 }
 artstudio.setMaker({ back: renderBack, spine: renderSpine });
-
-
-const pickWaits = new Map(); let pickSeq = 0;
-ipcMain.on('pick:done', (e, d) => { if (!alive() || e.sender !== win.webContents) return; const id = d && d.id, f = pickWaits.get(id); if (!f) return; pickWaits.delete(id); f(d || {}); });
-
+const pickWaits = new Map();
+let pickSeq = 0;
 const pickDrop = () => { for (const f of pickWaits.values()) { try { f({}); } catch {} } pickWaits.clear(); };
 let pickHooked = null;
 function pickHook() { if (!alive() || pickHooked === win) return; pickHooked = win; try { win.webContents.on('did-start-navigation', (e, url, inPlace, main) => { if (main !== false && !inPlace) pickDrop(); }); win.webContents.on('render-process-gone', pickDrop); win.on('closed', pickDrop); } catch {} }
@@ -1539,119 +1291,27 @@ async function openDialog(parent, o) {
   const res = await new Promise(resolve => { pickWaits.set(id, resolve); try { win.webContents.send('pick:open', { id, folder: props.includes('openDirectory'), title: String(o.title || ''), start: String(o.defaultPath || ''), exts }); } catch { pickWaits.delete(id); resolve({}); } });
   return res && res.path ? { canceled: false, filePaths: [String(res.path)] } : { canceled: true, filePaths: [] };
 }
-
-
-
 const fsCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-handle('fs:list', async ({ dir, folder, exts } = {}) => {
-  if (!linux.isLinux) throw new Error('Only on Linux.');
-  const d = path.resolve(String(dir || require('os').homedir())), parent = path.dirname(d) !== d ? path.dirname(d) : '';
-  let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return { dir: d, parent, entries: [], error: e.code === 'EACCES' ? "Blackstone isn't allowed to look in this folder." : "Couldn't open this folder." }; }
-  const want = Array.isArray(exts) ? exts.map(x => String(x).toLowerCase()).filter(x => x && x !== 'exe') : [], keep = n => { if (folder) return false; if (!want.length) return true; const m = /\.([^.]+)$/.exec(n); return !!m && want.includes(m[1].toLowerCase()); };
-  const out = [];
-  for (const en of ents) { if (en.name.startsWith('.')) continue; let isDir = en.isDirectory(); if (en.isSymbolicLink()) { try { isDir = (await fs.promises.stat(path.join(d, en.name))).isDirectory(); } catch { continue; } } if (isDir || keep(en.name)) out.push({ n: en.name, d: isDir }); }
-  out.sort((a, b) => (b.d - a.d) || fsCollator.compare(a.n, b.n));
-  return { dir: d, parent, entries: out.slice(0, 5000), more: Math.max(0, out.length - 5000) };
-});
-
-handle('fs:places', () => {
-  if (!linux.isLinux) return [];
-  const os = require('os'), h = os.homedir(), user = os.userInfo().username, out = [], add = (label, p) => { try { if (fs.statSync(p).isDirectory() && !out.some(x => x.path === p)) out.push({ label, path: p }); } catch {} };
-  add('Home', h);
-  for (const base of ['/run/media/' + user, '/run/media', '/media/' + user]) { let L = []; try { L = fs.readdirSync(base, { withFileTypes: true }); } catch {} for (const e of L) if (e.isDirectory() && e.name !== user) add(/^mmcblk/.test(e.name) ? 'SD card' : e.name, path.join(base, e.name)); }
-  add('Emulation (EmuDeck)', path.join(h, 'Emulation')); add('RetroDECK', path.join(h, 'retrodeck')); add('Applications', path.join(h, 'Applications'));
-  add('Downloads', path.join(h, 'Downloads')); add('Desktop', path.join(h, 'Desktop'));
-
-  add('Flatpak apps', path.join(h, '.local/share/flatpak/exports/bin')); add('Flatpak apps (system)', '/var/lib/flatpak/exports/bin'); add('Whole drive', '/');
-  return out;
-});
-handle('dialog:pick', async ({ kind, title, defaultPath, filters, multi }) => {
-  const r = await openDialog(win, {
-    title, defaultPath,
-    properties: kind === 'folder' ? ['openDirectory'] : multi ? ['openFile', 'multiSelections'] : ['openFile'],
-
-    filters: kind === 'folder' ? undefined : linux.isLinux && (!filters || filters.some(f => f && Array.isArray(f.extensions) && f.extensions.includes('exe'))) ? undefined : (filters || [{ name: 'Programs', extensions: ['exe'] }])
-  });
-  if (!r.canceled) for (const f of r.filePaths || []) { pickedFiles.add(path.resolve(f).toLowerCase()); if (pickedFiles.size > 200) pickedFiles.delete(pickedFiles.values().next().value); }
-  return r.canceled ? null : multi ? r.filePaths : r.filePaths[0];
-});
 const pickedFiles = new Set();
-
-handle('games:scanFolder', ({ root }) => { const r = addgames.scanFolder(String(root || '')); return { ...r, games: r.games.map(g => ({ ...g, title: g.title })) }; });
-handle('games:titleFor', ({ exes }) => (Array.isArray(exes) ? exes : []).slice(0, 500).map(e => ({ exe: String(e), title: addgames.titleFor(String(e)) })));
 let pnPlan = null;
-handle('playnite:find', ({ dir } = {}) => process.platform === 'win32' ? addgames.find(dir ? String(dir) : '') : null);
-handle('playnite:plan', async ({ dir } = {}) => {
-  const found = addgames.find(dir ? String(dir) : ''); if (!found) throw new Error('Playnite wasn\'t found. Choose its folder (the one with Playnite.DesktopApp.exe).');
-  const p = addgames.plan(await addgames.read(found), found); pnPlan = p; return { ...p, app: found.app, portable: found.portable };
-});
-
-handle('games:emuIn', ({ dir, systemId }) => {
-  const def = CONSOLES.find(c => c.id === systemId); if (!def || !dir) return null; const names = new Set((def.exeNames || []).map(n => n.toLowerCase())); let hit = null;
-  const walk = (d, left) => { if (hit) return; let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
-    for (const e of ents) { if (hit) return; const p = path.join(d, e.name); if (e.isFile() && names.has(e.name.toLowerCase())) hit = p; else if (e.isDirectory() && left > 0) walk(p, left - 1); } };
-  walk(String(dir), 2); return hit;
-});
-
-handle('games:covers', async ({ items }) => {
-  const ok = new Set(pnPlan ? pnPlan.pc.flatMap(g => [g.cover, g.bg]).filter(Boolean).map(f => path.resolve(f).toLowerCase()) : []); let n = 0;
-  const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'game';
-  for (const it of (Array.isArray(items) ? items : []).slice(0, 2000)) { const f = it && String(it.file || ''); if (!f || !ok.has(path.resolve(f).toLowerCase())) continue;
-    try { await pccovers.own('custom-' + slug(it.id), f); pcCoverBump('custom-' + slug(it.id)); n++; } catch (e) { log('Imported cover', e.message); } }
-  if (n) { scanCfg = null; if (alive()) win.webContents.send('library:changed', { pcCover: 1 }); } return n;
-});
-
-
-
 function fixXenia(c) {
   const sc = c && c.systems && c.systems.x360; if (!sc || !sc.emulator) return c;
   const r = emucfg.resolveExe('x360', emuPath(sc.emulator)); return r.changed ? { ...c, systems: { ...c.systems, x360: { ...sc, emulator: r.exe } } } : c;
 }
 let launching = false;
-
-
-
 function rememberEmus(prev, next) {
   try { if (!prev || !next || !next.systems) return next; const seen = Array.isArray(next.emuSeen) ? next.emuSeen.slice() : (prev.emuSeen || []).slice();
     for (const [id, sc] of Object.entries(prev.systems || {})) { const was = sc && sc.emulator, now = next.systems[id] && next.systems[id].emulator; if (was && was !== now) seen.unshift(was); }
     for (const g of Object.values(next.games || {})) if (g && g.emulator) seen.unshift(g.emulator);
     return { ...next, emuSeen: [...new Set(seen)].slice(0, 20) }; } catch { return next; }
 }
-
 const emuPath = p => p ? paths.expand(String(p).trim().replace(/^"(.*)"$/, '$1')) : p;
 function gameEmuOverride(systemId, file) { const o = cfg.games && cfg.games[systemId + ':' + file]; return o && o.emulator ? paths.expand(o.emulator) : ''; }
-
 function emuMadeFor(exe, titleId) {
   if (!exe || !titleId) return false; const d = path.dirname(exe);
   return ['custom_configs', path.join('user-files', 'custom_configs'), path.join('user', 'custom_configs')].some(k => paths.isFile(path.join(d, k, titleId + '.json')));
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file);  const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
-handle('game:emulator', async ({ id }) => {
-  const m = /^([a-z0-9]+):(.+)$/i.exec(String(id || '')), def = m && CONSOLES.find(c => c.id === m[1]);
-  if (!def) throw new Error('Only console games can have their own emulator.');
-  const { sc } = gameFile(def.id, m[2]), file = m[2], cur = gameEmuOverride(def.id, file), tid = titleIdOf(def.id, file);
-  const shelfExe = paths.expand(sc.emulator || ''), name = p => path.basename(path.dirname(p)) || path.basename(p);
-  const made = [...new Set([shelfExe, ...(cfg.emuSeen || []).map(paths.expand)])].filter(p => p && p !== cur && emuMadeFor(p, tid) && paths.isFile(p));
-  const sugg = made.find(p => p !== shelfExe) || '';
-  const buttons = ['Choose an emulator…'], acts = ['pick'];
-  if (sugg) { buttons.push(`Use ${name(sugg)} (made for this game)`); acts.push('sugg'); }
-  if (cur) { buttons.push(`Use the shelf's ${def.emulatorName}`); acts.push('default'); }
-  buttons.push('Cancel'); acts.push('cancel');
-  const detail = (cur ? `This game runs in:\n${cur}` : `This game runs in the shelf's ${def.emulatorName}:\n${shelfExe || '(not set up)'}`) + '\n\nPick a different build just for this game, e.g. a fork tuned for it.';
-  const r = await dialog.showMessageBox(alive() ? win : undefined, { type: 'question', title: 'Emulator for this game', message: 'Which emulator should this game use?', detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
-  const act = acts[r.response] || 'cancel'; let exe = '';
-  if (act === 'cancel') return { ok: false, canceled: true, games: cfg.games };
-  if (act === 'pick') { const f = await openDialog(alive() ? win : undefined, { title: `Emulator for this game (${def.emulatorName} or a build of it)`, defaultPath: cur || shelfExe || undefined, properties: ['openFile'], filters: linux.isLinux ? undefined : [{ name: 'Programs', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }] }); if (f.canceled || !f.filePaths || !f.filePaths[0]) return { ok: false, canceled: true, games: cfg.games }; exe = f.filePaths[0]; }
-  if (act === 'sugg') exe = sugg;
-  const games = { ...(cfg.games || {}) };
-  if (act === 'default' || (exe && path.resolve(exe).toLowerCase() === path.resolve(shelfExe || '.').toLowerCase())) { const o = { ...(games[id] || {}) }; delete o.emulator; if (Object.keys(o).length) games[id] = o; else delete games[id]; } else games[id] = { ...(games[id] || {}), emulator: exe };
-  applyCfg({ ...cfg, games });
-  log('Game emulator:', id, '→', games[id] ? games[id].emulator : 'shelf default');
-  return { ok: true, games: cfg.games };
-});
-
-
-
 const sw2Added = k => { const v = (cfg.systems.sw2 || {})[k]; return Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && x.length <= 1024))].slice(0, 20) : []; };
 function sw2Roots() {
   const r = [path.join(paths.appRoot(), 'Switch 2 emu'), ...sw2Added('buildDirs')], e = emuPath((cfg.systems.sw2 || {}).emulator || '');
@@ -1662,10 +1322,6 @@ function sw2Roots() {
   const u = [...new Set(r.map(p => path.resolve(p).toLowerCase()))].map(k => r.find(p => path.resolve(p).toLowerCase() === k));
   return u.sort((a, b) => a.length - b.length);
 }
-
-
-
-
 async function sw2BuildList(file) {
   const low = p => path.resolve(p || '.').toLowerCase(), hidden = new Set(sw2Added('buildHidden').map(low));
   const list = (await nx2.builds(sw2Roots())).filter(b => !hidden.has(low(b.exe)));
@@ -1675,52 +1331,6 @@ async function sw2BuildList(file) {
   }
   return list;
 }
-
-handle('sw2:addBuild', async ({ exe } = {}) => {
-  if (typeof exe !== 'string' || !exe || exe.length > 1024 || !paths.isFile(exe)) throw new Error('That file was not found.');
-  if (process.platform === 'win32' && !/\.exe$/i.test(exe)) throw new Error('Choose the emulator\'s program (.exe).');
-  const low = p => path.resolve(p).toLowerCase(), s = { ...(cfg.systems.sw2 || {}) };
-  s.buildHidden = sw2Added('buildHidden').filter(x => low(x) !== low(exe));
-  const added = sw2Added('buildExes'); if (!added.some(x => low(x) === low(exe))) s.buildExes = [...added, exe].slice(0, 20);
-  cfg = persistCfg(config.normalize({ ...cfg, systems: { ...cfg.systems, sw2: s } }));
-  return { ok: true };
-});
-handle('sw2:builds', async ({ file }) => {
-  const list = await sw2BuildList(file), id = 'sw2:' + file, low = p => path.resolve(p || '.').toLowerCase();
-  const nup = /\.nup$/i.test(String(file || '')), ok = b => !nup || b.nup;
-  const want = [((cfg.ui.sw2Last || {})[id]) || '', gameEmuOverride('sw2', file), emuPath((cfg.systems.sw2 || {}).emulator || '')].filter(Boolean).map(low);
-  const first = want.map(w => list.find(b => low(b.exe) === w && ok(b))).find(Boolean) || list.filter(ok).sort((a, b) => b.date - a.date)[0];
-  return { builds: list, nup, first: first ? first.exe : '' };
-});
-handle('launch:game', async ({ systemId, file, emulator }) => {
-  let { sc } = gameFile(systemId, file);
-
-  if (systemId === 'sw2' && emulator) {
-    const b = (await sw2BuildList(file)).find(x => path.resolve(x.exe).toLowerCase() === path.resolve(emulator).toLowerCase());
-    if (!b) throw new Error(`That Switch 2 build isn't in the emulator folders any more (${emulator}).`);
-    if (/\.nup$/i.test(file) && !b.nup) throw new Error(`${b.label} can't open .nup games. Choose a newer build.`);
-    const last = { ...(cfg.ui.sw2Last || {}), ['sw2:' + file]: b.exe }; try { applyCfg({ ...cfg, ui: { ...cfg.ui, sw2Last: last } }); } catch (e) { log('Switch 2: last build not remembered:', e.message); }
-    log('Switch 2 build:', b.label); sc = { ...sc, emulator: b.exe };
-  } else {
-
-  const own = gameEmuOverride(systemId, file);
-  if (own) { if (!paths.isFile(own)) throw new Error(`This game's own emulator isn't there any more (${own}). Choose another in its Details → Emulator, or go back to the shelf's.`); sc = { ...sc, emulator: own }; }
-  else sc = { ...sc, emulator: emuPath(sc.emulator) };
-
-  if (systemId === 'sw2' && !paths.isFile(sc.emulator)) { const b = (await nx2.builds(sw2Roots())).filter(x => !/\.nup$/i.test(file) || x.nup).sort((a, c) => c.date - a.date)[0]; if (b) sc = { ...sc, emulator: b.exe }; }
-  }
-  if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage());
-  launching = true; coversForGame();
-  try {
-    if (!paths.isFile(file) && !paths.isDir(file) && rommOn()) { const got = await rommFetch(systemId, file); if (got) { file = got; if (alive()) win.webContents.send('library:changed', { romm: 1 }); } }
-    await launchTrainerForId(systemId + ':' + file);
-    return await launchGameNow(systemId, file, sc);
-  } finally { launching = false; }
-});
-
-
-
-
 const ALT_ARGS = [[/desmume/i, '"{rom}"'], [/visualboyadvance|vbam/i, '"{rom}"'], [/mgba/i, '-f "{rom}"'], [/melonds/i, '-f "{rom}"'], [/duckstation/i, '-fullscreen -batch -nogui -- "{rom}"']];
 const RA_CORE_NAME = { swanstation: 'SwanStation', mesen: 'Mesen', snes9x: 'Snes9x', mupen64plus_next: 'Mupen64Plus-Next', gambatte: 'Gambatte', mgba: 'mGBA', melondsds: 'melonDS DS', genesis_plus_gx: 'Genesis Plus GX', flycast: 'Flycast',
   mednafen_saturn: 'Beetle Saturn', mednafen_pce_fast: 'Beetle PCE Fast', fbneo: 'FinalBurn Neo', picodrive: 'PicoDrive', stella: 'Stella', handy: 'Handy', mednafen_wswan: 'Beetle Cygne', dosbox_pure: 'DOSBox Pure' };
@@ -1810,11 +1420,6 @@ async function launchGameNow(systemId, file, sc) {
   if (!(cover > 0)) for (const ms of [2500, 4500]) setTimeout(() => { if (seq === noCoverSeq && qs === quitSeq && launcher.isRunning()) { padwatch.front(); homemenu.ready(); homemenu.raise(); } }, ms);
   return { ...r, cover };
 }
-
-
-
-
-
 async function launchViaRocket(systemId, file, sc) {
   const exe = cfg.rocket && cfg.rocket.exe;
   if (!exe || !paths.isFile(exe)) throw new Error("RocketLauncher isn't where Settings → Consoles says. Find it again there, or start this console with its emulator.");
@@ -1834,30 +1439,20 @@ async function launchViaRocket(systemId, file, sc) {
   watchPad({ appPid: r.pid, home: true });
   return { ...r, cover: coverWhileStarting(1) };
 }
-
-
-
-
-
 let rommLib = null, rommSyncing = null, rommDl = null, rommLocal = null, rommSyncedOnce = false;
-
-
 function rommApply() { const r = cfg.romm || {}, k = cfg.keys || {}; try { romm.setServer(r.server || '', { skipTlsVerify: !!r.skipTls }); const o = romm.originOf(r.server); let t = k.rommToken || '';
   if (t && !k.rommTokenServer && o) cfg.keys = { ...k, rommTokenServer: o }; else if (t && k.rommTokenServer !== o) t = '';
   romm.setToken(t); } catch (e) { log('RomM', e.message); } }
-
 function rommKeysFor(next) { const k = cfg.keys || {}, o = romm.originOf(next && next.romm && next.romm.server), bound = k.rommTokenServer || romm.originOf(cfg.romm && cfg.romm.server);
   const keep = !!k.rommToken && !!o && o === bound; if (k.rommToken && !keep) log('RomM: the server address changed, so the old sign-in was dropped (it belongs to the other server)');
   return { rommToken: keep ? k.rommToken : '', rommTokenServer: keep ? bound : '' }; }
 const rommOn = () => !!(cfg.romm && cfg.romm.server && (cfg.keys || {}).rommToken);
 const rommDir = sysId => { const d = ((cfg.systems[sysId] || {}).romDirs || [])[0]; return d ? (emuPath(d) || d) : path.join(app.getPath('userData'), 'RomM games', sysId); };
 const rommSafe = n => String(n || 'game').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').slice(0, 180) || 'game';
-
 const rommLocalFile = () => path.join(app.getPath('userData'), 'romm-local.json');
 function rommLocalGet() { if (!rommLocal) { try { rommLocal = JSON.parse(fs.readFileSync(rommLocalFile(), 'utf8')) || {}; } catch { rommLocal = {}; } } return rommLocal; }
 function rommLocalSet(id, file) { const m = rommLocalGet(); m[id] = file; try { fs.writeFileSync(rommLocalFile(), JSON.stringify(m)); } catch {} }
 async function rommLoad() { if (!rommOn()) { rommLib = null; return null; } try { rommLib = await romm.cached(); } catch { rommLib = null; } return rommLib; }
-
 function rommGames(sysId, local) {
   const L = (rommOn() && cfg.romm.cloud !== false && rommLib && rommLib.consoles && rommLib.consoles[sysId]) || []; if (!L.length) return [];
   const dir = rommDir(sysId), have = new Set(local.map(g => String(g.file || '').toLowerCase())), titles = new Set(local.map(g => String(g.title || '').toLowerCase())), done = rommLocalGet(), out = [];
@@ -1873,7 +1468,6 @@ function rommGames(sysId, local) {
   }
   return out;
 }
-
 function rommSync(delayMs = 0) {
   if (rommSyncing || !rommOn()) return rommSyncing;
   rommSyncing = new Promise(r => setTimeout(r, delayMs)).then(async () => {
@@ -1884,7 +1478,6 @@ function rommSync(delayMs = 0) {
   }).catch(e => { log('RomM sync', e.message); return null; }).finally(() => { rommSyncing = null; });
   return rommSyncing;
 }
-
 async function rommFetch(sysId, file) {
   const lo = String(file).toLowerCase(), L = (rommLib && rommLib.consoles && rommLib.consoles[sysId]) || [], dir = rommDir(sysId);
   const r = L.find(x => path.join(dir, rommSafe(x.file || x.title)).toLowerCase() === lo); if (!r) return null;
@@ -1903,102 +1496,18 @@ async function rommFetch(sysId, file) {
     throw new Error(why || ('RomM: ' + (e && e.message || e)));
   } finally { if (rommDl === ctl) rommDl = null; }
 }
-handle('romm:cancel', () => { if (rommDl) { rommDl.abort(); return true; } return false; });
-handle('romm:status', async () => ({ ...romm.status(), server: (cfg.romm || {}).server || '', paired: rommOn(), count: rommLib ? rommLib.count : null, at: rommLib ? rommLib.at : null, offline: !!(rommLib && rommLib.offline), skipped: rommLib ? rommLib.skipped : null }));
 const rommSaveToken = t => { cfg = persistCfg(config.normalize({ ...cfg, keys: { ...cfg.keys, rommToken: String(t || ''), rommTokenServer: t ? romm.originOf(cfg.romm && cfg.romm.server) : '' } })); rommApply(); };
-handle('romm:pairStart', async () => { rommApply(); const r = await romm.pairStart(); if (r && r.qrUrl) { try { r.qr = companion.qrSvg(r.qrUrl); } catch {} } return r; });
-handle('romm:pairPoll', async () => { const r = await romm.pairPoll(); if (r && r.state === 'ok' && r.token) { rommSaveToken(r.token); rommLoad().then(() => rommSync(0)); delete r.token; } return r; });
-handle('romm:pairCancel', () => { romm.pairCancel(); return true; });
-handle('romm:pairCode', async ({ code } = {}) => { rommApply(); const r = await romm.pairWithCode(String(code || '').replace(/\D/g, '').slice(0, 12)); if (r && r.token) { rommSaveToken(r.token); rommLoad().then(() => rommSync(0)); return { ok: true }; } return { ok: false, error: (r && r.error) || 'not accepted' }; });
-handle('romm:test', async () => { rommApply(); return romm.test(); });
-handle('romm:sync', async () => { const r = await rommSync(0); return r ? { ok: !r.error, count: r.count, offline: !!r.offline, error: r.error || null } : { ok: false, error: rommOn() ? 'busy' : 'not paired' }; });
-handle('romm:forget', async () => { await romm.forget().catch(() => {}); rommLib = null; rommSaveToken(''); if (alive()) win.webContents.send('library:changed', { romm: 1 }); return true; });
-
-
-handle('steam:exit', async () => { if (launcher.isRunning()) throw new Error('A game is still running.'); await shell.openExternal('steam://exit'); log('Steam: asked to close (it was holding the controller)'); return true; });
-
-
-handle('rocket:find', async () => process.platform === 'win32' ? rocket.find() : '');
-handle('rocket:systems', async ({ exe } = {}) => {
-  const e = String(exe || (cfg.rocket && cfg.rocket.exe) || ''); if (process.platform !== 'win32' || !e || !paths.isFile(e)) return { list: [], names: {} };
-  const list = await rocket.systems(e, true), names = {};
-  for (const c of CONSOLES) { const n = rocket.nameFor(c.id, list); const s = list.find(x => x.name === n); names[c.id] = { name: n, known: !!s, ready: s ? s.ready : false, folders: s ? s.romPaths.length : 0,
-    matches: !!(s && (((cfg.systems[c.id] || {}).romDirs) || []).some(d => s.romPaths.some(p => path.resolve(p).toLowerCase() === path.resolve(emuPath(d) || d).toLowerCase()))) }; }
-  return { list: list.map(s => ({ name: s.name, ready: s.ready })), names };
-});
-
 const busyCheck = () => { if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); };
-
 function gameTitleOf(systemId, file) { try { const s = (lastLib || []).find(x => x.id === systemId), lo = String(file).toLowerCase(), g = s && (s.games || []).find(x => String(x.file || '').toLowerCase() === lo); if (g && g.title) return String(g.title); } catch {}
   const f = String(file || ''), b = path.basename(f); return /^(main|.+\.rpx)$/i.test(b) ? path.basename(path.dirname(path.dirname(f))) : /^(eboot\.bin|default\.xex)$/i.test(b) ? path.basename(path.dirname(f)) : path.basename(b, path.extname(b)); }
-handle('launch:emulator', async ({ systemId }) => { let sc = cfg.systems[systemId]; if (!sc) throw new Error('Unknown system.'); busyCheck(); coversForGame(); sc = { ...sc, emulator: emuPath(sc.emulator) }; const wii = systemId === 'gc' || systemId === 'wii' || /dolphin/i.test(path.basename(sc.emulator || '')); if (wii) { launching = true; try { await wiimote.pause(); } finally { launching = false; } }   if (systemId === 'ps5') { const ui = ['kyty_launcher.exe', 'launcher.exe'].map(n => path.join(path.dirname(sc.emulator || ''), n)).find(paths.isFile); if (ui) sc.emulator = ui; }  emucfg.beforeLaunch(systemId, sc.emulator, { quitCombo: cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3') }); taskbarShow('an emulator in its own window');  let r; try { r = launcher.launchEmulator(sc, onExit); } catch (e) { if (wii) wiimote.resume(); throw e; }  runKind = 'emulator'; pendingPower = null; { const def = CONSOLES.find(c => c.id === systemId); if (def && def.emulatorName) launcher.setRunningName(def.emulatorName); } watchPad(); return r; });
-handle('launch:app', async ({ appId, link }) => { coversForGame();
-  const a = cfg.apps[appId]; if (!a) throw new Error('Unknown app.'); busyCheck();
-  const args = appId === 'stremio' && /^stremio:\/\/\/detail\/[^\s"]+$/.test(String(link || '')) ? [String(link)] : [];
-  if (a.fullscreen !== false) { launching = true; try { await taskbarHide(); } finally { launching = false; } }
-  else taskbarShow('an app in a window');
-  let r; try { r = launcher.launchApp(a.path, onExit, args); } catch (e) { taskbarShow('the app did not start'); throw e; } runKind = 'app'; pendingPower = null;
-
-  const meta = APPS.find(x => x.id === appId); if (meta && meta.name) launcher.setRunningName(meta.name);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'media', exe: a.path, systemName: 'Media', title: meta ? meta.name : appId, hotkeys: {} });
-  watchPad({ mouse: a.padMouse === true, appPid: r.pid, fullscreenKey: a.fullscreen === false ? null : (a.fullscreenKey || 'F11'), home: true });
-
-
-  const cover = coverWhileStarting(a.fullscreen === false ? 4 : (+a.coverSeconds || 15));
-  return { ...r, cover };
-});
-
-
-handle('launch:steam', async ({ appid }) => { coversForGame();
-
-
-  if (linux.isLinux && /^\d{1,10}$/.test(String(appid))) { const r = seamless.launchWatched({ kind: 'steam', id: 'steam-' + appid, appid: String(appid), trainerId: 'steam-' + appid, dir: gamewatch.steamInstallDir([steamMain, cfg.steam.path], appid), title: pcTitleOf('steam-' + appid, 'Steam game'), systemName: 'Steam', start: () => launcher.launchSteam(appid) });
-    return Promise.resolve(r).then(x => { if (launcher.isRunning()) linuxpad.begin(() => closeGame()); return x; }); }
-  if (seamless.on() && /^\d{1,10}$/.test(String(appid))) return seamless.launchWatched({ kind: 'steam', id: 'steam-' + appid, appid: String(appid), trainerId: 'steam-' + appid, dir: gamewatch.steamInstallDir([steamMain, cfg.steam.path], appid), title: pcTitleOf('steam-' + appid, 'Steam game'), systemName: 'Steam', start: () => launcher.launchSteam(appid) });
-  await launchTrainerForId('steam-' + String(appid || ''));
-  return launcher.launchSteam(appid);
-});
-
 function pcTitleOf(id, def) { try { for (const s of lastLib || []) { const g = (s.games || []).find(x => x.id === id); if (g && g.title) return String(g.title).slice(0, 120); } } catch {} return def; }
 function pcCfgTrailer(id) { const t = cfg && cfg.games && cfg.games[id] && cfg.games[id].trailer; if (typeof t !== 'string') return undefined; const m = /^yt:([\w-]{6,20})$/.exec(t); if (m) return 'https://www.youtube.com/watch?v=' + m[1]; if (t === 'none') return null; return undefined; }
 const STORE_NAME = { epic: 'Epic Games', ubisoft: 'Ubisoft', ea: 'EA', xbox: 'Xbox', gog: 'GOG' };
-
-
-
-handle('launch:pc', async ({ id }) => { coversForGame();
-  let g = pcgames.byId(id);
-  if (!g && scanning) { try { await scanning; } catch {} g = pcgames.byId(id); }
-  if (!g) { scanCfg = null; try { await scanOnce(); } catch {} g = pcgames.byId(id); }
-  if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");
-
-  if (seamless.on() && ((g.uri && /^(com\.epicgames\.launcher|uplay|origin2):\/\//i.test(g.uri)) || (g.shellApp && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp))))
-    return seamless.launchWatched({ kind: g.source, id: g.id, trainerId: id, dir: g.dir || '', exe: g.exe || '', title: g.title, systemName: STORE_NAME[g.source] || 'PC',
-      start: () => { if (g.uri) return shell.openExternal(g.uri); const p = spawn('explorer.exe', ['shell:AppsFolder\\' + g.shellApp], { detached: true, stdio: 'ignore' }); p.on('error', e => log('Xbox launch', e.message)); p.unref(); } });
-
-  if (g.uri && /^(com\.epicgames\.launcher|uplay|origin2):\/\//i.test(g.uri)) { busyCheck(); await launchTrainerForId(id); log('PC launch:', g.source, g.title); return shell.openExternal(g.uri).then(() => ({ external: true })); }
-
-  if (g.shellApp) { if (!/^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp)) throw new Error("Couldn't start that Xbox game."); busyCheck(); await launchTrainerForId(id); log('PC launch: Xbox,', g.title);
-    const p = spawn('explorer.exe', ['shell:AppsFolder\\' + g.shellApp], { detached: true, stdio: 'ignore' }); p.on('error', e => log('Xbox launch', e.message)); p.unref(); return { external: true }; }
-  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : 'Remove it in Settings → Custom games and add it again.'}`);
-  busyCheck();
-  await launchTrainerForId(id);
-  launching = true; try { await taskbarHide(); } finally { launching = false; }
-  let r; try { r = launcher.launchApp(g.exe, onExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'PC PORTS & RECOMPS', title: g.title, hotkeys: {} });
-  if (seamless.on()) historyTrack(g.id);
-  watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true });
-  return { ...r, cover: coverWhileStarting(10) };
-});
-
 const pcLookup = id => { id = String(id || ''); const m = /^steam-(\d{1,10})$/.exec(id); if (m) { const info = steamart.gameInfo(m[1]) || {}; return { id, appid: m[1], title: pcTitleOf(id, '') || String(info.name || '') }; } const g = pcgames.byId(id); return g ? { id, title: g.title } : null; };
 const pcGameOf = id => { const g = pcLookup(id); if (!g) throw new Error("That game isn't on the shelf any more."); return g; };
 let pcCoverT = 0;
-
-
-
 const pcCoverBump = (id, part) => { const parts = part ? [part] : ['front', 'back', 'spine', 'disc', 'logo']; for (const p of parts) { const f = id && pccovers.cover(id, p); if (f) artBump(f); } };
 const pcCoverChanged = (id, part) => { pcCoverBump(id, part); scanCfg = null; clearTimeout(pcCoverT); pcCoverT = setTimeout(() => { if (alive()) win.webContents.send('library:changed', { pcCover: 1 }); }, 700); };
-
 const gameThemeDir = () => path.join(app.getPath('userData'), 'game-themes');
 const gameThemeSafe = id => String(id || '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 160) || 'game';
 const GAME_THEME_EXTS = ['mp3', 'ogg', 'flac', 'wav', 'm4a'];
@@ -2007,54 +1516,6 @@ function gameThemeFile(id) {
   for (const e of GAME_THEME_EXTS) { const p = b + '.' + e; try { if (fs.statSync(p).isFile()) return p; } catch {} }
   return null;
 }
-handle('game:themeGet', ({ id }) => { const p = gameThemeFile(id); return p ? { ok: true, path: p, url: fileUrl(p) } : { ok: false }; });
-handle('game:themePick', async ({ id }) => {
-  id = String(id || '').slice(0, 1024); if (!id) throw new Error('No game.');
-  const r = await openDialog(alive() ? win : undefined, { title: 'Choose a theme song', properties: ['openFile'], filters: [{ name: 'Audio', extensions: GAME_THEME_EXTS }] });
-  if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-  const src = r.filePaths[0]; const st = fs.statSync(src); if (!st.isFile() || st.size > 80 * 1024 * 1024) throw new Error('That audio file is too big.');
-  fs.mkdirSync(gameThemeDir(), { recursive: true });
-  const ext = (path.extname(src).replace('.', '').toLowerCase() || 'mp3');
-  const safeExt = GAME_THEME_EXTS.includes(ext) ? ext : 'mp3';
-  const dest = path.join(gameThemeDir(), gameThemeSafe(id) + '.' + safeExt);
-  const tmp = dest + '.tmp';
-  fs.copyFileSync(src, tmp);
-  for (const e of GAME_THEME_EXTS) { const p = path.join(gameThemeDir(), gameThemeSafe(id) + '.' + e); if (p !== dest) try { fs.unlinkSync(p); } catch {} }
-  fs.renameSync(tmp, dest);
-  artBump(dest);
-  return { ok: true, path: dest, url: fileUrl(dest) };
-});
-handle('game:themeClear', ({ id }) => { const p = gameThemeFile(id); if (p) try { fs.unlinkSync(p); } catch {} return { ok: true }; });
-
-
-
-handle('pccover:missing', () => pcgames.all().filter(g => (g.source === 'custom' || g.source === 'quiver') && !pccovers.cover(g.id, 'front')).map(g => ({ id: g.id, title: g.title, source: g.source })));
-handle('pccover:options', ({ id, term, part }) => { const g = pcGameOf(id), t = String(term || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  return pccovers.options(t ? { id: g.id, title: t, term: true } : g, part || 'front'); });
-handle('pccover:use', async ({ id, key, part }) => { pcGameOf(id); await pccovers.use(id, key, part || 'front'); pcCoverChanged(id, part || 'front'); return { ok: true }; });
-handle('pccover:own', async ({ id, part }) => {
-  pcGameOf(id);
-  const r = await openDialog(alive() ? win : undefined, { title: 'Choose a picture', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
-  if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-  await pccovers.own(id, r.filePaths[0], part || 'front'); pcCoverChanged(id, part || 'front'); return { ok: true };
-});
-handle('pccover:reset', ({ id, part }) => { pcGameOf(id); pccovers.reset(id, part || undefined); pcCoverChanged(id, part || undefined); return { ok: true }; });
-
-
-
-handle('game:rename', ({ systemId, file, id, title }) => {
-  let key;
-  if (systemId && file) { const def = CONSOLES.find(c => c.id === systemId); if (!def || !cfg.systems[def.id]) throw new Error('Unknown console.'); gameFile(def.id, file); key = def.id + ':' + file; }
-  else { pcGameOf(id); key = String(id); }
-  const t = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  if (t) cur.title = t; else delete cur.title;
-  if (Object.keys(cur).length) games[key] = cur; else delete games[key];
-  applyCfg({ ...cfg, games }); log('Game renamed:', key.split(':')[0], t ? 'to a name of its own' : 'back to its file name');
-  if (systemId) { try { artstudio.forget(systemId); } catch {} }
-  refreshGameArt({ systemId, file, id }).catch(e => log('Refresh art after rename', e.message));
-  return { ok: true, title: t };
-});
 async function refreshGameArt(a) {
   a = a || {};
   if (a.systemId && a.file) {
@@ -2083,52 +1544,6 @@ async function refreshGameArt(a) {
   log('PC art looked up again for', title || pid);
   return { ok: true };
 }
-handle('game:uninstall', async ({ systemId, file, id } = {}) => {
-  if (systemId && file) {
-    const def = CONSOLES.find(c => c.id === systemId);
-    if (!def) throw new Error('Unknown console.');
-    const p = gameFile(def.id, file);
-    if (!p || !fs.existsSync(p)) throw new Error("That game's file isn't there any more.");
-    if (!fs.statSync(p).isFile()) throw new Error("That game's file isn't a file.");
-    await shell.trashItem(p);
-    log('Game removed to the Recycle Bin:', def.id, file);
-    scanCfg = null;
-    setTimeout(() => { if (alive()) win.webContents.send('library:changed', { removed: 1 }); }, 300);
-    return { ok: true, mode: 'trash', path: p };
-  }
-  id = String(id || '');
-  const m = /^steam-(\d{1,10})$/.exec(id);
-  if (m) {
-    await shell.openExternal('steam://uninstall/' + m[1]);
-    log('Steam uninstall asked:', id);
-    return { ok: true, mode: 'steam' };
-  }
-  const g = pcgames.byId(id);
-  if (!g) throw new Error("That game isn't on the shelf any more.");
-  const dir = g.dir || (g.exe ? path.dirname(g.exe) : '');
-  if (!dir || !fs.existsSync(dir)) throw new Error("Couldn't find this game's folder. Remove it in its store or launcher.");
-  await shell.openPath(dir);
-  log('Game folder opened for uninstalling:', g.title, dir);
-  return { ok: true, mode: 'folder', path: dir };
-});
-handle('game:refreshArt', a => refreshGameArt(a));
-
-
-handle('game:status', ({ id, status }) => {
-  const key = String(id == null ? '' : id).slice(0, 2048); if (!key) throw new Error('No game.');
-  const s = config.GAME_STATUS.includes(status) ? status : '';
-  const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  if (s) cur.status = s; else delete cur.status;
-  if (Object.keys(cur).length) games[key] = cur; else delete games[key];
-  applyCfg({ ...cfg, games }); return { ok: true, games: cfg.games };
-});
-handle('game:port', ({ id, port }) => {
-  const key = String(id == null ? '' : id).slice(0, 2048); if (!key) throw new Error('No game.');
-  const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  if (port) cur.port = true; else delete cur.port;
-  if (Object.keys(cur).length) games[key] = cur; else delete games[key];
-  applyCfg({ ...cfg, games }); log('Game marked as port:', key, !!port); return { ok: true, games: cfg.games };
-});
 function trainerExeForId(id) {
   const key = String(id || '').slice(0, 2048), v = cfg.games && cfg.games[key], exe = v && v.trainer ? String(v.trainer).trim() : '';
   if (!exe) return '';
@@ -2166,207 +1581,23 @@ async function launchTrainerForId(id) {
     if (alive()) win.webContents.send('app:notice', `Trainer falhou: ${msg}`);
   }
 }
-handle('game:trainerGet', ({ id }) => {
-  const key = String(id || '').slice(0, 2048); if (!key) throw new Error('No game.');
-  const v = cfg.games && cfg.games[key];
-  return { trainer: v && v.trainer ? String(v.trainer) : '' };
-});
-handle('game:trainerPick', async ({ id }) => {
-  const key = String(id || '').slice(0, 2048); if (!key) throw new Error('No game.');
-  const cur = cfg.games && cfg.games[key] && cfg.games[key].trainer ? String(cfg.games[key].trainer) : '';
-  const r = await openDialog(alive() ? win : undefined, { title: 'Escolha o Trainer (.exe)', defaultPath: cur || undefined, properties: ['openFile'], filters: [{ name: 'Trainer', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }] });
-  if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-  const exe = String(r.filePaths[0]).slice(0, 1024);
-  const games = { ...(cfg.games || {}) }, curObj = { ...(games[key] || {}) };
-  curObj.trainer = exe;
-  games[key] = curObj;
-  applyCfg({ ...cfg, games });
-  log('Trainer set', key, exe);
-  return { ok: true, trainer: exe };
-});
-handle('game:trainerClear', ({ id }) => {
-  const key = String(id || '').slice(0, 2048); if (!key) throw new Error('No game.');
-  const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  delete cur.trainer;
-  if (Object.keys(cur).length) games[key] = cur; else delete games[key];
-  applyCfg({ ...cfg, games });
-  log('Trainer cleared', key);
-  return { ok: true };
-});
-handle('pc:status', async () => { const pc = cfg.pc || {}; let epic = null; try { epic = pcgames.epicGames().length; } catch {}
-
-  const n = async f => { try { return (await f()).length; } catch { return null; } };
-  const [gog, ubisoft, ea, xbox] = await Promise.all([n(pcgames.gogGames), n(pcgames.ubisoftGames), n(pcgames.eaGames), n(pcgames.xboxGames)]);
-  return { quiver: pcgames.quiverRoots(pc.quiverPath)[0] || '', epic, gog, ubisoft, ea, xbox }; });
-handle('pc:findQuiver', () => { const t0 = Date.now(), d = pcgames.quiverFind(); log('Find Quiver:', d ? 'found' : 'not found', Date.now() - t0, 'ms'); return d || ''; });
-
-handle('library:list', () => { try { library.setCacheRoot(path.join(app.getPath('userData'), 'library')); return library.list().map(i => ({ id: i.id, kind: i.kind, type: i.type, title: i.title, series: i.series || '', pages: i.pages || 0 })); } catch (e) { log('library', e.message); return []; } });
-handle('library:cover', async ({ id, side }) => { const f = await library.cover(id, async (pdf, last) => { const p = await renderPdfCover(pdf, last); return p && p[0] ? Buffer.from(p[0].split(',')[1], 'base64') : null; }, side === 'back' ? 'back' : 'front').catch(e => { log('library cover', e.message); return null; }); if (!f) return null; try { return fileUrl(f) + '?v=' + Math.floor(fs.statSync(f).mtimeMs); } catch { return fileUrl(f); } });
-
-handle('stremio:library', async () => { const a = cfg.apps && cfg.apps.stremio; if (!a || a.enabled === false) return []; try { return await stremio.library(a.path); } catch (e) { log('Stremio library', e.message); return []; } });
-handle('stremio:poster', async ({ id, url }) => { const f = await stremio.poster(String(id || ''), String(url || '')); if (!f) return null; try { return fileUrl(f) + '?v=' + Math.floor(fs.statSync(f).mtimeMs); } catch { return null; } });
-handle('stremio:details', async ({ type, id }) => { const d = await stremio.details(String(type || 'movie'), String(id || '')).catch(e => { log('stremio details', e.message); return null; }); if (!d) return null; const u = f => { if (!f) return null; try { return fileUrl(f) + '?v=' + Math.floor(fs.statSync(f).mtimeMs); } catch { return null; } }; return Object.assign({}, d, { files: { background: u(d.files.background), logo: u(d.files.logo), disc: u(d.files.disc) } }); });
 async function fanartTest(key) {
   try { const r = await net.fetch(`https://webservice.fanart.tv/v3/movies/tt0111161?api_key=${encodeURIComponent(String(key))}`); if (r.status === 401 || r.status === 403) return { ok: false, error: 'not accepted' }; const j = await r.json(); return j && j.name ? { ok: true } : { ok: false, error: j && j['error message'] || 'unexpected answer' }; } catch (e) { return { ok: false, error: e.message }; } }
-
 let tvScanning = false;
-handle('tv:scan', async () => { if (tvScanning) return false; tvScanning = true;
-  try { const games = [];
-
-    if (lastLib) { for (const s of lastLib) if (s && s.kind === 'console' && Array.isArray(s.games)) s.games.forEach(g => { if (g && g.kind !== 'steam') games.push({ sysId: s.id, file: g.file, title: g.title }); }); }
-    else for (const { def, cfg: sc } of sysList(CONSOLES.map(c => c.id))) { let gs = []; try { gs = await scanSystemAsync(def, sc); } catch {} gs.forEach(g => games.push({ sysId: def.id, file: g.file, title: g.title })); }
-    const n = await commercials.scan(games, { cancelled: () => !alive(), idle: async () => { await uiQuiet(); await gameIdle(); } }); if (n && alive()) win.webContents.send('tv:found', { n }); return true; }
-  catch (e) { log('TV ads scan', e.message); return false; } finally { tvScanning = false; } });
-handle('tv:list', () => commercials.list());
-handle('tv:adFor', ({ systemId, file }) => commercials.adFor(String(systemId || ''), String(file || '')));
-
-handle('tv:local', async ({ ad }) => { const k = ad && typeof ad.key === 'string' ? ad.key : ''; const real = k && commercials.list().find(a => a.key === k); const f = real ? await commercials.local(real) : null; return f ? fileUrl(f) : null; });
-handle('library:pages', async ({ id }) => { const p = await library.pages(id); return p.type === 'pdf' ? { type: 'pdf', url: fileUrl(p.file) } : { type: 'images', urls: p.files.map(fileUrl) }; });
-handle('archive:search', ({ text, kind, page, plain }) => archive.search(text, kind === 'guide' ? 'guide' : 'magazine', page, !!plain));
-handle('archive:check', ({ ids }) => archive.check(ids));
-handle('archive:download', async ({ id, kind, title, series }) => {
-  const k = kind === 'guide' ? 'guide' : 'magazine';
-
-  let at = 0, tail = null; const send = (n, t, unit) => { if (alive()) win.webContents.send('archive:progress', { id, bytes: n, total: t, unit: unit || 'bytes' }); };
-  const r = await archive.download(id, k, { title: typeof title === 'string' ? title : '', series: typeof series === 'string' ? series : '' }, (n, t, unit) => { const now = Date.now(); clearTimeout(tail); if (now - at >= 200 || (t && n >= t)) { at = now; send(n, t, unit); } else tail = setTimeout(() => { at = Date.now(); send(n, t, unit); }, 200); }).finally(() => clearTimeout(tail));
-  return { existed: r.existed, name: path.basename(r.file), count: r.count || 0 };
-});
-handle('archive:cancel', ({ id }) => archive.cancel(String(id || '')));
-
-handle('reading:where', () => ({ root: paths.readingRoot(), custom: !!cfg.ui.readingLibrary, magazines: library.folder('magazine'), guides: library.folder('guide') }));
 const oldReading = () => paths.findOldReading({ current: paths.readingRoot(), logFile: LOG, known: (cfg.ui.installs || []).filter(x => typeof x === 'string'), home: require('os').homedir() });
-handle('reading:old', () => oldReading());
 let readingCopy = null;
-handle('reading:import', async ({ root }) => {
-  const offer = oldReading().find(o => o.root.toLowerCase() === String(root || '').toLowerCase());
-  if (!offer) throw new Error('That folder has no magazines or guides to bring over.');
-  if (readingCopy) throw new Error('Already copying.');
-  readingCopy = { stop: false }; log('Reading: copying', offer.files, 'files from', offer.root, 'to', paths.readingRoot());
-  try {
-    const r = await paths.copyReading(offer.root, paths.readingRoot(), p => { if (alive()) win.webContents.send('reading:import', p); }, () => readingCopy.stop);
-    log('Reading: copied', r.copied, 'skipped', r.skipped, 'failed', r.failed, r.lastError || '', r.cancelled ? '(stopped)' : '');
-    if (r.copied && alive()) win.webContents.send('library:changed', { reading: r.copied });
-    return r;
-  } finally { readingCopy = null; }
-});
-handle('reading:importStop', () => { if (readingCopy) readingCopy.stop = true; return true; });
-handle('library:open', ({ kind }) => { const d = library.folder(kind); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
-handle('themes:list', () => {
-  const ids = [...CONSOLES.map(c => c.id), 'pc', 'media'];
-  const raw = themes.list(ids);
-  const out = {};
-
-  const vurl = p => { const u = fileUrl(p); if (!u) return null; try { return u + '?v=' + Math.floor(fs.statSync(p).mtimeMs); } catch { return u; } };
-  for (const [id, t] of Object.entries(raw)) {
-    out[id] = { logoPrev: !!themes.prevLogo(id), logo: vurl(t.logo), boot: vurl(t.boot), console: vurl(t.console), model: vurl(t.model), modelOpts: t.modelOpts || null, controller: vurl(t.controller), media: vurl(t.media), mediaOpts: t.mediaOpts || null };
-
-
-    for (const k of ['model', 'controller', 'media']) { const p = t[k]; if (!p || !/\.glb$/i.test(p)) continue; let st; try { st = fs.statSync(p); } catch { continue; } if (st.size < MODEL_HEAVY) continue;
-      const op = optimizedPath(p, st); if (fs.existsSync(op)) out[id][k] = vurl(op); else (out[id].heavy = out[id].heavy || []).push(k); }
-  }
-  return out;
-});
-
-
 const MODEL_HEAVY = 8 * 1048576;
 let noCoverSeq = 0;
-
 function dropOptimized(systemId, kind) { try { const t = themes.list([systemId])[systemId], p = t && t[kind]; if (!p || !/\.(glb|gltf)$/i.test(p)) return; const dir = path.join(path.dirname(p), '.optimized'), base = path.basename(p, path.extname(p)).toLowerCase() + '-';
   for (const f of fs.readdirSync(dir)) if (f.toLowerCase().startsWith(base)) fs.unlinkSync(path.join(dir, f)); } catch {} }
 function optimizedPath(p, st) { st = st || fs.statSync(p); return path.join(path.dirname(p), '.optimized', `${path.basename(p, path.extname(p))}-${st.size}-${Math.floor(st.mtimeMs)}.glb`); }
-handle('models:saveOptimized', ({ systemId, kind, bytes }) => {
-  if (!['model', 'controller', 'media'].includes(kind)) throw new Error('Unknown model.');
-  const t = themes.list([systemId])[systemId], p = t && t[kind]; if (!p) throw new Error('No model.');
-  const b = Buffer.from(bytes && bytes.buffer ? new Uint8Array(bytes.buffer, bytes.byteOffset || 0, bytes.byteLength) : bytes || []);
-  const st = fs.statSync(p);
-  if (b.length < 1024 || b.toString('latin1', 0, 4) !== 'glTF' || b.length >= st.size) throw new Error('Not a usable model.');
-  const op = optimizedPath(p, st), dir = path.dirname(op), base = path.basename(p, path.extname(p)).toLowerCase() + '-';
-  fs.mkdirSync(dir, { recursive: true });
-  try { for (const f of fs.readdirSync(dir)) if (f.toLowerCase().startsWith(base) && path.join(dir, f) !== op) fs.unlinkSync(path.join(dir, f)); } catch {}
-  fs.writeFileSync(op + '.tmp', b); fs.renameSync(op + '.tmp', op);
-  log('3D model optimized:', systemId, kind, Math.round(st.size / 1048576) + ' MB ->', Math.round(b.length / 1048576) + ' MB');
-  return true;
-});
-handle('themes:set', ({ systemId, kind, file }) => { if (['model', 'controller', 'media'].includes(kind)) dropOptimized(systemId, kind); themes.set(systemId, kind, file); return true; });
-handle('themes:fit', ({ systemId, patch }) => themes.saveFit(systemId, patch));
-handle('themes:remove', ({ systemId, kind }) => { if (['model', 'controller', 'media'].includes(kind)) dropOptimized(systemId, kind); themes.remove(systemId, kind); return true; });
-
-
-
-
 const logoDir = () => path.join(app.getPath('userData'), 'logo-find');
 let logofindReady = false;
 const logofind = () => { const L = require('./main/logofind'); if (!logofindReady) { logofindReady = true; L.init({ log }); } return L; };
 const logoSys = id => { if (typeof id !== 'string' || !CONSOLES.some(c => c.id === id)) throw new Error('Unknown system.'); return id; };
-
-
-handle('themes:findLogos', async ({ systemId, more }) => {
-  const id = logoSys(systemId), L = logofind();
-  if (!L.ids().includes(id) && !L.searchable(id)) return { ok: true, list: [], offline: false };
-  let r; if (more) { try { r = await L.search(id); } catch (e) { return { ok: false, error: String((e && e.message) || "Couldn't search Wikimedia Commons").slice(0, 200), offline: e && e.code === 'offline' }; } } else r = await L.list(id);
-
-  const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
-  const out = await Promise.all(r.list.map(async c => { try { const f = await L.file(id, c.key, logoDir()); return { ...c, preview: `data:${mime[f.ext] || 'image/png'};base64,` + (await fs.promises.readFile(f.file)).toString('base64') }; } catch { return null; } }));
-  const got = out.filter(Boolean); return { ok: true, list: got, offline: !got.length && r.list.length > 0 };
-});
-handle('themes:useLogo', async ({ systemId, key }) => {
-  const id = logoSys(systemId); if (typeof key !== 'string' || !/^c[ms]-[a-z0-9-]{1,64}$/i.test(key)) throw new Error('Unknown logo.');
-  let f; try { f = await logofind().file(id, key, logoDir()); } catch (e) { return { ok: false, error: String((e && e.message) || "Couldn't get that logo").slice(0, 200) }; }
-  themes.setLogoKeepingOld(id, f.file); log('Logo set for', id, 'from', f.source); return { ok: true };
-});
-handle('themes:restoreLogo', ({ systemId }) => { themes.restoreLogo(logoSys(systemId)); return true; });
-
-handle('themes:findLogoWeb', ({ systemId }) => {
-  const def = CONSOLES.find(c => c.id === systemId); if (!def) throw new Error('Unknown system.');
-  return modelfind.startLogo(def.id, def.name, r => { if (alive()) win.webContents.send('logos:installed', r); });
-});
-
-handle('customThemes:list', () => customThemes.list().map(t => ({ ...t, bg: fileUrl(t.bg), sys: Object.fromEntries(Object.entries(t.sys).map(([k, v]) => [k, fileUrl(v)])), night: t.night ? fileUrl(t.night) : null, video: t.video ? fileUrl(t.video) : null })));
-handle('customThemes:create', ({ file, name }) => customThemes.create(file, name));
-
-handle('customThemes:save', o => customThemes.save(o));
-handle('customThemes:remove', ({ id }) => customThemes.remove(id, f => shell.trashItem(f)));
-handle('customThemes:export', ({ id }) => { let desk; try { desk = app.getPath('desktop'); } catch {} if (!desk || !fs.existsSync(desk)) desk = require('os').homedir();
-  const file = customThemes.exportZip(id, desk); try { shell.showItemInFolder(file); } catch {} return file; });
-handle('customThemes:import', ({ file }) => customThemes.importZip(file));
-
-handle('customThemes:previewUrl', ({ file }) => { const k = path.resolve(String(file || '')).toLowerCase(); if (!/\.(jpe?g|png|webp|svg|mp4|webm)$/i.test(k) || !pickedFiles.has(k) || !fs.existsSync(file)) return null; previewOk.add(k); return fileUrl(file); });
-handle('customThemes:open', () => { customThemes.ensureExamples(); fs.mkdirSync(customThemes.root(), { recursive: true }); return shell.openPath(customThemes.root()); });
-handle('themes:open', ({ systemId }) => { fs.mkdirSync(themes.dir(systemId), { recursive: true }); return shell.openPath(themes.dir(systemId)); });
-handle('dolphin:ipl', ({ systemId }) => dolphin.findIpl(emuPath((cfg.systems[systemId || 'gc'] || {}).emulator)));
-
-handle('dolphin:iplFolder', async ({ systemId, region }) => { if (linux.isLinux) throw new Error('Not available on Linux yet.'); const d = dolphin.ensureIplFolder(emuPath((cfg.systems[systemId || 'gc'] || {}).emulator), region); await shell.openPath(d); return d; });
 let coversBusy = false, autoJob = null;
-
 const idList = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string');
-handle('covers:download', async ({ systemIds, types, hd }) => {
-  systemIds = idList(systemIds);
-
-  coversUserCancel = false;
-  if (autoRunning && autoJob) { if (alive()) win.webContents.send('covers:progress', { stage: 'Finishing the background cover download first…' }); autoPause(false);  await autoJob; }
-  if (coversUserCancel) return { systems: [], hd: !!hd, cancelled: true };
-  if (coversBusy) throw new Error('Covers are already downloading.');
-  coversBusy = true;
-  try {
-    const list = CONSOLES.filter(d => systemIds.includes(d.id) && cfg.systems[d.id] && (cfg.systems[d.id].romDirs || []).length)
-      .map(def => ({ def, cfg: cfg.systems[def.id] }));
-    if (!list.length) throw new Error('Add a games folder first.');
-    log('Download covers for', list.map(x => x.def.id).join(','));
-    await artstudio.ready();
-    const rep = await covers.downloadCovers(list, info => { if (alive()) win.webContents.send('covers:progress', info); }, types, { hd: !!hd, region: cfg.ui.artRegion, ...artOpts(true) });
-    const got = (rep.systems || []).reduce((a, r) => a + r.front + r.back + r.spine + r.disc + (r.upgraded || 0), 0);
-    if (got && alive()) win.webContents.send('library:changed', { covers: 0 });
-    if (got) artstudio.forget();
-    return rep;
-  } finally { coversBusy = false; }
-});
 let coversUserCancel = false;
-handle('covers:cancel', (a) => { if (a && a.auto) { const st = autoState; if (st) { st.stopped = true; st.paused = false; clearInterval(st.t); } covers.cancel('auto'); return true; }
-  coversUserCancel = true; covers.cancel(); return true; });
-handle('covers:coverage', async () => { const out = []; for (const s of sysList(CONSOLES.map(c => c.id))) { await yieldNow(); out.push(...(await covers.coverage([s]))); } return out; });
-
-
-
 let romWatchers = [], romWatchT = 0, romWatchKey = null, romMissing = new Set(), romRetryT = 0;
 function watchRoms() {
   const dirs = new Set(); Object.values(cfg.systems || {}).forEach(s => { if (s && s.enabled !== false) (s.romDirs || []).forEach(d => dirs.add(d)); });
@@ -2381,9 +1612,6 @@ function watchRoms() {
 }
 function romPoke() { scanForget();  clearTimeout(romWatchT); romWatchT = setTimeout(function fire() { if (launcher.isRunning()) { romWatchT = setTimeout(fire, 15000); return; } if (alive()) win.webContents.send('library:changed', { watch: 1 }); }, 8000); }
 const romWatchEv = (ev, name) => { if (name && /(^|[\\/])(covers|\.optimized|\.manual-originals)([\\/]|$)|-manual-|\.(png|jpe?g|json|txt|ini|tmp|part|srm|sav|sra|state(\d+|\.auto)?|st\d|ss\d|mcd|mcr|ps2|dsv|eep|fla|flash|mpk|bkr|brm|rtc|bak|log|cfg|lock|db|sqlite|db-journal|crdownload)$/i.test(name)) return; romPoke(); };
-
-
-
 async function romWatchSubs(d, top) {
   let ents = []; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch { return; }
   let k = 0;
@@ -2402,8 +1630,6 @@ function romWatchDir(d) {
     w.on('error', e => { if (!romWatchers.includes(w)) return; try { w.close(); } catch {} romWatchers = romWatchers.filter(x => x !== w); romMissing.add(d); romWatchKey = null; log('Games folder watch stopped (' + ((e && e.code) || 'error') + '), trying it again every minute:', d); romRetrySoon(); });
     romWatchers.push(w); if (romMissing.has(d)) { romMissing.delete(d); log('Games folder is back, watching it:', d); romPoke(); } } catch { romMissing.add(d); }
 }
-
-
 let romRetrying = false;
 function romRetrySoon() { clearTimeout(romRetryT); romRetryT = 0; if (romMissing.size) romRetryT = setTimeout(romRetry, 60000); }
 async function romRetry() {
@@ -2416,70 +1642,13 @@ async function romRetry() {
 }
 const sysList = ids => CONSOLES.filter(d => ids.includes(d.id) && cfg.systems[d.id] && (cfg.systems[d.id].romDirs || []).length).map(def => ({ def, cfg: cfg.systems[def.id] }));
 let manualsBusy = false, findToken = null;
-handle('manuals:recent', () => manualcoll.recent(30));
-handle('manuals:coverage', async () => { const out = []; for (const s of sysList(CONSOLES.map(c => c.id))) { await yieldNow(); out.push(...(await manuals.coverage([s]))); } return out; });
-handle('manuals:find', async ({ systemIds }) => {
-  systemIds = idList(systemIds);
-
-
-  if (findToken) throw new Error('Already searching for manuals.');
-
-
-  const token = findToken = { cancelled: false };
-  try {
-    await manualBgWait(() => { if (alive()) win.webContents.send('covers:progress', { stage: 'Finishing the background manual download first…' }); });
-    if (token.cancelled) return [];
-    if (manualsBusy) throw new Error('Already searching for manuals.');
-    manualsBusy = true;
-    try { const list = sysList(systemIds); if (!list.length) throw new Error('Add a games folder first.'); log('Manual search for', systemIds.join(',')); return await manuals.findAll(list, info => { if (alive()) win.webContents.send('covers:progress', info); }, token); }
-    finally { manualsBusy = false; }
-  } finally { if (findToken === token) findToken = null; manualResumeSoon(); }
-});
-
 let lastLaunch = null;
-handle('ra:progress', ({ systemId, title, force, titleId, file }) => systemId === 'x360' ? (xeniaExe() ? xeniaach.progress(xeniaExe(), titleId) : null)
-  : systemId === 'ps3' ? (rpcs3Exe() ? rpcs3troph.progress(rpcs3Exe(), { title: String(title || ''), file: typeof file === 'string' ? file : '' }, fileUrl, path.join(app.getPath('userData'), 'trophy-packs')) : null)
-  : ra.progress(systemId, title, !!force));
-handle('ra:shelf', ({ systemId, titles }) => ra.shelfProgress(systemId, titles || []));
-handle('ra:profile', () => ra.profile());
-
 const xeniaach = require('./main/xeniaach');
 const xeniaExe = () => { const sc = cfg.systems && cfg.systems.x360; if (!sc || !sc.emulator) return null; try { return emucfg.resolveExe('x360', emuPath(sc.emulator)).exe; } catch { return null; } };
-
 const rpcs3troph = require('./main/rpcs3troph');
 const rpcs3Exe = () => { const sc = cfg.systems && cfg.systems.ps3; return sc && sc.emulator ? emuPath(sc.emulator) : null; };
-handle('ra:enabled', async () => { const x = xeniaExe(); let x360 = false; if (x && process.platform === 'win32') try { x360 = (await xeniaach.status(x)).state === 'ok'; } catch {}
-  return { enabled: ra.enabled(), systems: Object.keys(ra.CONSOLE_ID), x360, ps3: !!rpcs3Exe() }; });
-
 require('./main/homeach').init({ ra, xeniaach, rpcs3troph, xeniaExe, rpcs3Exe, fileUrl, trophyCache: path.join(app.getPath('userData'), 'trophy-packs'),
   game: (systemId, file) => { const s = (lastLib || []).find(x => x.id === systemId), lo = String(file || '').toLowerCase(); return (s && (s.games || []).find(x => String(x.file || '').toLowerCase() === lo)) || null; } });
-handle('home:achList', force => homemenu.achList(!!force));
-
-handle('emu:popups', async ({ kind, on }) => {
-  if (kind === 'rpcs3') { const r = rpcs3Exe(); if (!r) throw new Error('Choose RPCS3 for PS3 first.'); return rpcs3troph.setPopups(r, on !== false); }
-  const x = xeniaExe(); if (!x) throw new Error('Choose Xenia for Xbox 360 first.'); return xeniaach.setPopups(x, on !== false); });
-handle('models:find', ({ systemId, name, site }) => modelfind.start(systemId, name, site, r => { if (alive()) win.webContents.send('models:installed', r); }));
-handle('history:get', () => loadHistory());
-handle('history:touch', ({ id }) => { const open = histOpen; historyStart(String(id)); histOpen = open; return true; });
-handle('trailer:open', ({ url, title }) => openTrailer(String(url || ''), String(title || '')));
-handle('trailer:ytSearch', async ({ title, sysId, sysName, n, force } = {}) => {
-  const t = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  if (!t) return [];
-  const ids = await ytclips.searchList(t, String(sysId || 'pc'), String(sysName || 'PC'), Math.max(1, Math.min(30, +n || 6)), !!force);
-  return ids.slice(0, 30).map(id => ({ id, title: ytclips.titleKnown(id) || '', thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' }));
-});
-handle('trailer:ytSet', ({ id, url } = {}) => {
-  const key = String(id || '').slice(0, 2048); if (!key) throw new Error('No game.');
-  const m = /(?:[?&]v=|youtu\.be\/|\/embed\/)([\w-]{6,20})/.exec(String(url || ''));
-  if (!m) throw new Error('That is not a YouTube link.');
-  const video = 'https://www.youtube.com/watch?v=' + m[1];
-  const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  delete cur.video; cur.trailer = 'yt:' + m[1]; games[key] = cur;
-  applyCfg({ ...cfg, games });
-  log('Trailer set from YouTube:', key, m[1]);
-  return { ok: true, video };
-});
-
 const STARTUP_LNK = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Blackstone.lnk');
 function psRun(script) {
   return new Promise((resolve, reject) => {
@@ -2488,96 +1657,14 @@ function psRun(script) {
   });
 }
 const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: WINDOWED ? ['--windowed'] : [] });
-
-
-
 const LINUX_AUTOSTART = () => path.join(process.env.XDG_CONFIG_HOME || path.join(require('os').homedir(), '.config'), 'autostart', 'blackstone.desktop');
-
 const desktopQuote = s => '"' + String(s).replace(/(["`$\\])/g, '\\$1').replace(/\\/g, '\\\\').replace(/%/g, '%%') + '"';
 const linuxAutostartText = exe => ['[Desktop Entry]', 'Type=Application', 'Name=Blackstone', 'Comment=Your games on a shelf', 'Exec=' + desktopQuote(exe), 'Terminal=false', 'X-GNOME-Autostart-enabled=true', ''].join('\n');
-
-
 if (process.platform === 'linux') app.whenReady().then(() => { try { const exe = linux.stableAppImage(); const f = LINUX_AUTOSTART(); if (exe && fs.existsSync(f)) { const want = linuxAutostartText(exe); if (fs.readFileSync(f, 'utf8') !== want) { fs.writeFileSync(f + '.tmp', want); fs.renameSync(f + '.tmp', f); log('Start at login: pointed at', exe === process.env.APPIMAGE ? 'this AppImage' : 'Blackstone.AppImage'); } } } catch (e) { log('Start at login: not refreshed:', e.message); } });
-handle('autostart:get', () => {
-  if (process.platform === 'linux') return { enabled: fs.existsSync(LINUX_AUTOSTART()), how: 'desktop' };
-  if (process.platform !== 'win32') return { enabled: false, how: 'unsupported' };
-  if (app.isPackaged) return { enabled: !!app.getLoginItemSettings(loginItem()).openAtLogin, how: 'exe' };
-  return { enabled: fs.existsSync(STARTUP_LNK()), how: 'shortcut' };
-});
-handle('autostart:set', async ({ enabled }) => {
-  if (process.platform === 'linux') {
-    const f = LINUX_AUTOSTART();
-    if (!enabled) { try { fs.unlinkSync(f); } catch {} return { enabled: false, how: 'desktop' }; }
-    const exe = linux.stableAppImage() || process.env.APPIMAGE; if (!exe) throw new Error('Start at login needs the AppImage version of Blackstone.');
-    fs.mkdirSync(path.dirname(f), { recursive: true });
-    const text = linuxAutostartText(exe);
-    fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f);
-    return { enabled: true, how: 'desktop' };
-  }
-  if (process.platform !== 'win32') throw new Error('Only on Windows.');
-
-  if (app.isPackaged) { try { fs.unlinkSync(STARTUP_LNK()); } catch {} app.setLoginItemSettings({ openAtLogin: !!enabled, ...loginItem() }); return { enabled: !!enabled, how: 'exe' }; }
-  const lnk = STARTUP_LNK();
-  if (!enabled) { try { fs.unlinkSync(lnk); } catch {} return { enabled: false, how: 'shortcut' }; }
-  const bat = path.join(paths.appRoot(), 'Start Blackstone.bat');
-  if (!fs.existsSync(bat)) throw new Error('Start Blackstone.bat was not found next to the app.');
-  const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`;
-  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath = ${q(bat)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 7; $s.Description = 'Blackstone'; $s.Save()`);
-  log('Autostart shortcut created', lnk);
-  return { enabled: true, how: 'shortcut' };
-});
-handle('app:openFolder', () => shell.openPath(paths.appRoot()));
 const songs = require('./main/songs');
-handle('songs:list', () => songs.list());
-handle('songs:read', ({ file }) => new Uint8Array(songs.read(file)));
-handle('songs:open', () => { fs.mkdirSync(songs.folder(), { recursive: true }); return shell.openPath(songs.folder()); });
-
 const soundpacks = require('./main/soundpacks');
 soundpacks.init(log);
 const sndSend = (ch, d) => { if (alive()) try { win.webContents.send(ch, d); } catch {} };
-handle('sounds:packs', () => soundpacks.list());
-handle('sounds:read', ({ id, file }) => new Uint8Array(soundpacks.read(String(id || ''), String(file || ''))));
-handle('sounds:import', async ({ paths: P }) => { const p = await soundpacks.importFrom(Array.isArray(P) ? P.map(String).slice(0, 400) : []); sndSend('sounds:changed', { id: p.id }); return p; });
-
-handle('sounds:pick', async ({ kind }) => {
-  const o = kind === 'folder' ? { title: 'Choose a folder of sounds', properties: ['openDirectory'] } : kind === 'zip' ? { title: 'Choose a ZIP of sounds', properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] }
-    : { title: 'Choose sound files', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Sounds', extensions: ['wav', 'ogg', 'mp3', 'flac'] }, { name: 'All files', extensions: ['*'] }] };
-  const r = await openDialog(alive() ? win : undefined, o); if (!r || r.canceled || !r.filePaths || !r.filePaths.length) return null;
-  const p = await soundpacks.importFrom(r.filePaths); sndSend('sounds:changed', { id: p.id }); return p; });
-handle('sounds:update', ({ id, patch }) => { const p = soundpacks.update(String(id || ''), patch || {}); sndSend('sounds:changed', { id: p.id }); return p; });
-handle('sounds:remove', ({ id }) => { const ok = soundpacks.remove(String(id || '')); sndSend('sounds:changed', { id, removed: true }); return ok; });
-handle('sounds:export', async ({ id }) => {
-  const p = soundpacks.list().find(x => x.id === id); if (!p) throw new Error('That pack is gone.');
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Share a sound pack', defaultPath: path.join(app.getPath('documents'), p.name.replace(/[<>:"/\\|?*]/g, '_') + '.zip'), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
-  if (!r || r.canceled || !r.filePath) return null; soundpacks.exportZip(id, r.filePath); shell.showItemInFolder(r.filePath); return r.filePath; });
-handle('sounds:openFolder', ({ id }) => { const d = id && /^[a-z0-9-]{1,48}$/.test(id) ? path.join(soundpacks.packsDir(), id) : soundpacks.packsDir(); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
-handle('sounds:kenney', ({ id }) => soundpacks.kenneyStart(String(id || ''), (err, p) => sndSend('sounds:kenney', err ? { id, error: err.message === 'timeout' ? 'No download arrived. Press Download to try again.' : err.message } : { id, done: true, pack: p })));
-handle('sounds:kenneyStop', () => { soundpacks.kenneyStop(); return true; });
-handle('sounds:inst', () => soundpacks.instStatus());
-handle('sounds:instGet', () => soundpacks.instDownload(p => sndSend('sounds:instProgress', p)));
-handle('sounds:instRemove', () => soundpacks.instRemove());
-handle('sounds:instRead', ({ inst, midi }) => new Uint8Array(soundpacks.instRead(String(inst || ''), midi)));
-handle('music:list', () => soundpacks.musicList());
-handle('music:read', ({ file }) => new Uint8Array(soundpacks.musicRead(file)));
-handle('music:open', () => { fs.mkdirSync(soundpacks.musicDir(), { recursive: true }); return shell.openPath(soundpacks.musicDir()); });
-
-handle('music:add', async ({ kind }) => {
-  const midi = kind === 'midi', r = await openDialog(alive() ? win : undefined, { title: midi ? 'Choose MIDI files' : 'Choose songs', properties: ['openFile', 'multiSelections'], filters: [midi ? { name: 'MIDI', extensions: ['mid', 'midi'] } : { name: 'Music', extensions: ['mp3', 'ogg', 'flac', 'wav', 'mid', 'midi'] }] });
-  if (!r || r.canceled || !r.filePaths || !r.filePaths.length) return 0;
-  return soundpacks.copyInto(midi ? songs.folder() : soundpacks.musicDir(), r.filePaths, midi ? /\.midi?$/i : /\.(mp3|ogg|flac|wav|midi?)$/i); });
-handle('songs:downloads', ({ take }) => { const L = soundpacks.midiInDownloads(songs.folder()); return take ? soundpacks.copyInto(songs.folder(), L, /\.midi?$/i) : L.length; });
-handle('songs:findOnline', () => shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent('free public domain MIDI files piano')).then(() => true));
-
-
-handle('app:qr', ({ text } = {}) => { let x; try { x = new URL(String(text || '')); } catch { throw new Error('Bad link.'); } if (x.protocol !== 'https:' || x.toString().length > 200) throw new Error('Only short https links.'); return companion.qrSvg(x.toString()); });
-handle('app:openExternal', ({ url: u }) => { let x; try { x = new URL(String(u)); } catch { throw new Error('Bad link.'); } if (x.protocol !== 'https:') throw new Error('Only https links open.'); return shell.openExternal(x.toString()); });
-
-
-
-
-
-
-
 var moreShotsMod = null;
 function moreShotsInit() {
   if (moreShotsMod) return moreShotsMod; const M = require('./main/moreshots'), ss = require('./main/screenscraper'), dl = (u, dest) => covers.downloadEx(u, dest);
@@ -2592,8 +1679,6 @@ function moreShotsInit() {
   return (moreShotsMod = M);
 }
 function moreShotsInfo(sysId, g, info) { try { info = igdbInit().merge(sysId, g, info); } catch {} try { return moreShotsInit().merge(sysId, g, info); } catch { return info; } }
-
-
 function moreShotsBg(lib) {
   const auto = cfg.ui.autoCovers !== false, shotsOn = cfg.ui.moreShots !== false; let ig = false; try { ig = igdbInit().client.ready(); } catch {}
   if (!(auto && shotsOn) && !ig) return; const M = moreShotsInit(), items = [];
@@ -2603,11 +1688,6 @@ function moreShotsBg(lib) {
   const shots = shotsOn ? M.background(items, { stop: () => !alive(), wait, ...(auto ? {} : { only: ['igdb'] }) }) : Promise.resolve();
   shots.then(() => { if (ig) return igdbInfoBg(lib, wait); }).catch(e => log('IGDB info:', e && e.message));
 }
-
-
-
-
-
 var igdbMod = null;
 function igdbInit() {
   if (igdbMod) return igdbMod; const I = require('./main/igdb');
@@ -2635,69 +1715,8 @@ function igdbInfoBg(lib, wait) {
     } finally { igdbBgRun = null; }
   })());
 }
-handle('info:more', async ({ systemId, file, title } = {}) => {
-  const I = igdbInit(); if (!I.client.ready()) return null;
-  const f = gameFile(systemId, file).file, lf = f.toLowerCase();
-  const sh = (lastLib || []).find(s => s && s.id === systemId), g = (sh && (sh.games || []).find(x => x && typeof x.file === 'string' && x.file.toLowerCase() === lf)) || { file: f, title: String(title || '') };
-  return I.lookupInfo(I.client, systemId, g);
-});
-handle('shots:more', async ({ systemId, file, title, shots } = {}) => {
-  const f = gameFile(systemId, file).file, lf = f.toLowerCase(); const M = moreShotsInit();
-  const sh = (lastLib || []).find(s => s && s.id === systemId), g = (sh && (sh.games || []).find(x => x && typeof x.file === 'string' && x.file.toLowerCase() === lf)) || { file: f, title: String(title || '') };
-  return M.topUp(systemId, g, (Array.isArray(shots) ? shots : []).filter(u => typeof u === 'string' && /^(https|bsfile):/.test(u)).slice(0, 8));
-});
-
-
-
 const previewOk = new Set();
 const previewOpts = sc => ({ dirs: (cfg.ui.previewDirs || []).map(d => paths.expand(d)), artDirs: paths.artDirsFor ? paths.artDirsFor(sc) : [], launchbox: covers.LAUNCHBOX });
-handle('preview:find', async ({ systemId, file, title, id, youtube }) => {
-  if ((cfg.ui.previews || 'off') === 'off') return null;
-  let r = null;
-
-  if (systemId && file && trailerChoice(systemId, file) && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube });
-  if (systemId && file) {
-    const def = CONSOLES.find(c => c.id === systemId); const { sc } = gameFile(systemId, file);
-    const f = def ? previews.findFile(def, sc, { file, title }, previewOpts(sc)) : null;
-    if (f) { previewOk.add(path.resolve(f).toLowerCase()); return { type: 'file', url: fileUrl(f) }; }
-  }
-  const m = /^steam-(\d+)$/.exec(String(id || ''));
-  if (m) { const f = await previews.steamClip(m[1]); if (f) return { type: 'file', url: fileUrl(f), steam: true }; }
-
-
-  if (systemId && file && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube });
-  let yid = youtube ? previews.youtubeId(youtube) : null;
-
-
-
-  const def0 = systemId ? CONSOLES.find(c => c.id === systemId) : null, sysName = def0 ? def0.name : '';
-  const clipsOn = cfg.ui.previewClips !== false && ytclips.supported() && ytclips.helperState().have;
-  const tell = (pid, c, dead) => { if (alive()) win.webContents.send('preview:clip', c ? { id: pid, url: fileUrl(c) } : { id: pid, none: true, gone: !!dead }); };
-  if (clipsOn && def0 && title && (!yid || ytclips.gone(yid))) {
-    const known = ytclips.searchKnown(title, systemId);
-    if (known) yid = known;
-    else if (known === null) return null;
-    else { const pid = yid || 's' + crypto.createHash('sha1').update(systemId + '|' + title).digest('hex').slice(0, 11);
-      ytclips.clipFromSearch(title, systemId, sysName).then(x => tell(pid, x && x.file), () => tell(pid, null)); return { type: 'pending', id: pid }; }
-  }
-
-
-  if (yid && cfg.ui.previewClips !== false && ytclips.supported()) {
-    const f = ytclips.cached(yid); if (f) return { type: 'file', url: fileUrl(f), yt: yid };
-
-    if (ytclips.helperState().have) { const vid = yid; ytclips.clip(vid).then(async c => { if (!c && ytclips.gone(vid) && def0 && title) { const x = await ytclips.clipFromSearch(title, systemId, sysName); c = x ? x.file : null; } tell(vid, c, !c && ytclips.gone(vid)); }).catch(() => tell(vid, null)); if (cfg.ui.previewYoutube !== false) r = { type: 'youtube', id: yid, pending: true }; else r = { type: 'pending', id: yid }; return r; }
-  }
-  if (cfg.ui.previewYoutube !== false && yid) r = { type: 'youtube', id: yid };
-  return r;
-});
-
-
-
-handle('preview:warm', list => {
-  if ((cfg.ui.previews || 'off') === 'off' || !Array.isArray(list)) return false;
-  for (const o of list.slice(0, 3)) previewWarm(o || {}).catch(() => {});
-  return true;
-});
 async function previewWarm({ systemId, file, title, id, youtube }) {
   if (systemId && file) { const def = CONSOLES.find(c => c.id === systemId), { sc } = gameFile(systemId, file);
     if (!def || (!trailerChoice(systemId, file) && previews.findFile(def, sc, { file, title }, previewOpts(sc)))) return; }
@@ -2710,11 +1729,6 @@ async function previewWarm({ systemId, file, title, id, youtube }) {
   if (yid && !ytclips.gone(yid)) { if (ytclips.cached(yid)) return; if (await ytclips.clip(yid, { low: true }) || !ytclips.gone(yid)) return; }
   if (title) await ytclips.clipFromSearch(title, systemId, def0.name, { low: true });
 }
-
-
-
-
-
 var trailersMod = null;
 function trailersInit() {
   if (trailersMod) return trailersMod; const T = require('./main/trailers'), I = require('./main/igdb');
@@ -2725,7 +1739,6 @@ function trailersInit() {
   return (trailersMod = T);
 }
 function trailerChoice(systemId, file) { const e = (cfg.games || {})[systemId + ':' + file]; return e && typeof e.trailer === 'string' ? e.trailer : ''; }
-
 function trailerGame({ systemId, file, title, youtube }) {
   const def = CONSOLES.find(c => c.id === systemId);
   return { sysId: systemId, file: String(file), title: String(title || ''), sysName: def ? def.name : '', lb: youtube ? previews.youtubeId(youtube) : null,
@@ -2744,56 +1757,6 @@ async function trailerFind(o) {
   T.run(g).then(x => tell(pid, x && x.file, !(x && x.file) && !!r.make && ytclips.gone(r.make)), () => tell(pid, null));
   return r.make && cfg.ui.previewYoutube !== false ? { type: 'youtube', id: r.make, pending: true } : { type: 'pending', id: pid };
 }
-
-handle('trailer:choices', async ({ systemId, file, title, youtube } = {}) => {
-  gameFile(systemId, file); if (!CONSOLES.some(c => c.id === systemId)) throw new Error('Unknown console.');
-  return trailersInit().choices(trailerGame({ systemId, file, title, youtube }));
-});
-handle('trailer:set', ({ systemId, file, choice } = {}) => {
-  gameFile(systemId, file); if (!CONSOLES.some(c => c.id === systemId)) throw new Error('Unknown console.');
-  const v = trailersInit().parseChoice(choice, previews.youtubeId); if (v == null) throw new Error('That isn\'t a YouTube link.');
-  const key = systemId + ':' + file, games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
-  if (v) cur.trailer = v; else delete cur.trailer;
-  if (Object.keys(cur).length) games[key] = cur; else delete games[key];
-  applyCfg({ ...cfg, games }); log('Trailer chosen:', systemId, v ? v.split(':')[0] : 'automatic');
-  return { ok: true, choice: v };
-});
-
-handle('ytclip:status', () => ytclips.status());
-handle('ytclip:helper', async () => { const ok = await ytclips.getHelper(p => { if (alive()) win.webContents.send('ytclip:progress', { pct: p }); }); if (alive()) win.webContents.send('ytclip:progress', { done: true, ok }); return ok; });
-handle('ytclip:clear', () => { ytclips.clear(); return true; });
-
-handle('deck:info', () => ({ ...steamdeck.info(), inSteam: linux.isLinux && process.env.APPIMAGE ? steamdeck.inSteam(linux.stableAppImage() || process.env.APPIMAGE) : false }));
-
-handle('deck:addToSteam', ({ closeSteam } = {}) => steamdeck.addToSteam({ exe: linux.stableAppImage() || process.env.APPIMAGE || '', iconSrc: path.join(__dirname, 'renderer', 'assets', 'app-icon.png'), dataDir: app.getPath('userData'), closeSteam: !!closeSteam }));
-
-
-
-handle('preview:clipAudio', async ({ url } = {}) => {
-  const u = String(url || ''); if (!u.startsWith('bsfile://local/')) return null;
-  let f; try { f = decodeURIComponent(u.slice(15).split('?')[0]); } catch { return null; }
-  const st = previews.steamIdOf(f); if (st) { const a = await previews.steamAudio(st); return { clip: true, url: a ? fileUrl(a) : null }; }
-  const id = ytclips.idOfClip(f); if (!id) return { clip: false };
-  const a = await ytclips.audio(id); return { clip: true, url: a ? fileUrl(a) : null };
-});
-handle('preview:yt', ({ id, rect, muted }) => {
-  if (!alive() || !/^[\w-]{6,20}$/.test(String(id || '')) || !rect) return false;
-  const v = ytEnsure(); ytWant = id; v.setBounds(ytBounds(rect)); v.setVisible(true);
-  ytLoad(v.webContents, id, { preview: true, muted: muted !== false }).catch(() => {});
-  return true;
-});
-handle('preview:ytMove', ({ rect, show }) => { if (!ytView || ytView.webContents.isDestroyed() || !ytWant) return; if (rect) ytView.setBounds(ytBounds(rect)); ytView.setVisible(show !== false); });
-handle('preview:ytStop', () => ytStop());
-
-handle('preview:count', async () => {
-  previews.forget(); const out = []; let total = 0;
-  for (const def of CONSOLES) { const sc = cfg.systems[def.id]; if (!sc || sc.enabled === false || !(sc.romDirs || []).length) continue;
-    await new Promise(r => setImmediate(r)); let games = []; try { games = await scanSystemAsync(def, sc); } catch {}
-    const n = previews.countFiles(def, sc, games, previewOpts(sc)); if (n) out.push({ id: def.id, name: def.name, n, of: games.length }); total += n; }
-  return { total, systems: out, steamBytes: previews.steamSize(), clips: ytclips.status() };
-});
-handle('preview:clearSteam', () => { previews.clearSteam(); return true; });
-
 let gpuPreset = null;
 async function setupOpts() {
   const e = cfg.emuSetup || {}, g = e.graphics;
@@ -2811,201 +1774,12 @@ async function setupPending(exe) {
   try { const r = emusetup.apply(exe, { resume: cfg.emuSetup.resume }, await setupOpts()); log('Set up at launch:', st.name, r.ok ? (r.applied || []).join(', ') : r.why); } catch (e) { log('Set up at launch failed', e.message); }
   cfg.emuSetup.pending = P.filter(p => !samePath(emuPath(p), exe)); try { persistCfg(cfg); } catch {}
 }
-handle('emusetup:status', async ({ systemId }) => {
-  const sc = cfg.systems[systemId]; if (!sc || !sc.emulator) return { supported: false, none: true };
-  if (!setupOn()) return { supported: false, why: 'Windows only for now' };
-  const exe = emuPath(sc.emulator), s = emusetup.status(exe), def = CONSOLES.find(c => c.id === systemId);
-
-
-  let core = null, bios = null;
-  if (s.kind === 'retroarch' && def && def.raCore) {
-    core = { id: def.raCore, name: RA_CORE_NAME[def.raCore] || def.raCore, installed: !!retroCore(exe, def.raCore) };
-    try { bios = await racores.bios(systemId, [emusetup.biosDirOf('retroarch', exe), emusetup.sharedBiosDir(), ...(systemId === 'neogeo' ? sc.romDirs || [] : [])]); } catch {}
-  } else if (s.kind === 'duckstation' || s.kind === 'pcsx2') {
-    const dirs = [emusetup.biosDirOf(s.kind, exe)].filter(Boolean), re = s.kind === 'pcsx2' ? /^(scph|ps2|bios).*\.bin$/i : /\.bin$/i;
-    let any = false; for (const d of dirs) { try { if (fs.readdirSync(d).some(n => re.test(n))) any = true; } catch {} }
-    bios = { need: 'any', ok: any, files: [], dir: dirs[0] || '' };
-  }
-  if (bios) bios.dir = bios.dir || emusetup.biosDirOf(s.kind, exe) || emusetup.sharedBiosDir();
-  return { ...s, preset: (await setupOpts()).graphics, pending: (cfg.emuSetup.pending || []).some(p => samePath(emuPath(p), exe)), sharedBios: emusetup.sharedBiosDir(), core, bios };
-});
-
-handle('racore:get', async ({ systemId }) => {
-  const sc = cfg.systems[systemId], def = CONSOLES.find(c => c.id === systemId); if (!sc || !sc.emulator || !def || !def.raCore) throw new Error('This console doesn\'t use a RetroArch core.');
-  const exe = emuPath(sc.emulator); if (!/^retroarch\.exe$/i.test(path.basename(exe))) throw new Error('This console doesn\'t run in RetroArch.');
-  const f = await racores.get(exe, def.raCore, p => { if (alive()) win.webContents.send('racore:progress', { systemId, pct: p }); });
-  return { ok: true, file: f, name: RA_CORE_NAME[def.raCore] || def.raCore };
-});
-
-handle('bios:open', async ({ systemId }) => {
-  const sc = cfg.systems[systemId]; if (!sc || !sc.emulator) throw new Error('Choose this console\'s emulator first.');
-  const exe = emuPath(sc.emulator), k = emusetup.kindOf(exe), d = (k && emusetup.biosDirOf(k, exe)) || emusetup.sharedBiosDir();
-  try { fs.mkdirSync(d, { recursive: true }); } catch {}
-  const e = await shell.openPath(d); if (e) throw new Error(e); return d;
-});
-handle('emusetup:plan', async ({ systemId }) => {
-  if (!setupOn()) return { ok: false, why: 'Windows only for now', changes: [] };
-  const exe = setupExe(systemId), k = emusetup.kindOf(exe); if (!k) return { ok: false, why: 'not one Blackstone can set up yet', changes: [] };
-  const p = emusetup.plan(k, exe, await setupOpts());
-  return { ...p, changes: (p.changes || []).map(c => ({ group: c.group, file: c.file, key: (c.section ? `[${c.section}] ` : '') + c.key, value: c.value })) };
-});
-handle('emusetup:apply', async ({ systemId, on }) => {
-  if (!setupOn()) return { ok: false, why: 'Windows only for now' }; busyCheck();
-  const o = on && typeof on === 'object' ? Object.fromEntries(emusetup.GROUPS.filter(g => on[g] != null).map(g => [g, !!on[g]])) : {};
-  if (o.resume == null) o.resume = cfg.emuSetup.resume;
-  return emusetup.apply(setupExe(systemId), o, await setupOpts());
-});
-handle('emusetup:undo', ({ systemId }) => { if (!setupOn()) return { ok: false }; busyCheck(); return emusetup.undo(setupExe(systemId)); });
-
-
-handle('emusetup:auto', async () => {
-  const out = { done: [], later: [], left: [] }; if (!setupOn()) return out;
-  const seen = new Set(), opts = await setupOpts();
-  for (const [id, sc] of Object.entries(cfg.systems)) {
-    if (!sc || sc.enabled === false || !sc.emulator) continue; const exe = emuPath(sc.emulator), key = path.resolve(exe).toLowerCase(); if (seen.has(key)) continue; seen.add(key);
-    const st = emusetup.status(exe); if (!st.supported || st.done) continue;
-    if (st.used) { out.left.push(st.name); continue; }
-    if (!st.ready) { if (!cfg.emuSetup.pending.some(p => samePath(emuPath(p), exe))) cfg.emuSetup.pending.push(sc.emulator); out.later.push(st.name); continue; }
-    try { const r = emusetup.apply(exe, { resume: cfg.emuSetup.resume }, opts); if (r.ok) out.done.push(st.name); else log('Set up for me:', st.name, r.why); } catch (e) { log('Set up for me failed', st.name, e.message); }
-  }
-  try { persistCfg(cfg); } catch {}
-  out.emuSetup = cfg.emuSetup;
-  return out;
-});handle('emucfg:restore', () => emucfg.restoreBackups(Object.fromEntries(Object.entries(cfg.systems).map(([k, v]) => [k, v && emuPath(v.emulator)]))));
-handle('manuals:cancel', () => { if (findToken) findToken.cancelled = true; return true; });
-handle('manuals:download', async ({ choices }) => {
-
-  choices = (Array.isArray(choices) ? choices : []).filter(c => { try { return c && typeof c.id === 'string' && !!gameFile(c.systemId, c.file); } catch { return false; } });
-  if (findToken) throw new Error('Already downloading manuals.');
-  const token = findToken = { cancelled: false };
-  try {
-  await manualBgWait();
-  if (token.cancelled) return [];
-  if (manualsBusy) throw new Error('Already downloading manuals.');
-  manualsBusy = true;
-  try {
-    const rep = await manuals.downloadChosen(sysList(CONSOLES.map(c => c.id)), choices, info => { if (alive()) win.webContents.send('covers:progress', info); });
-    if (rep.some(x => x.pages === -1)) { if (alive()) win.webContents.send('covers:progress', { stage: 'Turning PDF manuals into pages…' }); const made = new Map(); await convertPdfManuals(made); rep.forEach(x => { if (x.pages === -1) { x.pages = made.get(x.file) || 0; if (!x.pages) x.error = 'the PDF could not be turned into pages'; } }); }
-    try { manuals.noteChosen(choices, rep); } catch {}
-    await fixSpreads();
-    return rep;
-  }
-  finally { manualsBusy = false; }
-  } finally { if (findToken === token) findToken = null; manualResumeSoon(); }
-});
-
 const collOpts = () => ({ renderPdf: (p, size) => renderPdfPages(p, size || 1600, undefined, undefined, true), crop: makeCropper() });
-
 async function oneGame(systemId, file) { const s = sysList([systemId])[0]; if (!s) throw new Error('Unknown system.'); const g = (await scanSystemAsync(s.def, s.cfg)).find(x => x.file.toLowerCase() === String(file).toLowerCase()); if (!g) throw new Error('Game not found.'); return { def: s.def, sc: s.cfg, g }; }
-handle('manuals:reject', async ({ systemId, file }) => {
-  const gf = gameFile(systemId, file);
-  return manualTurn(async () => {
-    const key = systemId + '|' + gf.file.toLowerCase(), collSrc = manualcoll.forget(key);
-
-    const r = await manuals.rejectManual(sysList(CONSOLES.map(c => c.id)), systemId, gf.file, { collSrc, tryFirst: (def, sc, g) => manualcoll.fetchFor(def, sc, g, collOpts()),
-      progress: info => { if (alive()) win.webContents.send('covers:progress', info); } });
-    const { sc, g } = await oneGame(systemId, gf.file);
-    if (r.pdf) r.got = await pdfToPages(sc, g);
-    if (r.got && !r.from) { try { await spreads.splitManual(paths.manualDirFor(sc, g.file), paths.artBase(g.file), makeCropper()); } catch (e) { log('Manual spreads', path.basename(g.file), e.message); } }
-    if (alive()) win.webContents.send('library:changed', { manuals: 1 });
-    r.pages = await manualPagesOf(systemId, gf.file);
-    return r;
-  });
-});
-
 async function manualPagesOf(systemId, file) { try { const { def, g } = await oneGame(systemId, file); return await withCoverAsync(def.id, g, ((g.art && g.art.manual) || []).map(fileUrl)); } catch { return null; } }
-
-
-
-handle('manuals:repair', async ({ systemId, file }) => {
-  const gf = gameFile(systemId, file);
-  return manualTurn(async () => {
-    const { def, sc, g } = await oneGame(systemId, gf.file), key = systemId + '|' + g.file.toLowerCase();
-    if (manualstudio.isLocked(systemId, g.file)) throw new Error('This manual was chosen in Manual Studio: change it there.');
-    const had = manualcoll.info(key), c = await manualcoll.fetchFor(def, sc, g, Object.assign(collOpts(), { force: true, skipSrc: had && had.src }));
-    let r = c && c.got ? { changed: true, what: 'swapped for the clean scan from ' + c.from } : null;
-    if (!r) { const fresh = (await oneGame(systemId, gf.file)).g; r = await manuals.repairInPlace(sc, fresh, { crop: makeCropper(), front: fresh.art && fresh.art.front, sysId: systemId }); }
-    if (r.changed && alive()) win.webContents.send('library:changed', { manuals: 1 });
-    if (r.changed) r.pages = await manualPagesOf(systemId, gf.file);
-    return r;
-  });
-});
-
-
-
-
-
 let checkStop = false;
-handle('manuals:check', async () => { checkStop = false; return manualTurn(async () => {
-  const say = d => { try { if (alive()) win.webContents.send('manuals:check', d); } catch {} }, stop = () => !alive() || checkStop;
-  if (stop()) return { checked: 0, moved: 0, shrunk: 0, got: 0, cancelled: true };
-  const locked = (id, f) => manualstudio.isLocked(id, f) || manualstudio.picked(id, f);
-  const rc = await manuals.recheck(sysList(CONSOLES.map(c => c.id)), { force: true, cancelled: stop, idle: gameIdle, collInfo: key => manualcoll.info(key), locked,
-    progress: p => say({ stage: 'Checking manuals · ' + p.system, done: p.sysDone, total: p.sysTotal, checked: p.checked, moved: p.moved }) });
-  let got = 0, coll = 0; const changed = [];
-  if (rc.moved && !stop()) {
-    say({ stage: 'Looking up the set-aside games…', checked: rc.checked, moved: rc.moved });
-    try { coll = await manualcoll.run(sysList(CONSOLES.map(c => c.id)), { renderPdf: (p, size) => renderPdfPages(p, size || 1600, undefined, undefined, true), crop: makeCropper(), cancelled: stop, idle: gameIdle, report: changed, skipSystem: d => manualstudio.prefFor(d.id) !== 'best', locked }); } catch (e) { log('Manual collections failed', e.message); }
-    if (!stop()) { try { got = (await manuals.autoFetch(sysList(CONSOLES.map(c => c.id)), { skip: d => d.id === 'wiiu', cancelled: stop, idle: gameIdle, prefFor: id => manualstudio.prefFor(id), locked })).got || 0; } catch (e) { log('Manual search failed', e.message); } }
-    if (!stop()) { try { await convertPdfManuals(); await fixSpreads(); } catch (e) { log('Manual pages failed', e.message); } }
-  }
-
-  let replaced = 0; const bySys = new Map(); for (const x of rc.list || []) { if (!bySys.has(x.sysId)) bySys.set(x.sysId, new Set()); bySys.get(x.sysId).add(String(x.file).toLowerCase()); }
-  for (const [sysId, files] of bySys) { await yieldNow(); const s = sysList([sysId])[0]; if (!s) continue;
-    try { for (const g of await scanSystemAsync(s.def, s.cfg)) if (files.has(g.file.toLowerCase()) && g.art && g.art.manual && g.art.manual.length) replaced++; } catch {} }
-  if ((rc.moved || rc.shrunk || coll || got) && alive()) win.webContents.send('library:changed', { onlineManuals: got, manualUpdates: changed });
-  log('Check my manuals:', rc.checked, 'looked at,', rc.moved, 'set aside,', replaced, 'replaced,', rc.shrunk || 0, 'made smaller,', got + coll, 'found in all', stop() ? '(cancelled)' : '');
-  return { checked: rc.checked, moved: rc.moved, shrunk: rc.shrunk || 0, got: replaced, found: got + coll, cancelled: !!(rc.cancelled || checkStop) };
-}); });
-handle('manuals:checkCancel', () => { checkStop = true; return true; });
-
-
-handle('fs:check', async list => {
-  const ps = Array.isArray(list) ? list : [], out = new Array(ps.length); let i = 0;
-  const one = p => new Promise(res => { const t = setTimeout(() => res({ path: p, file: false, dir: false, offline: true }), 2500);
-    let q; try { q = fs.promises.stat(paths.expand(p)); } catch (e) { q = Promise.reject(e); }
-    q.then(s => ({ path: p, file: s.isFile(), dir: s.isDirectory() }), () => ({ path: p, file: false, dir: false })).then(r => { clearTimeout(t); res(r); }); });
-  await Promise.all([0, 1].map(async () => { while (i < ps.length) { const k = i++; out[k] = await one(ps[k]); } }));
-  return out;
-});
-handle('app:quit', o => { log('Quit: asked by the shelf (' + String((o && o.why) || 'no reason given').slice(0, 60) + ')'); app.quit(); });
-handle('app:power', kind => { if (['sleep', 'restart', 'shutdown'].includes(kind)) powerAction(kind); return true; });
-
-
-handle('art:choose', async ({ id }) => {
-  const m = /^([a-z0-9]+):(.+)$/i.exec(String(id || '')), def = m && CONSOLES.find(c => c.id === m[1]), sc = def && cfg.systems[def.id];
-  if (!def || !sc) throw new Error('Box art can only be changed for console games.');
-  const file = gameFile(def.id, m[2]).file;
-  const r = await openDialog(alive() ? win : undefined, { title: 'Choose box art', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
-  if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-  const src = r.filePaths[0], ext = path.extname(src).slice(1).toLowerCase();
-  if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) throw new Error('Pick a JPG, PNG or WebP image.');
-  const dir = paths.artDirFor(sc, file), base = paths.artBase(file);
-  await fs.promises.mkdir(dir, { recursive: true });
-  const dest = path.join(dir, `${base}.${ext}`), same = path.resolve(dest).toLowerCase() === path.resolve(src).toLowerCase();
-
-
-
-  await artstudio.serial(def.id, file, async () => {
-    const tmp = path.join(dir, `${base}.incoming-pick.${ext}`); if (same) { await covers.placeArt(dir, base, '', dest, '.' + ext, 'own');  } else {
-      try { await fs.promises.copyFile(src, tmp); } catch (e) { await fs.promises.unlink(tmp).catch(() => {}); throw e; }
-      try { await covers.placeArt(dir, base, '', tmp, '.' + ext, 'own'); } catch (e) { await fs.promises.unlink(tmp).catch(() => {}); throw e; } }
-    artBump(dest);
-    setArtLock(def.id, file, 'front', { look: 'exact', key: 'chosen', at: Date.now() });
-  });
-  artstudio.forget(def.id);
-  log('Box art: set', dest);
-  if (alive()) win.webContents.send('library:changed', { artChosen: 1 });
-  return { ok: true };
-});
-
 function setArtLock(sysId, file, part, val) { const a = cfg.art || { styles: {}, locks: {} }, k = artstudio.lockKey(sysId, file), locks = { ...(a.locks || {}) }, e = { ...(locks[k] || {}) }; if (val) e[part] = val; else delete e[part]; if (Object.keys(e).length) locks[k] = e; else delete locks[k]; saveArt({ ...a, locks }); }
 function saveArt(art) { cfg = persistCfg(config.normalize({ ...cfg, art })); }
-
-
-
-
-
 const artOpts = explicit => ({ styleFor: id => (cfg.art && cfg.art.styles && cfg.art.styles[id] ? artstudio.styleFor(cfg, id) : null), lockedFor: (id, file) => artstudio.lockedFor(id, file), serial: (id, file, fn) => artstudio.serial(id, file, fn), mayReplace: f => artstudio.mayReplace(f, !!explicit), isPoster: f => artstudio.isPoster(f) });
 let artChangedT = null;
 function initArtStudio() {
@@ -3021,39 +1795,7 @@ function initArtStudio() {
 
     pickImage: async ({ title }) => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; } });
 }
-handle('art:studio', () => artstudio.studio());
-handle('art:games', async a => {
-  if (a && (a.kind === 'pc' || a.kind === 'custom')) {
-    const list = artstudio.pcGamesFor(a.kind) || [];
-    return list.map(g => {
-      const id = String(g.id || '');
-      const art = {};
-      for (const p of ['front', 'back', 'spine', 'disc', 'logo']) { const f = pccovers.cover(id, p); if (f) art[p] = fileUrl(f); }
-      return { file: id, title: g.title || '', art, lock: {} };
-    });
-  }
-  const t0 = Date.now(), r = await artstudio.games(a), ms = Date.now() - t0; if (ms > 3000) log('Art games list slow:', a && a.systemId, ms, 'ms'); return r;
-});
-handle('art:style', a => artstudio.setStyle(a));
-handle('art:cands', a => artstudio.cands(a));
-handle('art:use', a => artstudio.use(a));
-handle('art:mix', a => artstudio.mix(a));
-handle('art:undo', a => artstudio.undo(a));
-handle('art:sets', a => artstudio.sets(a));
-handle('art:useSet', a => artstudio.useSet(a));
-handle('art:undoSet', a => artstudio.undoSet(a));
-handle('art:cancel', a => artstudio.cancel(a));
-handle('art:lock', a => artstudio.lockGame(a));
-handle('art:own', a => artstudio.own(a));
-handle('art:release', a => artstudio.release(a));
-
 let artIndexing = null, artRefreshing = null;
-
-
-handle('art:refreshIndex', () => { if (!artRefreshing && coversBusy && !covers.isPaused('auto')) throw new Error('Box art is downloading right now. Try again when it finishes.'); if (!artRefreshing) artRefreshing = covers.refreshIndex(p => { if (alive()) win.webContents.send('art:indexProgress', p); }).then(() => { artstudio.forget(); return covers.indexInfo(); }).finally(() => { artRefreshing = null; }); return artRefreshing; });
-handle('art:refreshCancel', () => ({ cancelled: covers.cancelRefresh() }));
-handle('art:indexInfo', () => covers.indexInfo());
-
 function initManualStudio() {
   manualstudio.init({ dataDir: app.getPath('userData'), log, consoles: () => sysList(CONSOLES.map(c => c.id)).map(x => ({ def: x.def, sc: x.cfg })), scan: (def, sc, fresh) => scanSystemAsync(def, sc, fresh), gameFile, fileUrl,
     send: (ch, d) => { if (alive()) win.webContents.send(ch, d); }, idle: gameIdle,
@@ -3063,37 +1805,8 @@ function initManualStudio() {
 
     pickPdf: async ({ title }) => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openFile'], filters: [{ name: 'PDF manuals', extensions: ['pdf'] }] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; } });
 }
-handle('manual:studio', () => manualstudio.studio());
-handle('manual:games', a => manualstudio.games(a));
-handle('manual:cands', a => manualstudio.cands(a));
-handle('manual:use', a => manualstudio.use(a));
-handle('manual:undo', a => manualstudio.undo(a));
-handle('manual:lock', a => manualstudio.lock(a));
-handle('manual:own', a => manualstudio.own(a));
-handle('manual:pref', a => manualstudio.setPref(a));
-handle('manual:cancel', a => manualstudio.cancel(a));
-handle('art:index', () => { if (!artIndexing && coversBusy && !covers.isPaused('auto')) throw new Error('Box art is downloading right now: it builds the index too. Try again when it finishes.'); if (!artIndexing) artIndexing = covers.buildIndex(info => { if (alive()) win.webContents.send('covers:progress', info); }).then(() => { artstudio.forget(); return { index: covers.indexState() }; }).finally(() => { artIndexing = null; }); return artIndexing; });
-
-
-handle('app:winMode', async ({ mode } = {}) => {
-  if (!alive()) return false;
-  if (mode === 'full') { if (win.isMaximized()) win.unmaximize(); if (!win.isFullScreen()) win.setFullScreen(true); }
-  else if (mode === 'max' || mode === 'half') { if (win.isFullScreen()) { win.setFullScreen(false); await new Promise(r => setTimeout(r, 600)); }
-    if (mode === 'max') win.maximize(); else { if (win.isMaximized()) win.unmaximize(); const a = screen.getDisplayMatching(win.getBounds()).workArea; win.setBounds({ x: a.x + Math.round(a.width / 4), y: a.y + Math.round(a.height / 4), width: Math.round(a.width / 2), height: Math.round(a.height / 2) }); } }
-  return win.isFullScreen();
-});
-handle('app:fullscreen', () => { if (alive()) { const to = !win.isFullScreen(); win.setFullScreen(to); seamless.fullscreenToggled(to);  } return alive() && win.isFullScreen(); });
-
-handle('seamless:screenMode', ({ mode } = {}) => seamless.setScreenMode(alive() ? win : null, String(mode || ''), launcher.isRunning()));
-handle('seamless:cancel', () => seamless.cancel(launcher));
-
-
-
-
 let sealWarned = false;
 function sealKeys(c) { if (!c || !c.keys || !Object.values(c.keys).some(Boolean)) return c; try { if (!safeStorage.isEncryptionAvailable()) { if (!sealWarned) { sealWarned = true; log('API keys: no system keyring, so they are kept unencrypted in the settings file (readable by this user only)'); } return c; } const enc = {}; for (const [k, v] of Object.entries(c.keys)) enc[k] = v ? safeStorage.encryptString(String(v)).toString('base64') : ''; return { ...c, keys: Object.fromEntries(Object.keys(c.keys).map(k => [k, ''])), keysEnc: enc }; } catch (e) { log('API keys: encryption failed, kept as before', e.message); return c; } }
-
-
 const keptSealed = { keys: {}, ra: '' };
 function unsealKeys(c) { if (c && c.keysEnc) { c.keys = c.keys || {}; for (const [k, v] of Object.entries(c.keysEnc)) { if (v && !c.keys[k]) { try { c.keys[k] = safeStorage.decryptString(Buffer.from(v, 'base64')); delete keptSealed.keys[k]; } catch { keptSealed.keys[k] = v; log('API key', k, 'could not be unlocked here (moved to another PC?): kept as it was; enter it again to use it here'); } } } delete c.keysEnc; } return c; }
 function keepSealed(c) {
@@ -3116,7 +1829,6 @@ function unsealed(c) {
 }
 let steamLooked = false, steamMain;
 function persistCfg(next) { config.save(sealed(next)); return next; }
-
 function cfgChanged(prev, next) {
   if (!prev || !next) return;
 
@@ -3131,8 +1843,6 @@ function cfgChanged(prev, next) {
   if (['igdbId', 'igdbSecret'].some(k => String((prev.keys || {})[k] || '') !== String((next.keys || {})[k] || ''))) retestSoon('igdb');
   if (['ssUser', 'ssPass', 'ssDevId', 'ssDevPass'].some(k => String((prev.keys || {})[k] || '') !== String((next.keys || {})[k] || ''))) { require('./main/screenscraper').credsChanged(); retestSoon('screenscraper'); artstudio.forget(); }
 }
-
-
 const scr = () => { try { return screen && typeof screen.getAllDisplays === 'function' ? screen : null; } catch { return null; } };
 function displaysList() {
   const S = scr(); if (!S) return [];
@@ -3142,12 +1852,10 @@ function displaysList() {
     return { id: String(d.id), label: `Display ${i + 1} — ${w}×${h}` + (primary ? ' (main)' : ''), primary, current: cur ? d.id === cur.id : primary, width: w, height: h }; });
 }
 function displayById(id) { const S = scr(); if (!S || id == null || id === '') return null; return S.getAllDisplays().find(d => String(d.id) === String(id)) || null; }
-
 function startBounds() {
   try { const d = displayById(cfg && cfg.ui && cfg.ui.display); if (!d) return {}; const wa = d.workArea, w = Math.min(1600, wa.width), h = Math.min(900, wa.height);
     return { x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + Math.round((wa.height - h) / 2), width: w, height: h }; } catch { return {}; }
 }
-
 let moving = null;
 function moveToDisplay(id) {
   if (!alive()) return false; const d = displayById(id); if (!d) return false;
@@ -3167,10 +1875,6 @@ function moveToDisplay(id) {
   if (win.isFullScreen()) win.setFullScreen(false);
   return true;
 }
-handle('display:list', () => displaysList());
-handle('display:move', ({ id } = {}) => moveToDisplay(String(id == null ? '' : id)));
-
-
 const SECRET_NAME = /(key|token|password|passwd|secret)(enc)?$/i, NOT_SECRET = new Set(['fullscreenKey']);
 function stripSecrets(v, depth = 0) {
   if (depth > 20) return undefined;
@@ -3180,7 +1884,6 @@ function stripSecrets(v, depth = 0) {
   for (const [k, x] of Object.entries(v)) { if (depth === 0 && (k === 'keys' || k === 'keysEnc')) continue; if (SECRET_NAME.test(k) && !NOT_SECRET.has(k)) continue; out[k] = stripSecrets(x, depth + 1); }
   return out;
 }
-
 function secretValues() { const out = []; const add = x => { if (typeof x === 'string' && x.length >= 6) out.push(x); };
   try { add(cfg.ra && cfg.ra.key); for (const x of Object.values(cfg.keys || {})) add(x); } catch {} return out; }
 function scrubText(t) { for (const x of secretValues()) t = t.split(x).join('[removed]');
@@ -3191,20 +1894,7 @@ const isPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 function deepMerge(base, over) { if (!isPlain(base) || !isPlain(over)) return over === undefined ? base : over; const out = { ...base }; for (const [k, v] of Object.entries(over)) out[k] = isPlain(v) && isPlain(base[k]) ? deepMerge(base[k], v) : v; return out; }
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 function freeName(dir, name, ext) { for (let i = 1; i < 100; i++) { const f = path.join(dir, name + (i > 1 ? ` (${i})` : '') + ext); if (!fs.existsSync(f)) return f; } return path.join(dir, `${name} ${Date.now()}${ext}`); }
-
-
 const BACKUP_V = 1;
-handle('settings:backup', async ({ keys } = {}) => {
-  let dir; try { dir = app.getPath('documents'); } catch { dir = require('os').homedir(); }
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Blackstone settings', defaultPath: freeName(dir, `Blackstone settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Blackstone settings', extensions: ['json'] }] });
-  if (!r || r.canceled || !r.filePath) return { ok: false, canceled: true };
-  const h = loadHistory(), hist = {}; for (const [k, v] of Object.entries(h)) hist[k] = { count: v.count, ms: v.ms, last: v.last, ...(v.first ? { first: v.first } : {}), ...(v.long ? { long: v.long } : {}) };
-  const data = { app: 'Blackstone', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
-  try { await fs.promises.writeFile(r.filePath + '.tmp', JSON.stringify(data, null, 1), keys ? { mode: 0o600 } : undefined); await fs.promises.rename(r.filePath + '.tmp', r.filePath); }
-  catch (e) { try { await fs.promises.unlink(r.filePath + '.tmp'); } catch {} log('settings backup failed', e.message); return { ok: false, error: e.message }; }
-  log('Settings backed up'); return { ok: true, file: r.filePath };
-});
-
 function badBackup(b) {
   if (!isPlain(b) || b.app !== 'Blackstone') return 'That isn\'t a Blackstone settings backup.';
   if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no Blackstone version.';
@@ -3212,7 +1902,6 @@ function badBackup(b) {
   if (b.history != null && !isPlain(b.history)) return 'The play history in that backup is damaged.';
   return '';
 }
-
 function restoredConfig(cur, b) {
   const next = deepMerge(cur, stripSecrets(b.config)); delete next.keysEnc;
   next.keys = { ...(cur.keys || {}) };
@@ -3220,32 +1909,12 @@ function restoredConfig(cur, b) {
   if (cur.ra && cur.ra.key && cur.ra.user) next.ra.user = cur.ra.user;
   return next;
 }
-
 function mergeHistory(h, add) {
   let n = 0; for (const [k0, v] of Object.entries(add || {})) { if (!isPlain(v) || k0 === '__proto__' || k0 === 'constructor' || k0 === 'prototype') continue; const k = String(k0).slice(0, 1024), e = (Object.prototype.hasOwnProperty.call(h, k) && h[k]) || { count: 0, ms: 0, last: 0 };
     h[k] = { ...e, count: Math.max(e.count, Math.max(0, +v.count || 0)), ms: Math.max(e.ms, Math.max(0, +v.ms || 0)), last: Math.max(e.last, Math.max(0, +v.last || 0)) };
     if (+v.first > 0 && (!e.first || +v.first < e.first)) h[k].first = +v.first; if (+v.long > (e.long || 0)) h[k].long = +v.long; n++; }
   return n;
 }
-handle('settings:restore', async () => {
-  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Blackstone settings', properties: ['openFile'], filters: [{ name: 'Blackstone settings', extensions: ['json'] }] });
-  if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-  let b; try { const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 32 * 1024 * 1024) return { ok: false, error: 'That file is too big to be a settings backup.' }; b = JSON.parse(await fs.promises.readFile(r.filePaths[0], 'utf8')); }
-  catch (e) { return { ok: false, error: 'That file couldn\'t be read as a settings backup.' }; }
-  const why = badBackup(b); if (why) return { ok: false, error: why };
-  applyCfg(updateflow.withKeys(restoredConfig(cfg, b), b));
-  if (b.history) { const n = mergeHistory(loadHistory(), b.history); if (n) saveHistory(); }
-  const later = updateflow.restoreExtra(b);
-  log('Settings restored from a backup made with', String(b.version).slice(0, 20), b.secrets ? '(with keys)' : '', later ? `(${later} more file(s) at the next start)` : '');
-  if (alive()) { win.webContents.send('library:changed', { restored: 1 }); win.webContents.send('history:changed', { restored: 1 }); }
-  return { ok: true, later, keys: !!b.secrets };
-});
-
-
-handle('history:clear', () => { const h = loadHistory(); for (const k of Object.keys(h)) delete h[k]; saveHistory(); log('Play history cleared');
-  if (alive()) { win.webContents.send('history:changed', { cleared: 1 }); win.webContents.send('library:changed', { history: 1 }); } return { ok: true }; });
-
-
 function zipFolder(src, dest) {
   return new Promise(resolve => {
     if (process.platform === 'win32') {
@@ -3273,7 +1942,6 @@ async function reportInfo() {
   return L.join('\r\n') + '\r\n';
 }
 let reporting = null;
-handle('app:reportProblem', () => reporting || (reporting = makeReport().finally(() => { reporting = null; })));
 async function makeReport() {
   let desk; try { desk = app.getPath('desktop'); } catch {} if (!desk || !fs.existsSync(desk)) desk = require('os').homedir();
   const name = `Blackstone problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'blackstone-report-'));
@@ -3291,21 +1959,17 @@ async function makeReport() {
   } catch (e) { log('problem report failed', e.message); return { ok: false, error: e.message }; }
   finally { fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
-
-
 const API_SERVICES = ['ra', 'fanart', 'steamgriddb', 'screenscraper', 'igdb'];
-
-
 async function igdbTest() { const k = cfg.keys || {};
   try { const body = new URLSearchParams({ client_id: String(k.igdbId || '').trim(), client_secret: String(k.igdbSecret || '').trim(), grant_type: 'client_credentials' }).toString();
     const r = await net.fetch('https://id.twitch.tv/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(15000) });
     if (r.ok) { const j = await r.json().catch(() => null); return j && j.access_token ? { ok: true } : { ok: false, error: 'Twitch gave no token' }; }
     return { ok: false, error: r.status === 400 || r.status === 403 ? 'Twitch didn\'t accept this Client ID and Secret' : 'Twitch answered ' + r.status };
   } catch (e) { return { ok: false, error: 'Couldn\'t reach Twitch: ' + (e && e.message || e) }; } }
-let apiStat = null; const apiStatFile = () => path.join(app.getPath('userData'), 'api-status.json');
+let apiStat = null;
+const apiStatFile = () => path.join(app.getPath('userData'), 'api-status.json');
 function apiStatusLoad() { if (apiStat) return apiStat; apiStat = {}; try { const j = JSON.parse(fs.readFileSync(apiStatFile(), 'utf8')); if (isPlain(j)) for (const s of API_SERVICES) if (isPlain(j[s])) apiStat[s] = j[s]; } catch {} return apiStat; }
 function apiConfigured(s) { return s === 'ra' ? !!(cfg.ra && cfg.ra.user && cfg.ra.key) : s === 'fanart' || s === 'steamgriddb' ? !!(cfg.keys && cfg.keys[s]) : s === 'screenscraper' ? require('./main/screenscraper').configured() : s === 'igdb' ? !!(cfg.keys && cfg.keys.igdbId && cfg.keys.igdbSecret) : false; }
-
 function apiStatusView() { const st = apiStatusLoad(), out = {}; for (const s of API_SERVICES) out[s] = apiConfigured(s) ? (st[s] || { state: 'none', at: 0, msg: 'Not checked yet' }) : { state: 'none', at: 0, msg: 'Not set up' }; return out; }
 function apiStatusSave() { writeAtomic(apiStatFile(), JSON.stringify(apiStat)).catch(e => log('api status save', e.message)); }
 const apiRuns = {};
@@ -3338,20 +2002,10 @@ function retestSoon(s) {
     try { if (apiRuns[s]) await apiRuns[s].catch(() => {}); await testApi(s); } catch (e) { log('API check', s, e.message); }
     if (alive()) win.webContents.send('api:status', apiStatusView()); }, 1500);
 }
-handle('api:status', () => apiStatusView());
-
-handle('ra:emulators', async () => { const L = await require('./main/raemu').check({ ...cfg, systems: Object.fromEntries(Object.entries(cfg.systems).map(([k, v]) => [k, v ? { ...v, emulator: emuPath(v.emulator) } : v])) }, ra.CONSOLE_ID);
-  const x = xeniaExe(); if (x && process.platform === 'win32') { let s; try { s = await xeniaach.status(x); } catch { s = { state: 'unknown', user: '', detail: 'Could not read Xenia settings' }; } L.push({ system: 'x360', emulator: 'Xenia', exeKey: path.resolve(x).toLowerCase(), xbox: true, ...s }); }
-  const r = rpcs3Exe(); if (r) { let s; try { s = await rpcs3troph.status(r); } catch { s = { state: 'unknown', user: '', detail: 'Could not read RPCS3 settings' }; } L.push({ system: 'ps3', emulator: 'RPCS3', exeKey: path.resolve(r).toLowerCase(), ...s }); }
-  return L; });
-handle('api:test', async ({ service } = {}) => { const s = String(service || ''); if (retestT[s]) { clearTimeout(retestT[s]); retestT[s] = null; }  await testApi(s); const v = apiStatusView()[s]; if (alive()) win.webContents.send('api:status', apiStatusView()); return v; });
-
 function sweepTemp() {
   const tmp = require('os').tmpdir(), old = Date.now() - 864e5;
   fs.promises.readdir(tmp).then(names => { for (const n of names) if (/^blackstone-(manual|emanual)/i.test(n)) { const f = path.join(tmp, n); fs.promises.stat(f).then(st => { if (st.mtimeMs < old) return fs.promises.rm(f, { recursive: true, force: true }); }).catch(() => {}); } }).catch(() => {});
 }
-
-
 async function pruneThumbs() {
   const dir = path.join(app.getPath('userData'), 'thumbs'); let names = []; try { names = await fs.promises.readdir(dir); } catch { return; }
   const list = []; for (const n of names) { try { const st = await fs.promises.stat(path.join(dir, n)); list.push({ f: path.join(dir, n), t: Math.max(st.atimeMs, st.mtimeMs), s: st.size }); } catch {} }
@@ -3359,11 +2013,6 @@ async function pruneThumbs() {
   for (const x of list) { total += x.s; if (x.t < old || total > 300 * 1024 * 1024) { try { await fs.promises.unlink(x.f); gone++; } catch {} } }
   if (gone) log('Thumbnails: cleared', gone, 'old ones');
 }
-
-
-
-
-
 function companionInput(m) {
   if (!m || typeof m !== 'object') return;
   if (m.text != null || m.key) { if (alive() && !homemenu.isOpen() && !launcher.isRunning()) win.webContents.send('companion:input', m); return; }
@@ -3385,11 +2034,6 @@ function initCompanion() {
     raFor: sys => ra.enabled() && !!ra.CONSOLE_ID[sys], achievements: (sys, title) => (ra.enabled() && ra.CONSOLE_ID[sys] ? ra.progress(sys, title, false) : null),
     changed: st => { if (alive()) win.webContents.send('companion:state', st); } });
 }
-handle('companion:state', () => companion.state());
-handle('companion:set', o => companion.set(o && typeof o === 'object' ? { enabled: o.enabled, port: o.port } : {}));
-handle('companion:forget', ({ id } = {}) => companion.forget(String(id || '')));
-handle('companion:pin', () => companion.renewPin());
-
 function denyPermissions(ses) { try { ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'fullscreen')); ses.setPermissionCheckHandler((wc, perm) => perm === 'fullscreen'); } catch {} }
 app.on('session-created', denyPermissions);
 if (firstInstance) app.whenReady().then(() => { bootMark('ready'); try { startUp(); } catch (e) {
@@ -3468,5 +2112,513 @@ function startUp() {
   setTimeout(() => { try { const mark = path.join(app.getPath('userData'), '.cache-trimmed'); if (fs.existsSync(mark)) return; session.defaultSession.clearCache().then(() => { fs.writeFileSync(mark, ''); log('Web cache emptied'); }).catch(() => {}); } catch {} }, 25000);
   setTimeout(pruneThumbs, 30000);
 }
-
 app.on('window-all-closed', () => app.quit());
+
+const CTX = {};
+CTX.ALT_ARGS = ALT_ARGS;
+CTX.API_SERVICES = API_SERVICES;
+CTX.APPS = APPS;
+CTX.BACKUP_V = BACKUP_V;
+CTX.BACK_BAND = BACK_BAND;
+CTX.BrowserWindow = BrowserWindow;
+CTX.CASE = CASE;
+CTX.CONSOLES = CONSOLES;
+CTX.EPUB_MAX_H = EPUB_MAX_H;
+CTX.EPUB_MEASURE = EPUB_MEASURE;
+CTX.EPUB_MIN_H = EPUB_MIN_H;
+CTX.EPUB_W = EPUB_W;
+CTX.GAME_THEME_EXTS = GAME_THEME_EXTS;
+CTX.HIST_SESSIONS = HIST_SESSIONS;
+CTX.HOME_ACTIONS = HOME_ACTIONS;
+CTX.HOME_RE = HOME_RE;
+CTX.LINUX_AUTOSTART = LINUX_AUTOSTART;
+CTX.LOG = LOG;
+CTX.MIME = MIME;
+CTX.MODEL_HEAVY = MODEL_HEAVY;
+CTX.NOT_SECRET = NOT_SECRET;
+CTX.RA_CORE_NAME = RA_CORE_NAME;
+CTX.SECRET_NAME = SECRET_NAME;
+CTX.STARTUP_LNK = STARTUP_LNK;
+CTX.STORE_NAME = STORE_NAME;
+CTX.STORE_SRC = STORE_SRC;
+CTX.THUMB_EXT = THUMB_EXT;
+CTX.WINDOWED = WINDOWED;
+CTX.addgames = addgames;
+CTX.alive = alive;
+CTX.allowedRoots = allowedRoots;
+CTX.apiConfigured = apiConfigured;
+CTX.apiRuns = apiRuns;
+CTX.apiStatFile = apiStatFile;
+CTX.apiStatusLoad = apiStatusLoad;
+CTX.apiStatusSave = apiStatusSave;
+CTX.apiStatusView = apiStatusView;
+CTX.app = app;
+CTX.applyArtLibrary = applyArtLibrary;
+CTX.applyCfg = applyCfg;
+CTX.applyScale = applyScale;
+CTX.applyScaleSoon = applyScaleSoon;
+CTX.arcadenames = arcadenames;
+CTX.archive = archive;
+CTX.artBump = artBump;
+CTX.artOpts = artOpts;
+CTX.artVer = artVer;
+CTX.artstudio = artstudio;
+CTX.autoCovers = autoCovers;
+CTX.autoManuals = autoManuals;
+CTX.autoPause = autoPause;
+CTX.autoTried = autoTried;
+CTX.backDue = backDue;
+CTX.backFile = backFile;
+CTX.badBackup = badBackup;
+CTX.bgStop = bgStop;
+CTX.bootLog = bootLog;
+CTX.bootMark = bootMark;
+CTX.bootSend = bootSend;
+CTX.bringBack = bringBack;
+CTX.buildLibrary = buildLibrary;
+CTX.busyCheck = busyCheck;
+CTX.cartMake = cartMake;
+CTX.cfgChanged = cfgChanged;
+CTX.clearQuitCover = clearQuitCover;
+CTX.closeGame = closeGame;
+CTX.closeTrailer = closeTrailer;
+CTX.collOpts = collOpts;
+CTX.commercials = commercials;
+CTX.companion = companion;
+CTX.companionInput = companionInput;
+CTX.computeRoots = computeRoots;
+CTX.config = config;
+CTX.convertPdfManuals = convertPdfManuals;
+CTX.copyArtToLibrary = copyArtToLibrary;
+CTX.coverDeadline = coverDeadline;
+CTX.coverForQuit = coverForQuit;
+CTX.coverFullSize = coverFullSize;
+CTX.coverHold = coverHold;
+CTX.coverWaitOnly = coverWaitOnly;
+CTX.coverWhileStarting = coverWhileStarting;
+CTX.covers = covers;
+CTX.coversForGame = coversForGame;
+CTX.createWindow = createWindow;
+CTX.cropBoth = cropBoth;
+CTX.crumbs = crumbs;
+CTX.crypto = crypto;
+CTX.customThemes = customThemes;
+CTX.deepMerge = deepMerge;
+CTX.denyPermissions = denyPermissions;
+CTX.desktopQuote = desktopQuote;
+CTX.detectAll = detectAll;
+CTX.detectSystem = detectSystem;
+CTX.dialog = dialog;
+CTX.displayById = displayById;
+CTX.displaysList = displaysList;
+CTX.dolphin = dolphin;
+CTX.dropOptimized = dropOptimized;
+CTX.dropSplash = dropSplash;
+CTX.emanualPages = emanualPages;
+CTX.emanualPagesAsync = emanualPagesAsync;
+CTX.emanualSeen = emanualSeen;
+CTX.emuMadeFor = emuMadeFor;
+CTX.emuPath = emuPath;
+CTX.emucfg = emucfg;
+CTX.emusetup = emusetup;
+CTX.ensureFallbackHelper = ensureFallbackHelper;
+CTX.errPage = errPage;
+CTX.execFileQ = execFileQ;
+CTX.fallbackButton = fallbackButton;
+CTX.fallbackOpts = fallbackOpts;
+CTX.fanartTest = fanartTest;
+CTX.fetchImage = fetchImage;
+CTX.fileUrl = fileUrl;
+CTX.findSteam = findSteam;
+CTX.firstInstance = firstInstance;
+CTX.fixSpreads = fixSpreads;
+CTX.fixXenia = fixXenia;
+CTX.flatpakFix = flatpakFix;
+CTX.focusOnlyHelper = focusOnlyHelper;
+CTX.freeName = freeName;
+CTX.fs = fs;
+CTX.fsCollator = fsCollator;
+CTX.gameEmuOverride = gameEmuOverride;
+CTX.gameFile = gameFile;
+CTX.gameIdle = gameIdle;
+CTX.gameThemeDir = gameThemeDir;
+CTX.gameThemeFile = gameThemeFile;
+CTX.gameThemeSafe = gameThemeSafe;
+CTX.gameTitleOf = gameTitleOf;
+CTX.gamewatch = gamewatch;
+CTX.glyphsOf = glyphsOf;
+CTX.handle = handle;
+CTX.helperJob = helperJob;
+CTX.helpers = helpers;
+CTX.histEntry = histEntry;
+CTX.historyEnd = historyEnd;
+CTX.historyStart = historyStart;
+CTX.historyTrack = historyTrack;
+CTX.historyUndo = historyUndo;
+CTX.hms = hms;
+CTX.homemenu = homemenu;
+CTX.iconQuick = iconQuick;
+CTX.icons = icons;
+CTX.idList = idList;
+CTX.igdbInfoBg = igdbInfoBg;
+CTX.igdbInit = igdbInit;
+CTX.igdbTest = igdbTest;
+CTX.initArtStudio = initArtStudio;
+CTX.initCompanion = initCompanion;
+CTX.initManualStudio = initManualStudio;
+CTX.ipcMain = ipcMain;
+CTX.isMainSteam = isMainSteam;
+CTX.isPlain = isPlain;
+CTX.jpegs = jpegs;
+CTX.keepSealed = keepSealed;
+CTX.keptSealed = keptSealed;
+CTX.kyty = kyty;
+CTX.lastWhat = lastWhat;
+CTX.launchGameNow = launchGameNow;
+CTX.launchTrainerForId = launchTrainerForId;
+CTX.launchViaRocket = launchViaRocket;
+CTX.launcher = launcher;
+CTX.libCacheFile = libCacheFile;
+CTX.libGameIds = libGameIds;
+CTX.library = library;
+CTX.liftCover = liftCover;
+CTX.linux = linux;
+CTX.linuxAutostartText = linuxAutostartText;
+CTX.linuxpad = linuxpad;
+CTX.loadHistory = loadHistory;
+CTX.log = log;
+CTX.loginItem = loginItem;
+CTX.logoDir = logoDir;
+CTX.logoSys = logoSys;
+CTX.logofind = logofind;
+CTX.makeBacks = makeBacks;
+CTX.makeCropper = makeCropper;
+CTX.makeReport = makeReport;
+CTX.makeSpines = makeSpines;
+CTX.manualBgWait = manualBgWait;
+CTX.manualMiss = manualMiss;
+CTX.manualPagesOf = manualPagesOf;
+CTX.manualResumeSoon = manualResumeSoon;
+CTX.manualTurn = manualTurn;
+CTX.manualcoll = manualcoll;
+CTX.manuals = manuals;
+CTX.manualstudio = manualstudio;
+CTX.markCall = markCall;
+CTX.markEvent = markEvent;
+CTX.mergeHistory = mergeHistory;
+CTX.modelfind = modelfind;
+CTX.moreShotsBg = moreShotsBg;
+CTX.moreShotsInfo = moreShotsInfo;
+CTX.moreShotsInit = moreShotsInit;
+CTX.moveToDisplay = moveToDisplay;
+CTX.n3ds = n3ds;
+CTX.nativeImage = nativeImage;
+CTX.net = net;
+CTX.nx2 = nx2;
+CTX.oldReading = oldReading;
+CTX.onExit = onExit;
+CTX.onGameWindow = onGameWindow;
+CTX.oneGame = oneGame;
+CTX.openDialog = openDialog;
+CTX.openShelfMenu = openShelfMenu;
+CTX.openTrailer = openTrailer;
+CTX.optimizedPath = optimizedPath;
+CTX.ownNames = ownNames;
+CTX.ownTitle = ownTitle;
+CTX.padsense = padsense;
+CTX.padwatch = padwatch;
+CTX.path = path;
+CTX.paths = paths;
+CTX.pcCfgTrailer = pcCfgTrailer;
+CTX.pcCoverBump = pcCoverBump;
+CTX.pcCoverChanged = pcCoverChanged;
+CTX.pcGameOf = pcGameOf;
+CTX.pcLookup = pcLookup;
+CTX.pcTitleOf = pcTitleOf;
+CTX.pccovers = pccovers;
+CTX.pcgames = pcgames;
+CTX.pdfToPages = pdfToPages;
+CTX.persistCfg = persistCfg;
+CTX.pickDrop = pickDrop;
+CTX.pickHook = pickHook;
+CTX.pickWaits = pickWaits;
+CTX.pickedFiles = pickedFiles;
+CTX.powerAction = powerAction;
+CTX.previewOk = previewOk;
+CTX.previewOpts = previewOpts;
+CTX.previewWarm = previewWarm;
+CTX.previews = previews;
+CTX.privacyScrub = privacyScrub;
+CTX.protocol = protocol;
+CTX.pruneThumbs = pruneThumbs;
+CTX.psRun = psRun;
+CTX.ra = ra;
+CTX.racores = racores;
+CTX.refreshGameArt = refreshGameArt;
+CTX.rememberEmus = rememberEmus;
+CTX.renderBack = renderBack;
+CTX.renderEpubManual = renderEpubManual;
+CTX.renderPdfCover = renderPdfCover;
+CTX.renderPdfPages = renderPdfPages;
+CTX.renderSpine = renderSpine;
+CTX.renderWiiuManual = renderWiiuManual;
+CTX.reportInfo = reportInfo;
+CTX.restoredConfig = restoredConfig;
+CTX.retestSoon = retestSoon;
+CTX.retestT = retestT;
+CTX.retroCore = retroCore;
+CTX.rocket = rocket;
+CTX.romPoke = romPoke;
+CTX.romRetry = romRetry;
+CTX.romRetrySoon = romRetrySoon;
+CTX.romWatchDir = romWatchDir;
+CTX.romWatchEv = romWatchEv;
+CTX.romWatchSubs = romWatchSubs;
+CTX.romm = romm;
+CTX.rommApply = rommApply;
+CTX.rommDir = rommDir;
+CTX.rommFetch = rommFetch;
+CTX.rommGames = rommGames;
+CTX.rommKeysFor = rommKeysFor;
+CTX.rommLoad = rommLoad;
+CTX.rommLocalFile = rommLocalFile;
+CTX.rommLocalGet = rommLocalGet;
+CTX.rommLocalSet = rommLocalSet;
+CTX.rommOn = rommOn;
+CTX.rommSafe = rommSafe;
+CTX.rommSaveToken = rommSaveToken;
+CTX.rommSync = rommSync;
+CTX.rpcs3Exe = rpcs3Exe;
+CTX.rpcs3troph = rpcs3troph;
+CTX.safeStorage = safeStorage;
+CTX.samePath = samePath;
+CTX.saveArt = saveArt;
+CTX.saveBackMemo = saveBackMemo;
+CTX.saveHistory = saveHistory;
+CTX.scanFolders = scanFolders;
+CTX.scanFoldersAsync = scanFoldersAsync;
+CTX.scanForget = scanForget;
+CTX.scanOnce = scanOnce;
+CTX.scanSetLog = scanSetLog;
+CTX.scanSig = scanSig;
+CTX.scanSteamSafe = scanSteamSafe;
+CTX.scanSystem = scanSystem;
+CTX.scanSystemAsync = scanSystemAsync;
+CTX.scr = scr;
+CTX.screen = screen;
+CTX.scrubText = scrubText;
+CTX.sealKeys = sealKeys;
+CTX.sealed = sealed;
+CTX.seamless = seamless;
+CTX.secretValues = secretValues;
+CTX.serveFile = serveFile;
+CTX.session = session;
+CTX.setArtLock = setArtLock;
+CTX.setupExe = setupExe;
+CTX.setupOn = setupOn;
+CTX.setupOpts = setupOpts;
+CTX.setupPending = setupPending;
+CTX.shell = shell;
+CTX.shrinkPage = shrinkPage;
+CTX.sndSend = sndSend;
+CTX.songs = songs;
+CTX.soundpacks = soundpacks;
+CTX.spawn = spawn;
+CTX.spineCut = spineCut;
+CTX.spreads = spreads;
+CTX.stamp = stamp;
+CTX.startBounds = startBounds;
+CTX.startUp = startUp;
+CTX.steamAnswers = steamAnswers;
+CTX.steamFill = steamFill;
+CTX.steamRoot = steamRoot;
+CTX.steamart = steamart;
+CTX.steamdeck = steamdeck;
+CTX.stepAside = stepAside;
+CTX.stepIn = stepIn;
+CTX.stremio = stremio;
+CTX.stripSecrets = stripSecrets;
+CTX.sw2Added = sw2Added;
+CTX.sw2BuildList = sw2BuildList;
+CTX.sw2Roots = sw2Roots;
+CTX.swapToMain = swapToMain;
+CTX.sweepTemp = sweepTemp;
+CTX.sysList = sysList;
+CTX.taskbarBack = taskbarBack;
+CTX.taskbarHide = taskbarHide;
+CTX.taskbarLeave = taskbarLeave;
+CTX.taskbarShow = taskbarShow;
+CTX.tbMark = tbMark;
+CTX.tbWanted = tbWanted;
+CTX.testApi = testApi;
+CTX.themes = themes;
+CTX.thumbBusy = thumbBusy;
+CTX.thumbFor = thumbFor;
+CTX.thumbOriginal = thumbOriginal;
+CTX.thumbTurn = thumbTurn;
+CTX.titleIdOf = titleIdOf;
+CTX.trailerChoice = trailerChoice;
+CTX.trailerFind = trailerFind;
+CTX.trailerGame = trailerGame;
+CTX.trailersInit = trailersInit;
+CTX.trainerExeForId = trainerExeForId;
+CTX.uiQuiet = uiQuiet;
+CTX.unsealKeys = unsealKeys;
+CTX.unsealed = unsealed;
+CTX.updateflow = updateflow;
+CTX.updates = updates;
+CTX.url = url;
+CTX.videoPage = videoPage;
+CTX.watchGaveUp = watchGaveUp;
+CTX.watchPad = watchPad;
+CTX.watchRoms = watchRoms;
+CTX.watchShelf = watchShelf;
+CTX.wiimote = wiimote;
+CTX.wiiuManuals = wiiuManuals;
+CTX.wiiumanual = wiiumanual;
+CTX.withCover = withCover;
+CTX.withCoverAsync = withCoverAsync;
+CTX.wm = wm;
+CTX.wmGain = wmGain;
+CTX.wmMenu = wmMenu;
+CTX.wmStart = wmStart;
+CTX.wmState = wmState;
+CTX.wmW = wmW;
+CTX.wmWatch = wmWatch;
+CTX.writeAtomic = writeAtomic;
+CTX.x360 = x360;
+CTX.xeniaExe = xeniaExe;
+CTX.xeniaach = xeniaach;
+CTX.yieldNow = yieldNow;
+CTX.ytBounds = ytBounds;
+CTX.ytEnsure = ytEnsure;
+CTX.ytLoad = ytLoad;
+CTX.ytPage = ytPage;
+CTX.ytStop = ytStop;
+CTX.ytclips = ytclips;
+CTX.zipFolder = zipFolder;
+Object.defineProperty(CTX, 'win', { get: () => win, set: v => { win = v; }, enumerable: true });
+Object.defineProperty(CTX, 'history', { get: () => history, set: v => { history = v; }, enumerable: true });
+Object.defineProperty(CTX, 'histFile', { get: () => histFile, set: v => { histFile = v; }, enumerable: true });
+Object.defineProperty(CTX, 'histOpen', { get: () => histOpen, set: v => { histOpen = v; }, enumerable: true });
+Object.defineProperty(CTX, 'trailerWin', { get: () => trailerWin, set: v => { trailerWin = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coverWindowed', { get: () => coverWindowed, set: v => { coverWindowed = v; }, enumerable: true });
+Object.defineProperty(CTX, 'ytView', { get: () => ytView, set: v => { ytView = v; }, enumerable: true });
+Object.defineProperty(CTX, 'ytWant', { get: () => ytWant, set: v => { ytWant = v; }, enumerable: true });
+Object.defineProperty(CTX, 'cfg', { get: () => cfg, set: v => { cfg = v; }, enumerable: true });
+Object.defineProperty(CTX, 'logChecked', { get: () => logChecked, set: v => { logChecked = v; }, enumerable: true });
+Object.defineProperty(CTX, 'logWrites', { get: () => logWrites, set: v => { logWrites = v; }, enumerable: true });
+Object.defineProperty(CTX, '__bootT0', { get: () => __bootT0, set: v => { __bootT0 = v; }, enumerable: true });
+Object.defineProperty(CTX, '__bootMarks', { get: () => __bootMarks, set: v => { __bootMarks = v; }, enumerable: true });
+Object.defineProperty(CTX, 'bootWin', { get: () => bootWin, set: v => { bootWin = v; }, enumerable: true });
+Object.defineProperty(CTX, 'bootPct', { get: () => bootPct, set: v => { bootPct = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rootsCache', { get: () => rootsCache, set: v => { rootsCache = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rootsCfg', { get: () => rootsCfg, set: v => { rootsCfg = v; }, enumerable: true });
+Object.defineProperty(CTX, 'thumbQ', { get: () => thumbQ, set: v => { thumbQ = v; }, enumerable: true });
+Object.defineProperty(CTX, 'thumbTmpN', { get: () => thumbTmpN, set: v => { thumbTmpN = v; }, enumerable: true });
+Object.defineProperty(CTX, 'thumbHelperFails', { get: () => thumbHelperFails, set: v => { thumbHelperFails = v; }, enumerable: true });
+Object.defineProperty(CTX, 'libGen', { get: () => libGen, set: v => { libGen = v; }, enumerable: true });
+Object.defineProperty(CTX, 'quitCover', { get: () => quitCover, set: v => { quitCover = v; }, enumerable: true });
+Object.defineProperty(CTX, 'quitAt', { get: () => quitAt, set: v => { quitAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'quitSeq', { get: () => quitSeq, set: v => { quitSeq = v; }, enumerable: true });
+Object.defineProperty(CTX, 'tbHidden', { get: () => tbHidden, set: v => { tbHidden = v; }, enumerable: true });
+Object.defineProperty(CTX, 'goneCover', { get: () => goneCover, set: v => { goneCover = v; }, enumerable: true });
+Object.defineProperty(CTX, 'backKeep', { get: () => backKeep, set: v => { backKeep = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coverTimer', { get: () => coverTimer, set: v => { coverTimer = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lagAt', { get: () => lagAt, set: v => { lagAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastEvent', { get: () => lastEvent, set: v => { lastEvent = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastAt', { get: () => lastAt, set: v => { lastAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastCall', { get: () => lastCall, set: v => { lastCall = v; }, enumerable: true });
+Object.defineProperty(CTX, 'callAt', { get: () => callAt, set: v => { callAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'iconLateT', { get: () => iconLateT, set: v => { iconLateT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'pendingPower', { get: () => pendingPower, set: v => { pendingPower = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastPadOpts', { get: () => lastPadOpts, set: v => { lastPadOpts = v; }, enumerable: true });
+Object.defineProperty(CTX, 'runKind', { get: () => runKind, set: v => { runKind = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scaleSent', { get: () => scaleSent, set: v => { scaleSent = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scaleT', { get: () => scaleT, set: v => { scaleT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'shelfPadFallback', { get: () => shelfPadFallback, set: v => { shelfPadFallback = v; }, enumerable: true });
+Object.defineProperty(CTX, 'focusOnlyT', { get: () => focusOnlyT, set: v => { focusOnlyT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'wmReady', { get: () => wmReady, set: v => { wmReady = v; }, enumerable: true });
+Object.defineProperty(CTX, 'shelfSummary', { get: () => shelfSummary, set: v => { shelfSummary = v; }, enumerable: true });
+Object.defineProperty(CTX, 'shelfGlyphs', { get: () => shelfGlyphs, set: v => { shelfGlyphs = v; }, enumerable: true });
+Object.defineProperty(CTX, 'shelfSwap', { get: () => shelfSwap, set: v => { shelfSwap = v; }, enumerable: true });
+Object.defineProperty(CTX, 'steamAuto', { get: () => steamAuto, set: v => { steamAuto = v; }, enumerable: true });
+Object.defineProperty(CTX, 'atomicN', { get: () => atomicN, set: v => { atomicN = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scanning', { get: () => scanning, set: v => { scanning = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scanCfg', { get: () => scanCfg, set: v => { scanCfg = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scanGen', { get: () => scanGen, set: v => { scanGen = v; }, enumerable: true });
+Object.defineProperty(CTX, 'scanWaits', { get: () => scanWaits, set: v => { scanWaits = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastLib', { get: () => lastLib, set: v => { lastLib = v; }, enumerable: true });
+Object.defineProperty(CTX, 'wiiuBusy', { get: () => wiiuBusy, set: v => { wiiuBusy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'uiBusyAt', { get: () => uiBusyAt, set: v => { uiBusyAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'backAt', { get: () => backAt, set: v => { backAt = v; }, enumerable: true });
+Object.defineProperty(CTX, 'steamFilling', { get: () => steamFilling, set: v => { steamFilling = v; }, enumerable: true });
+Object.defineProperty(CTX, 'autoManualsDone', { get: () => autoManualsDone, set: v => { autoManualsDone = v; }, enumerable: true });
+Object.defineProperty(CTX, 'autoManualJob', { get: () => autoManualJob, set: v => { autoManualJob = v; }, enumerable: true });
+Object.defineProperty(CTX, 'manualSeen', { get: () => manualSeen, set: v => { manualSeen = v; }, enumerable: true });
+Object.defineProperty(CTX, 'manualAgain', { get: () => manualAgain, set: v => { manualAgain = v; }, enumerable: true });
+Object.defineProperty(CTX, 'artLibSet', { get: () => artLibSet, set: v => { artLibSet = v; }, enumerable: true });
+Object.defineProperty(CTX, 'artCopy', { get: () => artCopy, set: v => { artCopy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'manualUser', { get: () => manualUser, set: v => { manualUser = v; }, enumerable: true });
+Object.defineProperty(CTX, 'manualResume', { get: () => manualResume, set: v => { manualResume = v; }, enumerable: true });
+Object.defineProperty(CTX, 'autoRunning', { get: () => autoRunning, set: v => { autoRunning = v; }, enumerable: true });
+Object.defineProperty(CTX, 'backMemo', { get: () => backMemo, set: v => { backMemo = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coversGamePaused', { get: () => coversGamePaused, set: v => { coversGamePaused = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coversGameT', { get: () => coversGameT, set: v => { coversGameT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'autoState', { get: () => autoState, set: v => { autoState = v; }, enumerable: true });
+Object.defineProperty(CTX, 'backsBusy', { get: () => backsBusy, set: v => { backsBusy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'spinesBusy', { get: () => spinesBusy, set: v => { spinesBusy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'pickSeq', { get: () => pickSeq, set: v => { pickSeq = v; }, enumerable: true });
+Object.defineProperty(CTX, 'pickHooked', { get: () => pickHooked, set: v => { pickHooked = v; }, enumerable: true });
+Object.defineProperty(CTX, 'pnPlan', { get: () => pnPlan, set: v => { pnPlan = v; }, enumerable: true });
+Object.defineProperty(CTX, 'launching', { get: () => launching, set: v => { launching = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rommLib', { get: () => rommLib, set: v => { rommLib = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rommSyncing', { get: () => rommSyncing, set: v => { rommSyncing = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rommDl', { get: () => rommDl, set: v => { rommDl = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rommLocal', { get: () => rommLocal, set: v => { rommLocal = v; }, enumerable: true });
+Object.defineProperty(CTX, 'rommSyncedOnce', { get: () => rommSyncedOnce, set: v => { rommSyncedOnce = v; }, enumerable: true });
+Object.defineProperty(CTX, 'pcCoverT', { get: () => pcCoverT, set: v => { pcCoverT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'tvScanning', { get: () => tvScanning, set: v => { tvScanning = v; }, enumerable: true });
+Object.defineProperty(CTX, 'readingCopy', { get: () => readingCopy, set: v => { readingCopy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'noCoverSeq', { get: () => noCoverSeq, set: v => { noCoverSeq = v; }, enumerable: true });
+Object.defineProperty(CTX, 'logofindReady', { get: () => logofindReady, set: v => { logofindReady = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coversBusy', { get: () => coversBusy, set: v => { coversBusy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'autoJob', { get: () => autoJob, set: v => { autoJob = v; }, enumerable: true });
+Object.defineProperty(CTX, 'coversUserCancel', { get: () => coversUserCancel, set: v => { coversUserCancel = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romWatchers', { get: () => romWatchers, set: v => { romWatchers = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romWatchT', { get: () => romWatchT, set: v => { romWatchT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romWatchKey', { get: () => romWatchKey, set: v => { romWatchKey = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romMissing', { get: () => romMissing, set: v => { romMissing = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romRetryT', { get: () => romRetryT, set: v => { romRetryT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'romRetrying', { get: () => romRetrying, set: v => { romRetrying = v; }, enumerable: true });
+Object.defineProperty(CTX, 'manualsBusy', { get: () => manualsBusy, set: v => { manualsBusy = v; }, enumerable: true });
+Object.defineProperty(CTX, 'findToken', { get: () => findToken, set: v => { findToken = v; }, enumerable: true });
+Object.defineProperty(CTX, 'lastLaunch', { get: () => lastLaunch, set: v => { lastLaunch = v; }, enumerable: true });
+Object.defineProperty(CTX, 'moreShotsMod', { get: () => moreShotsMod, set: v => { moreShotsMod = v; }, enumerable: true });
+Object.defineProperty(CTX, 'igdbMod', { get: () => igdbMod, set: v => { igdbMod = v; }, enumerable: true });
+Object.defineProperty(CTX, 'igdbBgRun', { get: () => igdbBgRun, set: v => { igdbBgRun = v; }, enumerable: true });
+Object.defineProperty(CTX, 'igdbBgNext', { get: () => igdbBgNext, set: v => { igdbBgNext = v; }, enumerable: true });
+Object.defineProperty(CTX, 'trailersMod', { get: () => trailersMod, set: v => { trailersMod = v; }, enumerable: true });
+Object.defineProperty(CTX, 'gpuPreset', { get: () => gpuPreset, set: v => { gpuPreset = v; }, enumerable: true });
+Object.defineProperty(CTX, 'checkStop', { get: () => checkStop, set: v => { checkStop = v; }, enumerable: true });
+Object.defineProperty(CTX, 'artChangedT', { get: () => artChangedT, set: v => { artChangedT = v; }, enumerable: true });
+Object.defineProperty(CTX, 'artIndexing', { get: () => artIndexing, set: v => { artIndexing = v; }, enumerable: true });
+Object.defineProperty(CTX, 'artRefreshing', { get: () => artRefreshing, set: v => { artRefreshing = v; }, enumerable: true });
+Object.defineProperty(CTX, 'sealWarned', { get: () => sealWarned, set: v => { sealWarned = v; }, enumerable: true });
+Object.defineProperty(CTX, 'steamLooked', { get: () => steamLooked, set: v => { steamLooked = v; }, enumerable: true });
+Object.defineProperty(CTX, 'steamMain', { get: () => steamMain, set: v => { steamMain = v; }, enumerable: true });
+Object.defineProperty(CTX, 'moving', { get: () => moving, set: v => { moving = v; }, enumerable: true });
+Object.defineProperty(CTX, 'reporting', { get: () => reporting, set: v => { reporting = v; }, enumerable: true });
+Object.defineProperty(CTX, 'apiStat', { get: () => apiStat, set: v => { apiStat = v; }, enumerable: true });
+require('./main/ipc/app.js')(CTX);
+require('./main/ipc/art.js')(CTX);
+require('./main/ipc/audio.js')(CTX);
+require('./main/ipc/companion.js')(CTX);
+require('./main/ipc/games.js')(CTX);
+require('./main/ipc/library.js')(CTX);
+require('./main/ipc/preview.js')(CTX);
+require('./main/ipc/ra.js')(CTX);
+require('./main/ipc/romm.js')(CTX);
+require('./main/ipc/shelf.js')(CTX);
+require('./main/ipc/stremio.js')(CTX);
+require('./main/ipc/themes.js')(CTX);

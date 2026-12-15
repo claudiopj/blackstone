@@ -17,7 +17,8 @@
     one: load,
     threeD: function () {
       if (!p3d) p3d = load('vendor/three.bundle.js').then(function () {
-        return Promise.all([load('js/museum3d/consolefit.js'), load('js/museum3d/model.js'), load('js/museum3d/inspect3d.js'), load('js/museum3d/museum.js')]);
+        var seq = ['js/museum3d/consolefit.js', 'js/museum3d/model.js', 'js/museum3d/inspect3d.js', 'js/museum3d/museum.js', 'js/museum3d/room.js', 'js/museum3d/models.js', 'js/museum3d/delivery.js', 'js/museum3d/shelfart.js', 'js/museum3d/movies.js', 'js/museum3d/tv.js', 'js/museum3d/reader.js', 'js/museum3d/loop.js', 'js/museum3d/api.js'];
+        return seq.reduce(function (p, src) { return p.then(function () { return load(src); }); }, Promise.resolve());
       });
       return p3d;
     },

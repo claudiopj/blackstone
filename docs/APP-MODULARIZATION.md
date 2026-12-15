@@ -4,6 +4,23 @@ Status 2026-12-14: investigation only, nothing changed in code. Every number bel
 
 Goal: get `renderer/app.js` (557 KB, one file) into modules that are cheap to edit, without a build step and without breaking the Windows/Linux/Android loaders.
 
+## 0. Status (execution on `main`)
+
+Done:
+
+| step | commit | result |
+|---|---|---|
+| survey | c381302 | this document |
+| details v1/v2 collapsed | 7801f70 | one Details layout everywhere (`details2.css` styles, `features/details2.js` + `details.js`); Android test expectation updated |
+| renderer check | c60df8e | `scripts/check-renderer.js`, `npm run check` |
+| folders | 8bc7b2e | `renderer/{styles,pages,assets}/`, `renderer/js/{boot,core,audio,themes,features,settings,museum3d,workers}/`; refs fixed in `index.html`, `bs-load.js`, workers, `main.js`, `main/homemenu.js`, `android-app/copy-web.js`, `android-app/ci/*`, `scripts/release-notes.js` |
+| app.js split | 559b78e | 5,605 lines → 39 classic-script modules on `window.BS` (+`BS.S` state object); `js/app.js` is now the 21-line boot module; load order in `index.html` |
+| styles tokens | acb2a77 | `styles/tokens.css` (one `:root`); `:root` removed from `style.css`/`setup.css` |
+
+How the split works: `core/core.js` creates `window.BS = {}`, `BS.S = {}` (218 state fields) and `BS.core` (36 helpers: `api`, `$`, `safe`, `cur`, `curGame`, `st`, `isGame`, `play_`, formats…). Every other file is `(function(){ "use strict"; const BS=window.BS,S=BS.S; const {…}=BS.core; … BS.<id>={…}; })();` and reaches other modules as `BS.<id>.<name>`. Cross-module exports (955 names) and the state fields were verified statically (no bare top-level name left, no missing `BS.<id>.<name>`, no unassigned `S` field) and every file passes `node --check`. `window.Shelf` (bridge, bridge-bottom) still owns the external contract — untouched names.
+
+Not done yet (next session): `settings.js` (2,919 lines) split by `BS_SETPAGES` pages, `museum.js` (2,074) → `museum3d/*`, `main.js` (3,473, 221 IPC channels) → `main/ipc/*`, lint gate (eslint could not be installed from this machine: npm registry unreachable; `scripts/check-renderer.js` covers syntax/ids/page refs in the meantime).
+
 ## 1. Baseline
 
 | file | lines | KB | what's in it |

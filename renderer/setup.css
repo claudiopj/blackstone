@@ -727,7 +727,6 @@ html.reduce-motion .d-media,html.reduce-motion .d-media video{transition:none}
 .d-none[hidden]{display:none}
 
 #app.details-open .pv-back{-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 30%,transparent calc(100% - var(--dw,460px)));mask-image:linear-gradient(90deg,#000 0%,#000 30%,transparent calc(100% - var(--dw,460px)))}
-#app.d-art-on .pv-back{opacity:.42}
 #app.pv-det .pv-back{opacity:.62}
 @media (min-width:761px){
   .details .d-actions{padding:clamp(14px,2vh,20px) clamp(24px,2.4vw,44px) 0!important}

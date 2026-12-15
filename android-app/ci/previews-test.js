@@ -354,21 +354,22 @@ module.exports = async function previewsPass({ browser, base, check, OUT }) {
       await tp.goto(base + '?fakeNative=1'); await tp.waitForFunction(() => window.Shelf && Shelf._lib && Shelf._lib.cur(), null, { timeout: 90000, polling: 250 }); await tp.waitForTimeout(3000);
       for (let i = 0; i < 6 && !/Pikmin/.test(await tp.evaluate(() => (Shelf._lib.cur() || {}).title || '')); i++) { await tp.keyboard.press('ArrowRight'); await tp.waitForTimeout(900); }
       const onShelf = await tp.evaluate(() => document.getElementById('app').classList.contains('pv-on'));
-      await tp.keyboard.press('i'); let det = false; for (let w = 0; w < 30 && !det; w++) { await tp.waitForTimeout(400); det = await tp.evaluate(() => document.getElementById('app').classList.contains('pv-det')); }
+      await tp.keyboard.press('i'); let det = false; for (let w = 0; w < 30 && !det; w++) { await tp.waitForTimeout(400); det = await tp.evaluate(() => { const v = document.getElementById('dVideo'), m = document.getElementById('dMedia'); return !!v && !!v.getAttribute('src') && !!m && m.classList.contains('on'); }); }
       const copied = await tp.evaluate(() => (window.__copied || []).join(' ')); await tp.screenshot({ path: path.join(OUT, 'previews-thor-details.png') });
+      const behind = await tp.evaluate(() => document.getElementById('app').classList.contains('pv-det'));
 
       const thorDet = await tp.evaluate(() => { const $ = id => document.getElementById(id), d = $('details');
-        return { mode: Shelf.getMode(), dv2: d.classList.contains('dv2') || document.getElementById('app').classList.contains('dv2'), newBits: ['dvNav', 'dFav', 'dvBack', 'dvTiles', 'dvStatus', 'dvCap'].filter(id => $(id)),
-          tabs: [...$('dTabs').querySelectorAll('button')].map(b => b.dataset.tab).join(), tabsShown: getComputedStyle($('dTabs')).display !== 'none', cover: !!d.querySelector('.d-hero #dCover') && $('dCover').getBoundingClientRect().width > 0,
-          mediaPane: !!d.querySelector('.d-pane[data-pane="media"] #dMedia') && !!d.querySelector('.d-pane[data-pane="media"] #dTrailer'), bar: [...d.querySelectorAll('.d-actions > button')].map(b => b.id).join(), panes: d.querySelectorAll('.d-body > .d-pane').length,
+        return { mode: Shelf.getMode(), dv2: d.classList.contains('dv2') || document.getElementById('app').classList.contains('dv2'), missing: ['dvNav', 'dFav', 'dvStatus', 'dvCap', 'dvFull'].filter(id => !$(id)),
+          tabs: [...document.querySelectorAll('#dvNav .dv-t')].filter(b => !b.hidden).map(b => b.dataset.s).join(), tabsShown: getComputedStyle($('dTabs')).display !== 'none', cover: !!d.querySelector('.d-hero #dCover') && $('dCover').getBoundingClientRect().width > 0,
+          mediaPane: !!d.querySelector('.d-pane[data-pane="overview"] #dMedia') && !!d.querySelector('.d-pane[data-pane="overview"] #dTrailer'), bar: [...d.querySelectorAll('.d-actions > button')].map(b => b.id).join(), panes: d.querySelectorAll('.d-body > .d-pane').length,
           sections: d.querySelectorAll('.dv-sec').length }; });
-      check('Thor: Details is unchanged (its header and cover, tabs Overview / Media / Your copy, the trailer in Media; none of the Windows page\'s sections, Favourite or backdrop)',
-        thorDet.mode === 'details' && !thorDet.dv2 && !thorDet.newBits.length && thorDet.tabs === 'overview,media,copy' && thorDet.tabsShown && thorDet.cover && thorDet.mediaPane && thorDet.panes === 3 && !thorDet.sections && !/dFav/.test(thorDet.bar), JSON.stringify(thorDet));
-      await tp.keyboard.press('Escape'); await tp.waitForTimeout(800); const after = await tp.evaluate(() => !document.getElementById('pvBack').getAttribute('src') || !document.getElementById('app').classList.contains('pv-det'));
+      check('Thor: Details is the same page as Windows now (dv2 sections Overview / Achievements / Media / Your copy, Favourite, backdrop, the trailer inside Overview)',
+        thorDet.mode === 'details' && thorDet.dv2 && !thorDet.missing.length && thorDet.tabs === 'overview,ach,media,copy' && !thorDet.tabsShown && thorDet.cover && thorDet.mediaPane && thorDet.panes === 3 && thorDet.sections > 0 && /dFav/.test(thorDet.bar), JSON.stringify(thorDet));
+      await tp.keyboard.press('Escape'); await tp.waitForTimeout(800); const after = await tp.evaluate(() => { const v = document.getElementById('dVideo'); return !(v && v.getAttribute('src')); });
       await tp.evaluate(() => Setup.open({ page: 'shelf' })); await tp.waitForTimeout(1800);
       const row = await tp.evaluate(() => ((document.querySelector('.bss-scroll') || {}).innerText || '').includes('Video previews'));
-      check('Thor: previews start off; switched on, a video beside the game plays behind the case in Details (copied into the app once), never behind the moving shelf; Settings → Shelf & museum has them',
-        first === 'off' && !onShelf && det && /Pikmin%20\(USA\)\.mp4|Pikmin \(USA\)\.mp4/.test(decodeURIComponent(copied)) && after && row, JSON.stringify({ first, onShelf, det, copied: copied.slice(-60), after, row }));
+      check('Thor: previews start off; switched on, the video plays in Overview\'s box in Details (copied into the app once), never behind the shelf; Settings → Shelf & museum has them',
+        first === 'off' && !onShelf && det && !behind && /Pikmin%20\(USA\)\.mp4|Pikmin \(USA\)\.mp4/.test(decodeURIComponent(copied)) && after && row, JSON.stringify({ first, onShelf, det, behind, copied: copied.slice(-60), after, row }));
 
       await tp.evaluate(() => window.Settings && Settings.close && Settings.close()); await tp.waitForTimeout(1200);
       await tp.evaluate(() => Setup.open({ page: 'android-ports' })); let prow = null;

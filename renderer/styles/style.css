@@ -140,7 +140,7 @@ body.shine-off .sheen{display:none}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 
-.hints{display:none !important}
+.hints{position:absolute;left:50%;bottom:max(24px,calc(env(safe-area-inset-bottom,0px) + 12px));transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px;max-width:calc(100% - 32px);padding:6px 8px;border-radius:999px;background:transparent;border:0;backdrop-filter:none}
 .hints{transition:transform .6s cubic-bezier(.22,.9,.25,1)}
 @media (min-width:761px){#app.details-open .hints{transform:translateX(calc(-50% - min(230px,50vw)));max-width:calc(100% - min(460px,100%) - 32px)}}
 .hint{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}

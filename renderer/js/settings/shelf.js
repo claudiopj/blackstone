@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 const BSS=window.BSS,ST=BSS.S;
-const {A,C,H,T,X,api,build,clone,consoleList,gp,rmOn,shelf,tileList}=BSS.core;
+const {A,C,H,T,X,api,build,clone,consoleList,gp,rmOn,shelf,tileList,sp}=BSS.core;
 ST.colState=null;;
 const colRowsBy=new Map();
 const colList=()=>{ST.cfg.ui=ST.cfg.ui||{};if(!Array.isArray(ST.cfg.ui.collections))ST.cfg.ui.collections=[];return ST.cfg.ui.collections};
@@ -54,6 +54,17 @@ function myShelfRuleOpts(c){const ch=shelf("autoChoices")||{},o=[["off","Off (yo
 for(const [id,n] of ch.consoles||[])o.push(["console:"+id,`Console: ${n}`]);
 for(const [g] of ch.genres||[])o.push(["genre:"+g,`Genre: ${g}`]);
 const v=myShelfRuleVal(c);if(!o.some(x=>x[0]===v))o.push([v,myShelfRuleName(v)]);return o}
+function surpriseRows(){
+  const list=shelf("surpriseShelves")||[];
+  if(!list.length)return [BSS.consoles.infoRow("No shelves to pick yet","",{text:"Shelves with more than one game show up here once Blackstone has found their games."})];
+  return list.map(s=>T(s.name,"",true,`Off: ${s.name} never comes up among the Home screen's random games or in Surprise me, and its shelf loses the Surprise me case.`,{
+    get:()=>!((gp("ui.surpriseSkip")||[]).includes(s.id)),
+    set:v=>{const L=new Set(gp("ui.surpriseSkip")||[]);if(v)L.delete(s.id);else L.add(s.id);sp("ui.surpriseSkip",[...L])},
+    live:()=>shelf("reshelf"),
+    sub:()=>({text:`${s.n} game${s.n===1?"":"s"}`}),
+    keys:"random surprise shuffle pick exclude "+String(s.name).toLowerCase()
+  }))
+}
 function colManageRows(){const L=colList(),out=[];
 
 if(!colRowsBy.has("auto|recent")){const live=()=>shelf("setAutoShelves",Object.assign({},gp("ui.autoShelves")||{}));
@@ -142,5 +153,5 @@ function resume(){if(!ST.isOpen)return;if(legacyKey()!==ST.legacySnap||(Setup.do
 BSS.updates.ensureCfg();ST.listSig="";build();ST.root.classList.add("on");ST.active=true;BSS.ui.cover(true);ST.hidden=null;const h=shelf("hiddenList");Promise.resolve(h).then(l=>{ST.hidden=Array.isArray(l)?l:[];BSS.engine.bump()}).catch(()=>{});
 const n=BSS.engine.rowsOf(BSS.engine.sec()).length;ST.rowI=Math.min(ST.rowI,Math.max(0,n-1));BSS.render.fit();BSS.ui.render();BSS.ui.startPoll()}
 const sysMedia=id=>((window.BS_SYSTEMS_EXTRA&&BS_SYSTEMS_EXTRA.media)||{})[id]||{},isFloppySys=id=>sysMedia(id).form==="floppy";
-BSS.shelf={MS_STATUS,allGamesList,close,colChanged,colList,colManageRows,colNew,colRows,colRowsBy,inMore,isFloppySys,legacy,legacyKey,libTotal,myShelfDel,myShelfNew,myShelfRename,myShelfRows,myShelfRuleName,myShelfRuleOpts,myShelfRuleVal,openMyShelf,prep,resume,route,show,sysMedia};
+BSS.shelf={MS_STATUS,allGamesList,close,colChanged,colList,colManageRows,colNew,colRows,colRowsBy,inMore,isFloppySys,legacy,legacyKey,libTotal,myShelfDel,myShelfNew,myShelfRename,myShelfRows,myShelfRuleName,myShelfRuleOpts,myShelfRuleVal,openMyShelf,prep,resume,route,show,surpriseRows,sysMedia};
 })();

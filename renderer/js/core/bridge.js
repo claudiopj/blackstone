@@ -47,6 +47,7 @@ window.Shelf={
 
   applyUi: BS.applyUi.applyUi,hiddenList: BS.applyUi.hiddenList,setHidden: BS.applyUi.setHidden,audioOutputs: BS.applyUi.audioOutputs,
   gameCounts:()=>{const o={};(S.lastLib||[]).forEach(s=>{if(s&&s.id)o[s.id]=(s.games||[]).length});return o},
+  surpriseShelves:()=>BS.library.surpriseShelves(),
   caseRatio:id=>{const s=STYLE[id];return s&&s.ratio>0?s.ratio:null},
   caseShape:id=>{const s=STYLE[id];return s?{ratio:s.ratio,depth:s.depth,pack:packOf(s)}:null},
 

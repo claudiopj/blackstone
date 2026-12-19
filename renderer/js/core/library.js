@@ -4,8 +4,12 @@ const BS=window.BS,S=BS.S;
 const {ANDROID,APP_HUE,STYLE,hash,isGame}=BS.core;
 S.lastLib=null;;
 function hiddenSet(){const h=S.cfgInfo&&S.cfgInfo.config.ui.hidden;return new Set(Array.isArray(h)?h.map(String):[])}
+const surpriseSkip=()=>new Set((S.cfgInfo&&S.cfgInfo.config.ui.surpriseSkip)||[]);
+function surpriseShelves(){
+  return (S.allShelves||[]).filter(s=>s&&s.kind!=="home"&&!s.col&&(s.kind==="console"||s.kind==="steam")&&(s.games||[]).length>1).map(s=>({id:s.id,name:String(s.name||s.id),n:(s.games||[]).length}));
+}
 function prepare(list){
-  const hid=hiddenSet();
+  const hid=hiddenSet(),skip=surpriseSkip();
   const out=BS.home.addsShelves(list).map(s0=>{
     const all=s0.games||[],games=hid.size?all.filter(g=>!hid.has(String(g.id))):all,s={...s0,games,_hiddenN:all.length-games.length};
     const items=games.map(g=>{const seed=hash(g.title);return {...g,seed,hue:g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360,scene:g.kind==="app"?"media":undefined}});
@@ -15,7 +19,7 @@ function prepare(list){
 
     if(s.id==="custom"&&!ANDROID){const seed=hash("setup-custom");items.push({kind:"setup",addGames:true,tail:true,id:"setup-custom",title:"Add games",seed,hue:210,scene:"media",art:{front:Covers.setupFront(STYLE.custom||STYLE.media)}})}
 
-    if((s.kind==="console"||s.kind==="steam")&&s.games.length>1&&!(S.cfgInfo&&S.cfgInfo.config.ui.surpriseMe==="off")){
+    if((s.kind==="console"||s.kind==="steam")&&s.games.length>1&&!skip.has(s.id)&&!(S.cfgInfo&&S.cfgInfo.config.ui.surpriseMe==="off")){
       const seed=hash("random"+s.id),style=STYLE[s.id]||STYLE.media;
       items.unshift({kind:"random",id:"rnd-"+s.id,title:"Surprise me",seed,hue:300,scene:"media",art:{front:Covers.randomFront(style)}});
     }
@@ -86,5 +90,5 @@ function arrange(){
     sh.items=[...B.filter(g=>!isGame(g)&&!g.tail),...B.filter(isGame).filter(keep).sort(cmp),...B.filter(g=>g.tail)];
   });
 }
-BS.library={COLS,FILTERS,HOME,SORTS,SORT_WORD,arrange,coopOf,favSet,filterFn,filterList,filterName,genreOf,genresOf,groupOf,hiddenSet,histOf,isFav,orderShelves,playersOf,prepare,ratingOf,yearOf};
+BS.library={COLS,FILTERS,HOME,SORTS,SORT_WORD,arrange,coopOf,favSet,filterFn,filterList,filterName,genreOf,genresOf,groupOf,hiddenSet,histOf,isFav,orderShelves,playersOf,prepare,ratingOf,surpriseShelves,surpriseSkip,yearOf};
 })();

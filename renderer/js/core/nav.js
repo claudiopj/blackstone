@@ -74,7 +74,7 @@ function setSystem(i){
     const t=S.pendingSys>=0&&S.shelves[S.pendingSys]===target?S.pendingSys:S.shelves.indexOf(target);S.pendingSys=-1;
     try{
       if(t<0||(S.mode!=="browse"&&S.mode!=="details")){BS.tabs.renderTabs();brandIn(dir);return}
-      S.sysIdx=t;S.shelfMovedAt=performance.now();BS.theme.fxHold();S.sel=Math.max(0,S.shelves[t].items.findIndex(isGame));S.flipped=false;S.spin=0;S.spinT=0;cancelAnimationFrame(S.spinRaf);S.spinRaf=0;BS.shelf.build();brandIn(dir);save();BS.customize.preloadModel();BS.ach.raShelfLoad();BS.audio.tuneTo(cur());BS.audio.ambient(true);BS.audio.rumble(0,.25,60);
+      S.sysIdx=t;S.shelfMovedAt=performance.now();BS.theme.fxHold();if(S.shelves[t]===BS.library.HOME)BS.home.reRandomHome();S.sel=Math.max(0,S.shelves[t].items.findIndex(isGame));S.flipped=false;S.spin=0;S.spinT=0;cancelAnimationFrame(S.spinRaf);S.spinRaf=0;BS.shelf.build();brandIn(dir);save();BS.customize.preloadModel();BS.ach.raShelfLoad();BS.audio.tuneTo(cur());BS.audio.ambient(true);BS.audio.rumble(0,.25,60);
       await coversReady(260);
     }catch(e){console.warn("shelf switch",e)}
     finally{if(gen===S.swapGen&&S.pendingSys<0)requestAnimationFrame(()=>track.classList.remove("swap"))}

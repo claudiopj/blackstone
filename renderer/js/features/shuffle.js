@@ -32,7 +32,7 @@ async function shuffle(){
   const sh=cur(),ri=sh.items.findIndex(g=>g.kind==="random");if(ri<0){BS.overlays.toast("Nothing to shuffle on this shelf");return}
   if(S.sel!==ri)BS.nav.go(ri);
   const tileG=sh.items[ri];
-  const pool=[];const srcs=shuffleAll()?S.shelves.map((x,i)=>i).filter(i=>S.shelves[i]!==BS.library.HOME&&!S.shelves[i].col):[S.sysIdx];
+  const pool=[];const skip=BS.library.surpriseSkip();const srcs=shuffleAll()?S.shelves.map((x,i)=>i).filter(i=>S.shelves[i]!==BS.library.HOME&&!S.shelves[i].col&&!skip.has(S.shelves[i].id)):[S.sysIdx];
   srcs.forEach(i=>S.shelves[i].items.forEach((g,j)=>{if(isGame(g))pool.push({shelf:i,sh:S.shelves[i],index:j,game:g})}));
   if(!pool.length)return;
   const rnd=n=>Math.floor(Math.random()*n);

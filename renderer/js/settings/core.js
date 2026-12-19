@@ -294,6 +294,9 @@ ST.SECTIONS=[
   C("Surprise me","ui.surpriseMe",[["all","From every shelf"],["shelf","From this shelf"],["off","Off"]],"all","The Surprise me case at the front of each shelf picks a random game: from all your consoles, or only the shelf you're on. Off takes the case away.",
     {keys:"random surprise shuffle hide remove case tile",get:()=>gp("ui.surpriseMe")==="off"?"off":gp("ui.shuffleAll")===false?"shelf":"all",set:v=>{if(v==="off")sp("ui.surpriseMe","off");else{sp("ui.surpriseMe","on");sp("ui.shuffleAll",v==="all")}},live:()=>shelf("reshelf")}),
 
+  M("Which shelves randomize","surprise-picks","Pick the shelves whose games can come up: the Home screen's random games, the Surprise me shuffle, and the Surprise me case on each shelf. Switch off any console you don't want mixed in, like SNES.","Only the shelves switched on here take part in the Home random games and in a shuffle; only they get the Surprise me case.",[{t:"dyn",fn:BSS.shelf.surpriseRows}],
+    {keys:"random surprise shuffle pick which shelves choose exclude include home snes",sub:()=>{const n=(gp("ui.surpriseSkip")||[]).length;return {text:n?`${n} left out`:"Every shelf"}}}),
+
   T("Emulator case","ui.emuCase",true,"The Open Dolphin (or other emulator) case at the front of each console's shelf, which starts the emulator on its own. Off takes it away.",{keys:"emulator case tile open dolphin hide remove shelf",live:()=>shelf("reshelf")}),
   T("Attract mode","ui.attract",true,"After a few idle minutes the shelf drifts through your boxes on its own, with the HUD faded, like a store display.",{keys:"idle screensaver demo"}),
   C("Attract mode starts after","ui.attractMinutes",[[1,"1 min"],[2,"2 min"],[3,"3 min"],[5,"5 min"],[10,"10 min"],[20,"20 min"],[30,"30 min"],[60,"60 min"]],3,"How long without input before the tour begins.",{keys:"idle",live:v=>applyUi({attractMinutes:v})}),

@@ -54,16 +54,30 @@ function paintVol(){musTvVol();const v=curVol(),r=$("volRange");r.value=String(v
 $("volRange").addEventListener("input",e=>setVol(+e.target.value));
 $("volRange").addEventListener("change",()=>play_("tick",{dir:1}));
 $("volBtn").addEventListener("click",()=>{const v=curVol();setVol(v>0?0:(S.volPrev||.7));if(curVol()>0)play_("tick",{dir:1})});
-function buildHome(){
+function homeItems(force){
   const favs=BS.library.favSet(),seen=new Set(),items=[];
-  const all=[];S.allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;(sh._base||sh.items).forEach(g=>{if(isGame(g)){g._shelf=i;all.push(g)}})});
+  const all=[],pool=[],inPool=new Set(),skip=BS.library.surpriseSkip();
+  S.allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;const on=(sh.kind==="console"||sh.kind==="steam")&&!skip.has(sh.id);(sh._base||sh.items).forEach(g=>{if(!isGame(g))return;g._shelf=i;all.push(g);if(on&&!inPool.has(g.id)){inPool.add(g.id);pool.push(g)}})});
 
   const hv=g=>S.HIST[g.id]||{},rank=ON_ANDROID?(a,b)=>(hv(b).ms||0)-(hv(a).ms||0)||(hv(b).count||0)-(hv(a).count||0)||(hv(b).last||0)-(hv(a).last||0):(a,b)=>S.HIST[b.id].last-S.HIST[a.id].last;
-  all.filter(g=>S.HIST[g.id]&&S.HIST[g.id].count).sort(rank).slice(0,12).forEach(g=>{seen.add(g.id);items.push(g)});
+  const prev=!force&&cur()===BS.library.HOME&&BS.library.HOME.items.length?BS.library.HOME.items.filter(isGame).map(g=>g.id):null;
+  let block=[];
+  if(pool.length){
+    const byId=new Map(pool.map(g=>[g.id,g]));
+    const keepPrev=(prev||[]).map(id=>byId.get(id)).filter(Boolean);
+    const rest=pool.filter(g=>!keepPrev.includes(g));
+    for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const x=rest[i];rest[i]=rest[j];rest[j]=x}
+    block=keepPrev.concat(rest).slice(0,12);
+  }else block=all.filter(g=>S.HIST[g.id]&&S.HIST[g.id].count).sort(rank).slice(0,12);
+  block.forEach(g=>{seen.add(g.id);items.push(g)});
   all.filter(g=>favs.has(g.id)&&!seen.has(g.id)).sort((a,b)=>a.title.localeCompare(b.title)).forEach(g=>items.push(g));
+  if(cur()===BS.library.HOME)S.sel=Math.max(0,Math.min(S.sel,Math.max(0,items.length-1)));
   BS.library.HOME.items=items;BS.library.HOME.games=items;
-
-
+  return {items,all};
+}
+function reRandomHome(){homeItems(true)}
+function buildHome(){
+  const {items,all}=homeItems();
   const cols=[],byId=new Map(all.map(g=>[String(g.id),g])),keep=cur(),U=autoNeeded()?[...new Set(byId.values())]:null,ctx={keep,byId};
 
   const autos=U?autoBuilt(U,ctx):[];
@@ -128,7 +142,7 @@ function autoChoices(){let n=0;for(const s of S.allShelves)n+=((s&&(s._base||s.i
 function reHome(){if(!S.cfgInfo)return;const was=cur();S.homeThaw=true;try{buildHome()}finally{S.homeThaw=false}
 
   if(cur()!==was){BS.notes.closeDetails(true);S.sel=cur()?Math.max(0,cur().items.findIndex(isGame)):0;S.flipped=false;S.spin=0;S.spinT=0;cancelAnimationFrame(S.spinRaf);S.spinRaf=0;BS.shelf.build();if(cur()){BS.shelfinfo.updateInfo();BS.ach.raShelfLoad();BS.customize.preloadModel()}BS.audio.tuneTo(cur());save();return}
-  BS.tabs.renderTabs();if(cur()&&cur().col)BS.shelf.build()}
+  BS.tabs.renderTabs();if(cur()&&(cur().col||cur()===BS.library.HOME))BS.shelf.build()}
 function autoStatusChanged(){if(!S.cfgInfo||BS.nav.sysBusy())return;const a=autoOpts();
   if(!(a.playing===true||a.finished===true||((S.cfgInfo.config.ui.collections||[]).some(c=>c&&c.rule&&c.rule.kind==="status"))))return;
   buildHome();BS.tabs.renderTabs()}
@@ -140,8 +154,8 @@ async function toggleFav(){
   S.cfgInfo.config.ui.favorites=[...list];try{await api.saveConfig(S.cfgInfo.config)}catch{}
   play_(on?"toast":"back");BS.audio.rumble(0,.3,70);BS.overlays.toast(on?`♥ ${g.title} added to favorites`:`Removed ${g.title} from favorites`);
   const s=S.slots.find(x=>x.g===g);if(s&&s.el)s.el.classList.toggle("fav",on);if(S.mode==="details")BS.details2.dvFavPaint();
-  const wasHome=cur()===BS.library.HOME;buildHome();if(wasHome){if(!S.shelves.includes(BS.library.HOME)){S.sysIdx=0;S.sel=0;BS.shelf.build();BS.tabs.renderTabs()}else{S.sel=Math.max(0,Math.min(S.sel,BS.library.HOME.items.length-1));BS.shelf.build()}}else BS.tabs.renderTabs();
+  const wasHome=cur()===BS.library.HOME,keepG=g;buildHome();if(wasHome){if(!S.shelves.includes(BS.library.HOME)){S.sysIdx=0;S.sel=0;BS.shelf.build();BS.tabs.renderTabs()}else{const ki=keepG?BS.library.HOME.items.indexOf(keepG):-1;S.sel=ki>=0?ki:Math.max(0,Math.min(S.sel,BS.library.HOME.items.length-1));BS.shelf.build()}}else BS.tabs.renderTabs();
   BS.shelfinfo.updateInfo();
 }
-BS.home={AUTO_SHELVES,addsIndex,addsInto,addsMap,addsShelves,applyArrange,autoBuilt,autoChoices,autoCmp,autoNeeded,autoOpts,autoRuleGames,autoShelf,autoStatus,autoStatusChanged,buildHome,closeSort,curVol,homeLine,musTvVol,openSort,ownItems,paintVol,pickSort,reHome,renderSort,setVol,sortKey,sortStep,toggleFav};
+BS.home={AUTO_SHELVES,addsIndex,addsInto,addsMap,addsShelves,applyArrange,autoBuilt,autoChoices,autoCmp,autoNeeded,autoOpts,autoRuleGames,autoShelf,autoStatus,autoStatusChanged,buildHome,closeSort,curVol,homeItems,homeLine,musTvVol,openSort,ownItems,paintVol,pickSort,reHome,reRandomHome,renderSort,setVol,sortKey,sortStep,toggleFav};
 })();

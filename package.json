@@ -10,8 +10,9 @@
     "start": "electron .",
     "windowed": "electron . --windowed",
     "check": "node scripts/check-renderer.js",
-    "dist": "electron-builder --win portable",
-    "dist:linux": "electron-builder --linux AppImage --publish never"
+    "postinstall": "node scripts/allow-quad-version.js",
+    "dist": "node scripts/allow-quad-version.js && electron-builder --win portable",
+    "dist:linux": "node scripts/allow-quad-version.js && electron-builder --linux AppImage --publish never"
   },
   "devDependencies": {
     "electron": "^39.2.0",

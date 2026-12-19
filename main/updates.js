@@ -14,15 +14,15 @@ function init(logger) { if (logger) log = logger; }
 
 
 function parse(v) {
-  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(String(v || '').trim());
+  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(String(v || '').trim());
   if (!m) return null;
-  return { nums: [+m[1], +(m[2] || 0), +(m[3] || 0)], pre: m[4] ? m[4].split('.').map(x => (/^\d+$/.test(x) ? +x : x)) : [] };
+  return { nums: [+m[1], +(m[2] || 0), +(m[3] || 0), +(m[4] || 0)], pre: m[5] ? m[5].split('.').map(x => (/^\d+$/.test(x) ? +x : x)) : [] };
 }
 
 function compare(a, b) {
   const x = parse(a), y = parse(b);
   if (!x || !y) return 0;
-  for (let i = 0; i < 3; i++) if (x.nums[i] !== y.nums[i]) return x.nums[i] - y.nums[i];
+  for (let i = 0; i < 4; i++) if (x.nums[i] !== y.nums[i]) return x.nums[i] - y.nums[i];
   if (!x.pre.length || !y.pre.length) return (x.pre.length ? -1 : 0) + (y.pre.length ? 1 : 0);
   for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
     const p = x.pre[i], q = y.pre[i];
